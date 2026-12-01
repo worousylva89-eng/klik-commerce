@@ -39,3 +39,6 @@
 .voice-send{width:52px;height:52px;background:#168e58;color:#fff;font-size:25px}
 .voice-send:disabled{opacity:.6}
 @media(max-width:400px){.voice-record-panel{gap:6px}.voice-pause{min-width:82px;padding:0 9px}.voice-record-time{min-width:37px;font-size:16px}.voice-delete{width:43px;height:43px}.voice-send{width:48px;height:48px}}
+
+/* Long-press message deletion */
+.klik-msg[data-own='1']{position:relative;touch-action:pan-y}.msg-delete-action{display:block;margin:8px 0 2px auto;border:0;border-radius:8px;padding:7px 10px;background:#ffe7e7;color:#b42332;font-weight:700;font-size:12px;box-shadow:0 1px 3px #0001}
