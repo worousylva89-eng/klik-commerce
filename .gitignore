@@ -1,1 +1,4 @@
-.DS_Store\n.env\n.env.*\n! .env.example\n
+.DS_Store
+.env
+.env.*
+!.env.example
