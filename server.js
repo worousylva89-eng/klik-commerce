@@ -40,7 +40,7 @@ async function notifyMessagePush(conversationId,senderRole){
   const result=await pool.query('select c.shop_id,c.id,s.slug from klik_conversations c join klik_shops s on s.id=c.shop_id where c.id=$1',[conversationId]);
   if(!result.rowCount)return;
   const d=result.rows[0],target=senderRole==='buyer'?'seller':'buyer';
-  const subscriptions=await pool.query('select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and ($1<>'buyer' or conversation_id=$3)',[target,d.shop_id,d.id]);
+  const subscriptions=await pool.query('select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and conversation_id IS NOT DISTINCT FROM $3',[target,d.shop_id,target==='buyer'?d.id:null]);
   const href=target==='seller'? '/?messages=1&conversation='+d.id : '/s/'+encodeURIComponent(d.slug)+'?chat='+d.id;
   const payload=JSON.stringify({title:'KLIK · Nouveau message',body:target==='seller'?'Un acheteur vous a envoyé un message.':'Le vendeur vous a répondu.',url:href});
   for(const sub of subscriptions.rows){
