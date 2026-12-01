@@ -24,3 +24,18 @@
 
 /* Message delivery/read receipts */
 .msg-check{display:inline-block;margin-left:5px;font-size:13px;font-weight:800;letter-spacing:-2px;color:#8a94a5}.msg-check.delivered{color:#8793a5}.msg-check.read{color:#1685ff}.message-time{display:flex;justify-content:flex-end;align-items:center;gap:4px}.klik-msg .message-time{font-size:11px;opacity:.85}
+
+/* WhatsApp-like voice recording panel */
+.chat-compose.recording-mode{display:flex;align-items:center;gap:9px;padding:12px 14px;background:#fff;min-height:92px}
+.voice-record-panel{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
+.voice-record-time{font-size:18px;font-variant-numeric:tabular-nums;color:#17253a;min-width:42px}
+.voice-waveform{height:38px;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;overflow:hidden}
+.voice-waveform i{width:3px;height:var(--h);max-height:34px;border-radius:4px;background:#7a8794;display:block;animation:voiceWave .65s ease-in-out infinite alternate}
+.voice-waveform i:nth-child(3n){animation-delay:.17s}.voice-waveform i:nth-child(4n){animation-delay:.31s}.voice-waveform i:nth-child(5n){animation-delay:.09s}
+@keyframes voiceWave{from{transform:scaleY(.45);opacity:.65}to{transform:scaleY(1);opacity:1}}
+.voice-delete,.voice-pause,.voice-send{border:0;min-height:48px;border-radius:999px;display:grid;place-items:center;flex:none;font-weight:700}
+.voice-delete{width:48px;background:#fde8ef;color:#c21c58;font-size:20px}
+.voice-pause{padding:0 14px;background:#f1f3f5;color:#182431;font-size:14px;min-width:105px}
+.voice-send{width:52px;height:52px;background:#168e58;color:#fff;font-size:25px}
+.voice-send:disabled{opacity:.6}
+@media(max-width:400px){.voice-record-panel{gap:6px}.voice-pause{min-width:82px;padding:0 9px}.voice-record-time{min-width:37px;font-size:16px}.voice-delete{width:43px;height:43px}.voice-send{width:48px;height:48px}}
