@@ -42,7 +42,7 @@ async function notifyMessagePush(conversationId,senderRole){
   const d=result.rows[0],target=senderRole==='buyer'?'seller':'buyer';
   const subscriptions=await pool.query('select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and conversation_id IS NOT DISTINCT FROM $3',[target,d.shop_id,target==='buyer'?d.id:null]);
   const href=target==='seller'? '/?messages=1&conversation='+d.id : '/s/'+encodeURIComponent(d.slug)+'?chat='+d.id;
-  const payload=JSON.stringify({title:'KLIK · Nouveau message',body:target==='seller'?'Un acheteur vous a envoyé un message.':'Le vendeur vous a répondu.',url:href});
+  const payload=JSON.stringify({title:'KLIK · Nouveau message',body:target==='seller'?'Un acheteur vous a envoyé un message.':'Le vendeur vous a répondu.',url:href,tag:'klik-chat-'+d.id});
   for(const sub of subscriptions.rows){
    try{await webPush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},payload,{TTL:60,urgency:'high'})}
    catch(e){if(e.statusCode===404||e.statusCode===410)await pool.query('delete from klik_push_subscriptions where id=$1',[sub.id]);else console.error('push send failed',e.statusCode||e.message)}
