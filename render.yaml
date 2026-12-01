@@ -20,4 +20,3 @@ databases:
   - name: klik-db
     plan: free
     region: frankfurt
-    version: 16
