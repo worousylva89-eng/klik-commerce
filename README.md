@@ -1,25 +1,31 @@
-# KLIK — Prototype de validation
+# KLIK — Connected multi-merchant MVP
 
-KLIK vise à simplifier le commerce pour les petites entreprises : catalogue, lien de boutique partageable, commande sans compte client et tableau de bord.
+KLIK aims to help small merchants create a public storefront, share a link, accept orders without requiring customers to register, and manage sales.
 
-## Démo actuelle
-- Interface dashboard responsive
-- Ajouter / modifier / supprimer produits
-- Configurer nom, identifiant, devise et description de boutique
-- Aperçu public via `?shop=<slug>`
-- Formulaire de commande de test et statuts
-- Données stockées dans le navigateur (localStorage)
+## Connected MVP (pilot)
+- Node.js/Express API and responsive web interface
+- PostgreSQL shared database
+- Merchant accounts, password hashing, session cookies
+- Merchant-scoped products and orders
+- Public storefront URL: /s/<slug>
+- Basket and server-side order validation
+- Order reference and status management
+- JSON export of merchant catalogue and orders
+- Request rate limits for authentication and checkout
+- Render free hosting configuration
 
-## Limites importantes
-Cette version est une maquette fonctionnelle locale. Les données ne sont PAS synchronisées entre appareils ou utilisateurs. Les commandes ne sont PAS envoyées au commerçant. N'utilisez pas cette version pour des commandes ou informations réelles.
+## Pilot restrictions — do not treat as production-ready
+- Email verification and password recovery are not implemented.
+- Email/SMS notifications to merchants are not implemented.
+- Payments, stock control, refunds, shipping, invoicing, and taxation are not implemented.
+- No independent security audit yet.
+- Render free resources can sleep and free database storage has an expiry; arrange backups and migration before using real commercial records.
+- Test tenant isolation, restore process, abusive checkout, cookies, and signup/login before onboarding merchants.
 
-## Étapes vers MVP réel
-1. Backend/API et base de données hébergée
-2. Authentification + isolation stricte des comptes marchands
-3. Slugs et boutiques publiques côté serveur
-4. Commandes enregistrées côté serveur + notifications
-5. Stockage images, protection contre spam, validations
-6. Sauvegardes, journalisation, tests de sécurité et conditions de service
-7. Tests pilotes avec quelques commerçants avant ouverture publique
+## URLs
+- Main connected app: https://klik-api-1wij.onrender.com/
+- Old demo URL redirects to the connected app: https://klik-commerce.onrender.com/
+- Health endpoint: https://klik-api-1wij.onrender.com/api/healthz
 
-Prototype sans framework, sans dépendances, conçu pour un premier test UI.
+## Local setup
+Use Node.js 20+, PostgreSQL, DATABASE_URL and SESSION_SECRET, then run npm install and npm start.
