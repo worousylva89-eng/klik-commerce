@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: klik-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: klik-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+databases:
+  - name: klik-db
+    plan: free
+    region: frankfurt
+    version: 16
