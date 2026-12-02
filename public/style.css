@@ -58,3 +58,6 @@
 
 /* KLIK contacts */
 .contact-search{display:flex;gap:9px;flex-wrap:wrap}.contact-search input{flex:1;min-width:180px;padding:11px;border:1px solid #dce3ed;border-radius:10px}.contact-list{display:grid;gap:9px}.contact-row{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #e6ebf2;border-radius:12px;background:#fff}.contact-avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#edf2ff;flex:none}.contact-info{display:grid;gap:3px;min-width:0;flex:1}.contact-info b{font-size:14px}.contact-info small{font-size:12px;color:#718097;overflow-wrap:anywhere}.contact-row .btn{white-space:nowrap}
+
+/* KLIK direct private conversations */
+.direct-row{width:100%;text-align:left;cursor:pointer;font:inherit}.direct-messages .message{max-width:82%;padding:10px 12px;margin:8px 0;border-radius:14px;box-shadow:0 1px 2px #10204012}.direct-messages .message.mine{margin-left:auto;background:#e4f5e9}.direct-messages .message.theirs{margin-right:auto;background:#fff;border:1px solid #e7ebf1}.direct-messages .message small{display:block;text-align:right;color:#748096;font-size:10px;margin-top:5px}.direct-messages .message-text{white-space:pre-wrap;overflow-wrap:anywhere}
