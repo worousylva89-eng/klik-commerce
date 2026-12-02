@@ -2,7 +2,7 @@ const express=require('express'),helmet=require('helmet'),bcrypt=require('bcrypt
 const webPush=require('web-push'),{spawn}=require('child_process'),ffmpegPath=require('ffmpeg-static');const app=express(),pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:8}),prod=process.env.NODE_ENV==='production';
 app.set('trust proxy',1);
 app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],imgSrc:["'self'","https:","data:"],styleSrc:["'self'","'unsafe-inline'"],scriptSrc:["'self'","'unsafe-inline'"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"]}}}));
-app.use(express.json({limit:'9mb'}));
+app.use(express.json({limit:'12mb'}));
 app.use(session({store:new PgSession({pool,tableName:'klik_sessions',createTableIfMissing:true}),secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:prod,sameSite:'lax',maxAge:7*86400000}}));
 app.use('/api/auth',rate({windowMs:900000,limit:12,standardHeaders:true,legacyHeaders:false}));
 app.use('/api/checkout',rate({windowMs:900000,limit:12,standardHeaders:true,legacyHeaders:false}));
