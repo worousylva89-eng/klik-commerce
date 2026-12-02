@@ -17,6 +17,7 @@
     "express-session": "^1.18.1",
     "helmet": "^8.1.0",
     "pg": "^8.13.1",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "ffmpeg-static": "^5.2.0"
   }
 }
