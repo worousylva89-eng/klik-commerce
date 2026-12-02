@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "KLIK — Commerce & Messages",
+  "short_name": "KLIK",
+  "description": "Acheter, vendre et communiquer directement dans KLIK.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f7fb",
+  "theme_color": "#315cf5",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
