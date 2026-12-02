@@ -73,3 +73,5 @@
 .notification-list{display:grid;gap:8px}.notification-row{display:flex;align-items:center;gap:12px;width:100%;padding:13px;border:1px solid #e7ebf2;border-radius:12px;background:#fff;text-align:left;color:inherit}.notification-row.unread{background:#f4f7ff;border-color:#cdd9ff}.notification-icon{font-size:22px}.notification-copy{display:grid;gap:3px;flex:1;min-width:0}.notification-copy small{color:#718097}.unread-dot{width:9px;height:9px;border-radius:50%;background:#315cf5;flex:none}
 
 .message-tools{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}.message-tools button{border:0;background:rgba(120,135,160,.12);border-radius:8px;padding:3px 7px;font-size:11px;color:inherit}.message-reactions{display:flex;gap:4px;flex-wrap:wrap}.reaction-pill{font-size:12px;background:#fff;border:1px solid #e4e8ef;border-radius:12px;padding:2px 6px}
+
+.notification-row .notification-copy{overflow-wrap:anywhere}.notification-row:focus-visible,.status-item:focus-visible{outline:2px solid #315cf5;outline-offset:2px}
