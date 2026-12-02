@@ -81,3 +81,6 @@
 
 /* KLIK end-to-end encryption notices */
 .encryption-notice{flex:none;padding:9px 12px;background:#f0f6ff;color:#29496f;border-bottom:1px solid #d9e6f7;text-align:center;font-size:11px;line-height:1.45}.encryption-notice strong{font-weight:800}
+
+/* Encrypted live location cards */
+.live-location-list{display:grid;gap:6px;padding:7px 10px;background:#f7fbff}.live-location-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;border:1px solid #dce8f4;border-radius:11px;background:#fff;font-size:12px}.live-location-row>div{display:grid;gap:3px;flex:1;min-width:140px}.live-location-row small{color:#68788c}.live-location-row a{color:#2456dc;font-weight:700;text-decoration:none}.live-location-row button{border:0;border-radius:8px;background:#fff0f0;color:#a52c36;padding:7px 9px;font-weight:700}
