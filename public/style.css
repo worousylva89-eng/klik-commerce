@@ -75,3 +75,6 @@
 .message-tools{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}.message-tools button{border:0;background:rgba(120,135,160,.12);border-radius:8px;padding:3px 7px;font-size:11px;color:inherit}.message-reactions{display:flex;gap:4px;flex-wrap:wrap}.reaction-pill{font-size:12px;background:#fff;border:1px solid #e4e8ef;border-radius:12px;padding:2px 6px}
 
 .notification-row .notification-copy{overflow-wrap:anywhere}.notification-row:focus-visible,.status-item:focus-visible{outline:2px solid #315cf5;outline-offset:2px}
+
+/* Chat pin and settings controls */
+.message-tools [data-pin-msg]{background:#fff4d6;color:#8a5b00}.call-head-actions #directChatSettings,.chat-header-action#groupChatSettings{font-size:22px}
