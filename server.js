@@ -30,6 +30,7 @@ CREATE INDEX IF NOT EXISTS klik_statuses_expiry_idx ON klik_statuses(expires_at)
 ALTER TABLE klik_statuses ADD COLUMN IF NOT EXISTS encrypted_payload jsonb;
 ALTER TABLE klik_statuses ADD COLUMN IF NOT EXISTS encryption_version integer NOT NULL DEFAULT 0;
 ALTER TABLE klik_statuses DROP CONSTRAINT IF EXISTS klik_statuses_check;
+ALTER TABLE klik_statuses DROP CONSTRAINT IF EXISTS klik_statuses_media_check;
 ALTER TABLE klik_statuses ADD CONSTRAINT klik_statuses_media_check CHECK((encryption_version=1 AND encrypted_payload IS NOT NULL AND media_data IS NULL) OR (encryption_version=0 AND encrypted_payload IS NULL AND ((media_type='text' AND media_data IS NULL) OR (media_type IN ('image','video') AND media_data IS NOT NULL))));
 CREATE TABLE IF NOT EXISTS klik_status_views(status_id uuid not null references klik_statuses(id) on delete cascade,viewer_id uuid not null references klik_users(id) on delete cascade,viewed_at timestamptz not null default now(),primary key(status_id,viewer_id));
 ALTER TABLE klik_direct_messages ADD COLUMN IF NOT EXISTS message_type text not null default 'text';
