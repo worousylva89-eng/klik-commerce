@@ -78,3 +78,6 @@
 
 /* Chat pin and settings controls */
 .message-tools [data-pin-msg]{background:#fff4d6;color:#8a5b00}.call-head-actions #directChatSettings,.chat-header-action#groupChatSettings{font-size:22px}
+
+/* KLIK end-to-end encryption notices */
+.encryption-notice{flex:none;padding:9px 12px;background:#f0f6ff;color:#29496f;border-bottom:1px solid #d9e6f7;text-align:center;font-size:11px;line-height:1.45}.encryption-notice strong{font-weight:800}
