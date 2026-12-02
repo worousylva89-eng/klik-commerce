@@ -1,3 +1,17 @@
+const CACHE='klik-shell-v1';
+const SHELL=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg'];
+self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>clients.claim()))});
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/'))return;
+ if(request.mode==='navigate'){
+  event.respondWith(fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put('/index.html',copy))}return response}).catch(()=>caches.match('/index.html')));
+  return;
+ }
+ if(SHELL.includes(url.pathname)){
+  event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy))}return response})));
+ }
+});
 self.addEventListener('push',event=>{let d={title:'KLIK · Nouveau message',body:'Vous avez reçu un nouveau message.',url:'/'};try{if(event.data)d=Object.assign(d,event.data.json())}catch{}event.waitUntil(self.registration.showNotification(d.title||'KLIK',{body:d.body||'Nouveau message',data:{url:d.url||'/'},tag:d.tag||'klik-message',renotify:false}))});
 self.addEventListener('notificationclick',event=>{event.notification.close();const url=new URL(event.notification.data?.url||'/',self.location.origin).href;event.waitUntil((async()=>{const wins=await clients.matchAll({type:'window',includeUncontrolled:true});for(const w of wins){if(w.url.startsWith(self.location.origin)){await w.focus();if('navigate'in w)await w.navigate(url);return}}await clients.openWindow(url)})())});
-self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
