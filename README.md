@@ -1,38 +1,73 @@
-# KLIK — Connected multi-merchant MVP
+# KLIK — Commerce, contacts et messagerie
 
-KLIK aims to help small merchants create a public storefront, share a link, accept orders without requiring customers to register, and manage sales.
+KLIK est une application web progressive (PWA) qui réunit une boutique en ligne, les commandes et des espaces de conversation entre acheteurs, vendeurs et utilisateurs KLIK.
 
-## Connected MVP (pilot)
-- Node.js/Express API and responsive web interface
-- PostgreSQL shared database
-- Merchant accounts, password hashing, session cookies
-- Merchant-scoped products and orders
-- Public storefront URL: /s/<slug>
-- Basket and server-side order validation
-- Order reference and status management
-- JSON export of merchant catalogue and orders
-- Request rate limits for authentication and checkout
-- Render free hosting configuration
+## Accès
+- Application : https://klik-api-1wij.onrender.com/
+- Santé API + base de données : https://klik-api-1wij.onrender.com/api/healthz
+- Dépôt : https://github.com/worousylva89-eng/klik-commerce
 
-## Pilot restrictions — do not treat as production-ready
-- Email verification and password recovery are not implemented.
-- Email/SMS notifications to merchants are not implemented.
-- Payments, stock control, refunds, shipping, invoicing, and taxation are not implemented.
-- No independent security audit yet.
-- Render free resources can sleep and free database storage has an expiry; arrange backups and migration before using real commercial records.
-- Test tenant isolation, restore process, abusive checkout, cookies, and signup/login before onboarding merchants.
+## Fonctions présentes dans le code
+### Comptes et profils
+- Création de compte acheteur ou vendeur.
+- Connexion avec numéro de téléphone ou adresse e-mail et mot de passe.
+- Profil avec nom affiché, numéro, pays, photo et type de compte.
+- Recherche de comptes KLIK par numéro lorsque la personne autorise cette découverte.
+- Gestion de la confidentialité et des appareils enregistrés.
 
-## URLs
-- Main connected app: https://klik-api-1wij.onrender.com/
-- Old demo URL redirects to the connected app: https://klik-commerce.onrender.com/
-- Health endpoint: https://klik-api-1wij.onrender.com/api/healthz
+### Conversations
+- Conversations acheteur-vendeur liées à une boutique ou à une commande.
+- Discussions directes entre contacts KLIK et discussions de groupe.
+- Messages texte, images, audio et fichiers pris en charge par l'interface.
+- Indicateurs de présence/saisie, accusés de réception et de lecture, réactions, modification et suppression selon le type de discussion.
+- Partage de contacts, listes de diffusion, messages favoris, archives et notifications.
+- Statuts temporaires, chaînes et communautés.
+- Appels audio/vidéo individuels et appels de groupe via WebRTC.
 
-## Local setup
-Use Node.js 20+, PostgreSQL, DATABASE_URL and SESSION_SECRET, then run npm install and npm start.
+### Boutique
+- Création et gestion d'une boutique vendeur.
+- Gestion du catalogue et des produits.
+- Page publique de boutique, panier et envoi de commande.
+- Consultation des commandes et mise à jour de leur statut.
 
+### Application
+- Interface responsive et installation PWA.
+- Cache des fichiers de l'interface pour faciliter le rechargement.
+- Notifications push lorsque le navigateur et les autorisations le permettent.
 
-## TURN relay configuration
-KLIK supports short-lived TURN credentials from Turnix. Create a free Turnix project/API token and add it to the Render service as the secret environment variable `TURNIX_API_TOKEN`. The token stays server-side; KLIK requests 1-hour ICE credentials from `https://turnix.io/api/v1/credentials/ice` for each call setup and forwards the caller IP. Without this secret, calls use STUN only and relay is not active. See https://turnix.io/docs/getting-started/quickstart.
+## Contacts et WhatsApp : limites importantes
+- La recherche de numéro intégrée à KLIK vérifie uniquement si le numéro correspond à un compte KLIK découvrable.
+- KLIK ne peut pas interroger librement WhatsApp pour confirmer qu'un numéro y est inscrit, ni récupérer automatiquement sa photo WhatsApp.
+- Le bouton WhatsApp ouvre une conversation via le lien public wa.me ; l'utilisateur termine l'action dans WhatsApp.
+- L'ajout d'un contact au répertoire Android passe par l'importation d'une fiche .vcf ou par la fonction de contacts du navigateur lorsqu'elle est disponible et autorisée. Un site web ne peut pas écrire silencieusement dans le carnet d'adresses du téléphone.
 
-## Commerce chat encryption and key recovery
-New buyer/seller messages are encrypted in the browser with AES-GCM content keys wrapped per registered participant device using ECDH P-256 and HKDF-SHA-256. The server stores ciphertext and generic placeholders only. Existing commerce messages remain legacy plaintext and are marked as such. New participant devices receive only messages encrypted after their registration. Merchant recovery files are encrypted with a user passphrase (PBKDF2-SHA-256 + AES-GCM); keep the file and passphrase separately. Recovery cannot restore old message envelopes unless the recovery device was already registered when those messages were sent.
+## Sécurité : état réel
+- Les mots de passe sont stockés sous forme de hachages bcrypt.
+- Les sessions utilisent des cookies HTTP-only et une table de sessions PostgreSQL.
+- Les opérations sensibles sont protégées par authentification, vérifications d'accès et limites de fréquence sur plusieurs routes.
+- Les nouveaux messages de certaines conversations utilisent un chiffrement côté navigateur : clés de contenu AES-GCM enveloppées pour les appareils enregistrés via ECDH P-256 et HKDF-SHA-256.
+- Ce mécanisme n'est pas le protocole Signal : il n'implémente pas le Double Ratchet et n'a pas fait l'objet d'un audit cryptographique indépendant. Les anciens messages peuvent rester en clair. Les nouveaux appareils ne peuvent pas automatiquement déchiffrer les anciens messages.
+- Les fichiers de récupération de clés doivent être conservés avec leur phrase secrète séparément. Une récupération ne recrée pas les clés d'appareils qui n'étaient pas enregistrés au moment de l'envoi.
+- Les appels utilisent STUN par défaut. Le relais TURN nécessite de configurer le secret serveur TURNIX_API_TOKEN dans Render. Sans ce secret, la connexion peut échouer sur certains réseaux.
+- Aucune intégration de vérification par SMS n'est configurée actuellement.
+
+## Avant une utilisation réelle
+KLIK reste une version pilote à tester. Ne l'utilisez pas encore comme système certifié pour des données financières ou des conversations sensibles. Il faut notamment :
+1. effectuer des essais complets avec deux téléphones et plusieurs comptes ;
+2. tester les permissions, l'isolation des comptes, les notifications, les appels et la récupération des clés ;
+3. configurer TURN si les appels doivent fonctionner sur des réseaux restrictifs ;
+4. mettre en place des sauvegardes PostgreSQL et vérifier régulièrement la restauration ;
+5. faire réaliser un audit de sécurité indépendant ;
+6. vérifier les exigences légales applicables aux données personnelles et aux communications.
+
+L'hébergement Render gratuit peut mettre le service en veille et ne constitue pas une garantie de disponibilité. Prévoir une stratégie de sauvegarde et d'hébergement adaptée avant d'accueillir des utilisateurs ou des données commerciales importantes.
+
+## Développement local
+Prérequis : Node.js, PostgreSQL, DATABASE_URL et SESSION_SECRET.
+
+```bash
+npm install
+npm start
+```
+
+Le service écoute sur le port fourni par l'environnement (ou le port local défini par l'application).
