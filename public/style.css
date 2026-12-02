@@ -44,3 +44,7 @@
 .klik-msg[data-own='1']{position:relative;touch-action:pan-y}.msg-delete-action{display:block;margin:8px 0 2px auto;border:0;border-radius:8px;padding:7px 10px;background:#ffe7e7;color:#b42332;font-weight:700;font-size:12px;box-shadow:0 1px 3px #0001}
 
 .voice-note audio{display:block;width:min(100%,340px);min-width:220px;max-width:100%;height:42px}.voice-note{padding:3px 0}
+
+
+/* KLIK conversation onboarding */
+.chat-welcome{flex:none;display:flex;gap:12px;align-items:flex-start;margin:10px 12px 0;padding:13px;background:#fff;border:1px solid #dce8df;border-radius:14px;box-shadow:0 2px 8px #163b2108}.chat-welcome-mark{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#315cf5;color:#fff;font-weight:900;font-size:18px}.chat-welcome-copy{min-width:0}.chat-welcome-copy b{display:block;color:#17253a;font-size:13px}.chat-welcome-copy p{margin:4px 0 7px;color:#657386;font-size:12px;line-height:1.45}.chat-welcome-copy a{color:#2456dc;text-decoration:none;font-size:12px;font-weight:800}.chat-welcome-copy a:hover{text-decoration:underline}
