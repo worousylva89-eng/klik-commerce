@@ -63,12 +63,11 @@ CREATE TABLE IF NOT EXISTS klik_message_reports(id uuid primary key default gen_
 CREATE TABLE IF NOT EXISTS klik_push_subscriptions(id uuid primary key default gen_random_uuid(),role text not null check(role in ('buyer','seller')),shop_id uuid not null references klik_shops(id) on delete cascade,conversation_id uuid references klik_conversations(id) on delete cascade,endpoint text not null,p256dh text not null,auth text not null,created_at timestamptz not null default now());
 CREATE UNIQUE INDEX IF NOT EXISTS klik_push_buyer_unique ON klik_push_subscriptions(endpoint,conversation_id) WHERE role='buyer';
 CREATE UNIQUE INDEX IF NOT EXISTS klik_push_seller_unique ON klik_push_subscriptions(endpoint,shop_id) WHERE role='seller';
-CREATE INDEX IF NOT EXISTS klik_push_shop_idx ON klik_push_subscriptions(shop_id,role);`)}
-await pool.query(`CREATE TABLE IF NOT EXISTS klik_chat_settings(user_id uuid not null references klik_users(id) on delete cascade,chat_type text not null check(chat_type in ('direct','group')),chat_id uuid not null,archived boolean not null default false,disappearing_seconds integer not null default 0 check(disappearing_seconds in (0,86400,604800,7776000)),updated_at timestamptz not null default now(),primary key(user_id,chat_type,chat_id));
+CREATE INDEX IF NOT EXISTS klik_push_shop_idx ON klik_push_subscriptions(shop_id,role);`);await pool.query(`CREATE TABLE IF NOT EXISTS klik_chat_settings(user_id uuid not null references klik_users(id) on delete cascade,chat_type text not null check(chat_type in ('direct','group')),chat_id uuid not null,archived boolean not null default false,disappearing_seconds integer not null default 0 check(disappearing_seconds in (0,86400,604800,7776000)),updated_at timestamptz not null default now(),primary key(user_id,chat_type,chat_id));
 CREATE INDEX IF NOT EXISTS klik_chat_settings_archive_idx ON klik_chat_settings(user_id,chat_type,archived);
 CREATE TABLE IF NOT EXISTS klik_chat_pins(chat_type text not null check(chat_type in ('direct','group')),chat_id uuid not null,message_id uuid not null,user_id uuid not null references klik_users(id) on delete cascade,pinned_at timestamptz not null default now(),primary key(chat_type,chat_id));
 ALTER TABLE klik_direct_messages ADD COLUMN IF NOT EXISTS expires_at timestamptz;
-ALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS expires_at timestamptz;`);
+ALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS expires_at timestamptz;`)}
 function pushReady(){return !!(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY)}
 if(pushReady()){try{webPush.setVapidDetails(process.env.VAPID_SUBJECT||'https://klik-api-1wij.onrender.com',process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY)}catch(e){console.error('VAPID config invalid',e.message)}}
 app.get('/api/push/public-key',(req,res)=>res.json({key:process.env.VAPID_PUBLIC_KEY||null,enabled:pushReady()}));
