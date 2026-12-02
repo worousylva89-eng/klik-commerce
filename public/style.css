@@ -84,3 +84,6 @@
 
 /* Encrypted live location cards */
 .live-location-list{display:grid;gap:6px;padding:7px 10px;background:#f7fbff}.live-location-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;border:1px solid #dce8f4;border-radius:11px;background:#fff;font-size:12px}.live-location-row>div{display:grid;gap:3px;flex:1;min-width:140px}.live-location-row small{color:#68788c}.live-location-row a{color:#2456dc;font-weight:700;text-decoration:none}.live-location-row button{border:0;border-radius:8px;background:#fff0f0;color:#a52c36;padding:7px 9px;font-weight:700}
+
+/* KLIK group WebRTC call layout */
+.group-call-card{max-height:92vh;overflow:auto}.group-call-card #groupCallLocalVideo{display:block;width:min(32vw,150px);max-height:130px;object-fit:cover;margin:8px auto;border-radius:12px;background:#111}.group-call-remote{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.group-call-peer{min-width:0;background:#17253a;color:#fff;border-radius:12px;padding:7px}.group-call-peer b{display:block;font-size:12px;margin-bottom:5px}.group-call-peer video{width:100%;height:150px;object-fit:cover;border-radius:8px;background:#000}.group-call-peer audio{width:100%;height:38px}@media(max-width:420px){.group-call-remote{grid-template-columns:1fr}.group-call-peer video{height:190px}}
