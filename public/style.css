@@ -181,3 +181,9 @@ label.photo-add-btn:active{transform:scale(.97)}
 body.profile-photo-preview-open{overflow:hidden}
 @keyframes profilePhotoZoomIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
 @media(max-width:480px){.profile-photo-lightbox{padding:18px}.profile-photo-lightbox-image{width:min(82vw,360px);height:min(82vw,360px);max-width:82vw;max-height:62vh}}
+
+/* Les fenêtres de nouvelle conversation restent au-dessus de tous les écrans et boutons */
+.klik-modal-top{z-index:100500!important;pointer-events:auto!important}
+.klik-modal-top .modal{position:relative;z-index:1;pointer-events:auto;max-height:min(88vh,760px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.klik-modal-top .compose-actions{position:relative;z-index:2}
+.klik-modal-top .compose-actions button{min-height:46px;touch-action:manipulation;pointer-events:auto}
