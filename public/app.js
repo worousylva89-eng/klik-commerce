@@ -60,17 +60,21 @@ async function start(){if(isStore){navigator.serviceWorker?.register('/sw.js').c
   const modal=document.createElement('div');
   modal.className='modalbg klik-modal-top';
   modal.id='sellerStartModal';
-  modal.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sellerStartTitle"><h2 id="sellerStartTitle">Nouvelle conversation</h2><p class="muted">Créez une discussion privée dans KLIK. Vous pourrez partager un lien sécurisé pour que l’acheteur ouvre votre boutique et réponde directement dans cette conversation, sans installer d’application.</p><form id="sellerStartForm"><div class="field"><label for="sellerStartName">Nom de l’acheteur</label><input id="sellerStartName" required minlength="2" maxlength="100" autocomplete="name"></div><div class="field"><label for="sellerStartContact">Téléphone ou email</label><input id="sellerStartContact" required minlength="3" maxlength="150" autocomplete="email"></div><p class="tiny">Après avoir partagé le lien, l’acheteur devra ouvrir la conversation pour activer le chiffrement. Vous pourrez ensuite lui envoyer votre premier message.</p><div class="compose-actions"><button class="btn" id="sellerStartSubmit" type="submit">Ouvrir la conversation</button><button type="button" class="btn outline" id="sellerStartCancel">Annuler</button></div></form></div>';
+  modal.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sellerStartTitle"><h2 id="sellerStartTitle">Nouvelle conversation</h2><p class="muted">Créez une discussion privée dans KLIK. Vous pourrez partager un lien sécurisé pour que l’acheteur ouvre votre boutique et réponde directement dans cette conversation, sans installer d’application.</p><form id="sellerStartForm" novalidate><div class="field"><label for="sellerStartName">Nom de l’acheteur</label><input id="sellerStartName" required minlength="2" maxlength="100" autocomplete="name"></div><div class="field"><label for="sellerStartContact">Téléphone ou email</label><input id="sellerStartContact" required minlength="3" maxlength="150" autocomplete="email"></div><p class="tiny">Après avoir partagé le lien, l’acheteur devra ouvrir la conversation pour activer le chiffrement. Vous pourrez ensuite lui envoyer votre premier message.</p><div class="compose-actions"><button class="btn" id="sellerStartSubmit" type="submit">Ouvrir la conversation</button><button type="button" class="btn outline" id="sellerStartCancel">Annuler</button></div></form></div>';
   document.body.appendChild(modal);
-  const close=()=>{modal.remove()};
-  modal.querySelector('#sellerStartCancel').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();close()});
+  const close=()=>{modal.remove();document.removeEventListener('keydown',onEscape,true)};
+  const onEscape=e=>{if(e.key==='Escape'&&document.getElementById('sellerStartModal')){e.preventDefault();close()}};
+  const cancel=modal.querySelector('#sellerStartCancel');
+  cancel.onclick=e=>{e.preventDefault();e.stopPropagation();close()};
+  cancel.addEventListener('pointerup',e=>{e.preventDefault();e.stopPropagation();close()},{once:true});
   modal.addEventListener('click',e=>{if(e.target===modal)close()});
+  document.addEventListener('keydown',onEscape,true);
   modal.querySelector('#sellerStartForm').addEventListener('submit',async e=>{
     e.preventDefault();
     const btn=modal.querySelector('#sellerStartSubmit');
     const name=modal.querySelector('#sellerStartName').value.trim();
     const contact=modal.querySelector('#sellerStartContact').value.trim();
-    if(name.length<2||contact.length<3){notice('Veuillez renseigner le nom et le téléphone ou email de l’acheteur.');return}
+    if(name.length<2||contact.length<3){notice('Renseignez le nom (au moins 2 caractères) et le téléphone ou l’email (au moins 3 caractères) pour ouvrir la discussion.');return}
     btn.disabled=true;btn.textContent='Création…';
     try{
       const r=await api('/messages/seller/start',{method:'POST',body:JSON.stringify({name,contact,text:''})});
