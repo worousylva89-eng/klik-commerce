@@ -138,3 +138,33 @@
 .photo-add-btn:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 10px 22px rgba(24,120,160,.28)}
 .photo-add-btn:active{transform:translateY(0);filter:brightness(.98)}
 .photo-add-btn:focus-visible{outline:3px solid #315cf5;outline-offset:3px}
+
+
+/* Signup photo picker: explicit styling for the actual label button */
+.signup-photo .photo-add-btn,
+label.photo-add-btn{
+ display:inline-flex!important;
+ align-items:center;
+ justify-content:center;
+ gap:9px;
+ min-height:46px;
+ padding:12px 20px!important;
+ border:0!important;
+ border-radius:14px!important;
+ color:#fff!important;
+ background:linear-gradient(115deg,#087f5b 0%,#0eaaa0 52%,#315cf5 100%)!important;
+ box-shadow:0 7px 18px rgba(8,127,91,.24),inset 0 1px 0 rgba(255,255,255,.22)!important;
+ font-weight:800;
+ letter-spacing:.1px;
+ cursor:pointer;
+ transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+}
+.signup-photo .photo-add-btn:hover,
+label.photo-add-btn:hover{
+ filter:brightness(1.08);
+ transform:translateY(-2px);
+ box-shadow:0 10px 22px rgba(8,127,91,.30)!important;
+}
+.signup-photo .photo-add-btn:active,
+label.photo-add-btn:active{transform:scale(.97)}
+.signup-photo .photo-add-btn span{font-size:18px;line-height:1}
