@@ -65,8 +65,7 @@ async function start(){if(isStore){navigator.serviceWorker?.register('/sw.js').c
   const close=()=>{modal.remove();document.removeEventListener('keydown',onEscape,true)};
   const onEscape=e=>{if(e.key==='Escape'&&document.getElementById('sellerStartModal')){e.preventDefault();close()}};
   const cancel=modal.querySelector('#sellerStartCancel');
-  cancel.onclick=e=>{e.preventDefault();e.stopPropagation();close()};
-  cancel.addEventListener('pointerup',e=>{e.preventDefault();e.stopPropagation();close()},{once:true});
+  cancel.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();close()});
   modal.addEventListener('click',e=>{if(e.target===modal)close()});
   document.addEventListener('keydown',onEscape,true);
   modal.querySelector('#sellerStartForm').addEventListener('submit',async e=>{
