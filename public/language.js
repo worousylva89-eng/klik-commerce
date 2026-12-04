@@ -158,7 +158,12 @@ const closeButton=overlay.querySelector('#klikLanguageClose');
 results.style.cssText='overflow:auto;padding:4px 12px 14px;min-height:100px';
 const resultStyle=document.createElement('style');
 resultStyle.textContent='#klikLanguageResults button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:1px solid #e6ebf2;background:#fff;color:#17253a;border-radius:11px;padding:12px;margin:4px 0;font:14px system-ui;cursor:pointer;touch-action:manipulation}#klikLanguageResults button:active{background:#edf2ff;border-color:#315cf5}#klikLanguageResults button small{color:#315cf5;font-weight:800}#klikLanguageOverlay[hidden]{display:none!important}';
-document.head.appendChild(resultStyle);document.body.appendChild(overlay);document.body.appendChild(launcher);\n// Garantit que le sélecteur reste visible même si l'écran vendeur/acheteur reconstruit son contenu.\nfunction keepLanguageLauncherVisible(){if(!document.body.contains(launcher))document.body.appendChild(launcher);launcher.hidden=false;launcher.style.setProperty('display','flex','important');launcher.style.setProperty('visibility','visible','important');launcher.style.setProperty('opacity','1','important');launcher.style.setProperty('pointer-events','auto','important')}\nkeepLanguageLauncherVisible();\nconst launcherGuard=new MutationObserver(keepLanguageLauncherVisible);\nlauncherGuard.observe(document.body,{childList:true});
+document.head.appendChild(resultStyle);document.body.appendChild(overlay);document.body.appendChild(launcher);
+// Garantit que le sélecteur reste visible même si l'écran vendeur/acheteur reconstruit son contenu.
+function keepLanguageLauncherVisible(){if(!document.body.contains(launcher))document.body.appendChild(launcher);launcher.hidden=false;launcher.style.setProperty('display','flex','important');launcher.style.setProperty('visibility','visible','important');launcher.style.setProperty('opacity','1','important');launcher.style.setProperty('pointer-events','auto','important')}
+keepLanguageLauncherVisible();
+const launcherGuard=new MutationObserver(keepLanguageLauncherVisible);
+launcherGuard.observe(document.body,{childList:true});
 function open(){overlay.hidden=false;overlay.style.display='flex';draw(search.value);setTimeout(()=>search.focus(),50)}
 function close(){overlay.hidden=true;overlay.style.display='none'}
 launcher.addEventListener('click',open);closeButton.addEventListener('click',close);
@@ -246,5 +251,5 @@ fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catal
   applyTranslation();
  }
  status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues au catalogue · langue détectée depuis les préférences de votre appareil. Vous pouvez choisir manuellement une autre langue.';
-.catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
+}).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();
