@@ -78,7 +78,7 @@ function applyTranslation(){
   }else{translatedText.set(node,original);if(current!==original){translating=true;node.nodeValue=original;queueMicrotask(()=>{translating=false})}}
  }
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
-  if(el.closest(PRIVATE_SELECTOR))return;
+  if(el.closest('[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,.product-card,.shop-card,.store-card,.listing-card,.profile-card,.user-card,.order-card,.notification-item,.notification-body,.status-card,.feed-item,.post-card,.review-card,.comment,.description,[data-message],[data-product-description],[data-profile-field]'))return;
   ['placeholder','title','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}let tm=translatedAttrs.get(el);if(!tm){tm={};translatedAttrs.set(el,tm)}const current=el.getAttribute(attr),original=map[attr]!==undefined&&current===tm[attr]?map[attr]:current;map[attr]=original;if(original.length>1000)return;const built=translatePhrase(original,dict);if(built!==original){tm[attr]=built;if(current!==built)el.setAttribute(attr,built)}else if(target&&target!=='fr'){const cached=externalCache.get(target+'|'+original);if(cached){tm[attr]=cached;if(current!==cached)el.setAttribute(attr,cached)}else pending.push({kind:'attr',node:el,attr,value:original,expected:current})}else{tm[attr]=original;if(current!==original)el.setAttribute(attr,original)}});
  });
  if(target&&pending.length)translateBatch(target,pending,run);
