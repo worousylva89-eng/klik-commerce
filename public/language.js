@@ -73,25 +73,30 @@ const PRIVATE_SELECTOR='input,textarea,select,[contenteditable="true"],[data-use
 function translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}return out}
 function googleTarget(){return GOOGLE_CODE[activeCode]||null}
 function persistTranslationCache(){try{const o={};for(const [k,v] of [...externalCache.entries()].slice(-500))o[k]=v;localStorage.setItem(CACHE_KEY,JSON.stringify(o))}catch{}}
-async function translateBatch(target,items,run){
- const unique=[...new Set(items.map(x=>x.value).filter(x=>x&&x.length<=450))];if(!unique.length)return;
- const missing=unique.filter(v=>!externalCache.has(target+'|'+v));
- for(let i=0;i<missing.length;i+=10){
-  const batch=missing.slice(i,i+10);
-  try{
-   const sourceTexts=batch.map(v=>ENGLISH_TO_FRENCH.get(v)||v);
-   const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:sourceTexts})});
-   if(!r.ok){const error=new Error('TRANSLATION_UNAVAILABLE');error.status=r.status;throw error}
-   const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');
-   batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache();
-  }catch(e){
-   if(e.status===429)showTranslationQuotaNotice();
-   else console.warn('KLIK UI translation unavailable',e.message);
-   return;
+let translationQueue=Promise.resolve();
+function translateBatch(target,items,run){
+ translationQueue=translationQueue.then(async()=>{
+  if(target!==googleTarget())return;
+  const unique=[...new Set(items.map(x=>x.value).filter(x=>x&&x.length<=450))];if(!unique.length)return;
+  const missing=unique.filter(v=>!externalCache.has(target+'|'+v));
+  for(let i=0;i<missing.length;i+=10){
+   const batch=missing.slice(i,i+10);
+   try{
+    const sourceTexts=batch.map(v=>ENGLISH_TO_FRENCH.get(v)||v);
+    const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:sourceTexts})});
+    if(!r.ok){const error=new Error('TRANSLATION_UNAVAILABLE');error.status=r.status;throw error}
+    const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');
+    batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache();
+   }catch(e){
+    if(e.status===429)showTranslationQuotaNotice();
+    else console.warn('KLIK UI translation unavailable',e.message);
+    return;
+   }
   }
- }
- if(target!==googleTarget())return;
- items.forEach(item=>{const translated=externalCache.get(target+'|'+item.value);if(!translated)return;try{if(item.kind==='text'){if(item.node.isConnected&&item.node.nodeValue===item.expected){translating=true;item.node.nodeValue=translated;translatedText.set(item.node,translated);queueMicrotask(()=>{translating=false})}}else if(item.node.isConnected&&item.node.getAttribute(item.attr)===item.expected){translating=true;item.node.setAttribute(item.attr,translated);translatedAttrs.get(item.node)[item.attr]=translated;queueMicrotask(()=>{translating=false})}}catch{}});
+  if(target!==googleTarget())return;
+  items.forEach(item=>{const translated=externalCache.get(target+'|'+item.value);if(!translated)return;try{if(item.kind==='text'){if(item.node.isConnected&&item.node.nodeValue===item.expected){translating=true;item.node.nodeValue=translated;translatedText.set(item.node,translated);queueMicrotask(()=>{translating=false})}}else if(item.node.isConnected&&item.node.getAttribute(item.attr)===item.expected){translating=true;item.node.setAttribute(item.attr,translated);translatedAttrs.get(item.node)[item.attr]=translated;queueMicrotask(()=>{translating=false})}}catch{}});
+ }).catch(error=>console.warn('KLIK translation queue:',error.message));
+ return translationQueue;
 }
 
 let setupNoticeShown=false;
