@@ -56,7 +56,7 @@ async function translateBatch(target,items,run){
   const batch=missing.slice(i,i+40);if(batch.reduce((n,x)=>n+x.length,0)>12000)continue;
   try{const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:batch})});if(!r.ok)throw Error(r.status===503?'API_KEY_MISSING':'TRANSLATION_UNAVAILABLE');const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache()}catch(e){if(e.message==='API_KEY_MISSING')showTranslationSetupNotice();else console.warn('KLIK UI translation unavailable',e.message);return}
  }
- if(run!==translationRun||target!==googleTarget())return;
+ if(target!==googleTarget())return;
  items.forEach(item=>{const translated=externalCache.get(target+'|'+item.value);if(!translated)return;try{if(item.kind==='text'){if(item.node.isConnected&&item.node.nodeValue===item.expected){translating=true;item.node.nodeValue=translated;translatedText.set(item.node,translated);queueMicrotask(()=>{translating=false})}}else if(item.node.isConnected&&item.node.getAttribute(item.attr)===item.expected){translating=true;item.node.setAttribute(item.attr,translated);translatedAttrs.get(item.node)[item.attr]=translated;queueMicrotask(()=>{translating=false})}}catch{}});
 }
 let setupNoticeShown=false;
