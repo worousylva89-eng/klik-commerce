@@ -10,7 +10,10 @@ self.addEventListener('fetch',event=>{
   return;
  }
  if(SHELL.includes(url.pathname)){
-  event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy))}return response})));
+  event.respondWith(fetch(request).then(response=>{
+   if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy))}
+   return response;
+  }).catch(()=>caches.match(request).then(cached=>cached||caches.match(url.pathname))));
  }
 });
 self.addEventListener('push',event=>{let d={title:'KLIK · Nouveau message',body:'Vous avez reçu un nouveau message.',url:'/'};try{if(event.data)d=Object.assign(d,event.data.json())}catch{}event.waitUntil(self.registration.showNotification(d.title||'KLIK',{body:d.body||'Nouveau message',data:{url:d.url||'/'},tag:d.tag||'klik-message',renotify:false}))});
