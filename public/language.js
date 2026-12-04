@@ -105,19 +105,35 @@ function applyTranslation(){
   if(!node.nodeValue.trim()||node.parentElement?.closest(PRIVATE_SELECTOR))continue;
   const current=node.nodeValue,original=originalText.has(node)&&current===translatedText.get(node)?originalText.get(node):current;
   if(original.length>1000)continue;originalText.set(node,original);
-  const built=translatePhrase(original,dict);
-  if(built!==original){translatedText.set(node,built);if(current!==built){translating=true;node.nodeValue=built;queueMicrotask(()=>{translating=false})}}
-  else if(target&&target!=='fr'){
-   const key=target+'|'+original,cached=externalCache.get(key);
+  const exact=Object.prototype.hasOwnProperty.call(dict,original),greeting=original.startsWith('Bonjour, ');
+  if(exact||greeting||!target||target==='fr'){
+   const built=translatePhrase(original,dict);translatedText.set(node,built);
+   if(current!==built){translating=true;node.nodeValue=built;queueMicrotask(()=>{translating=false})}
+  }else{
+   const cached=externalCache.get(target+'|'+original);
    if(cached){translatedText.set(node,cached);if(current!==cached){translating=true;node.nodeValue=cached;queueMicrotask(()=>{translating=false})}}
    else pending.push({kind:'text',node,value:original,expected:current});
-  }else{translatedText.set(node,original);if(current!==original){translating=true;node.nodeValue=original;queueMicrotask(()=>{translating=false})}}
+  }
  }
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
   if(el.closest('[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,.product h3,.product p,.product-card h3,.product-card p,.shophero h1,.shophero p,.shopitem h3,.shopitem p,.order h3,.order p,.contact-info b,.contact-info small,.notification-copy b,.notification-copy small,.buyer-shop-card h3,.buyer-shop-card p,.seller-buyer-card h3,.seller-buyer-card p,.price,.chat-messages,.profile-page,.profile-details,.shop-card,.store-card,.listing-card,.profile-card,.user-card,.order-card,.notification-item,.notification-body,.status-card,.feed-item,.post-card,.review-card,.comment,.description,[data-message],[data-product-description],[data-profile-field]'))return;
-  ['placeholder','title','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}let tm=translatedAttrs.get(el);if(!tm){tm={};translatedAttrs.set(el,tm)}const current=el.getAttribute(attr),original=map[attr]!==undefined&&current===tm[attr]?map[attr]:current;map[attr]=original;if(original.length>1000)return;const built=translatePhrase(original,dict);if(built!==original){tm[attr]=built;if(current!==built)el.setAttribute(attr,built)}else if(target&&target!=='fr'){const cached=externalCache.get(target+'|'+original);if(cached){tm[attr]=cached;if(current!==cached)el.setAttribute(attr,cached)}else pending.push({kind:'attr',node:el,attr,value:original,expected:current})}else{tm[attr]=original;if(current!==original)el.setAttribute(attr,original)}});
+  ['placeholder','title','aria-label'].forEach(attr=>{
+   if(!el.hasAttribute(attr))return;
+   let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}
+   let tm=translatedAttrs.get(el);if(!tm){tm={};translatedAttrs.set(el,tm)}
+   const current=el.getAttribute(attr),original=map[attr]!==undefined&&current===tm[attr]?map[attr]:current;
+   map[attr]=original;if(original.length>1000)return;
+   const exact=Object.prototype.hasOwnProperty.call(dict,original);
+   if(exact||!target||target==='fr'){
+    const built=translatePhrase(original,dict);tm[attr]=built;if(current!==built)el.setAttribute(attr,built);
+   }else{
+    const cached=externalCache.get(target+'|'+original);
+    if(cached){tm[attr]=cached;if(current!==cached)el.setAttribute(attr,cached)}
+    else pending.push({kind:'attr',node:el,attr,value:original,expected:current});
+   }
+  });
  });
- // Seuls les libellés statiques non personnels peuvent être traduits à distance ; le contenu privé et les champs utilisateur sont exclus.
+ // Les textes privés, descriptions et champs personnels ne sont jamais envoyés au fournisseur.
  if(target&&target!=='fr'&&pending.length)translateBatch(target,pending,run);
 }
 
@@ -174,7 +190,7 @@ function choose(item){
  document.documentElement.lang=GOOGLE_CODE[activeCode]||activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
  launcher.textContent='🌐 '+item[1];close();applyTranslation();
  let note=document.getElementById('klikLanguageNotice');if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;max-width:520px;margin:auto;bottom:18px;left:12px;right:12px;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
- const provider=COMMON_TRANSLATIONS[DICT_CODE[activeCode]||activeCode]||BUILTIN_TRANSLATIONS[DICT_CODE[activeCode]||activeCode];note.textContent=provider?'Langue choisie : '+item[1]+'. Les traductions intégrées disponibles sont appliquées directement sur cet appareil. Certaines rubriques peuvent encore apparaître en français. Aucun message privé n’est envoyé pour traduction.':'Langue choisie : '+item[1]+'. Cette langue est au catalogue, mais ses traductions intégrées ne sont pas encore disponibles. L’interface reste partiellement en français.';
+ const provider=googleTarget();note.textContent=provider?'Langue choisie : '+item[1]+'. KLIK traduit les libellés de l’interface progressivement et mémorise les résultats. Le quota gratuit du fournisseur peut limiter les nouvelles traductions. Aucun message privé ni contenu personnel n’est envoyé.':'Langue choisie : '+item[1]+'. Cette langue figure au catalogue, mais aucun moteur automatique n’est actuellement disponible pour elle. L’interface peut rester partiellement en français.';
  setTimeout(()=>note.remove(),6500);document.dispatchEvent(new CustomEvent('klik:languagechange',{detail:{code:activeCode,name:item[1]}}));
 }
 launcher.addEventListener('click',open);overlay.querySelector('#klikLanguageClose').addEventListener('click',close);
