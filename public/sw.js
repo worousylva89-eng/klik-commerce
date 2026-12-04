@@ -1,5 +1,5 @@
-const CACHE='klik-shell-v80';
-const SHELL=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg'];
+const CACHE='klik-shell-v81';
+const SHELL=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg','/language.js','/languages.json'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>clients.claim()))});
 self.addEventListener('fetch',event=>{
