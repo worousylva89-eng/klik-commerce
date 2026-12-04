@@ -108,7 +108,7 @@ function draw(query){
  results.appendChild(frag);status.textContent=found.length+' résultat(s) affiché(s) · '+catalogue.length.toLocaleString('fr-FR')+' langues au catalogue. Toutes les langues sont sélectionnables.';
 }
 function choose(item){
- activeCode=item[0];localStorage.setItem(KEY,activeCode);localStorage.setItem('klik-language-choice','manual');
+ activeCode=item[0];localStorage.setItem(KEY,activeCode);localStorage.setItem('klik-language-choice','manual');fetch('/api/preferences/language',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({language:activeCode})}).catch(()=>{});
  document.documentElement.lang=activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
  launcher.textContent='🌐 '+item[1];close();applyTranslation();
  let note=document.getElementById('klikLanguageNotice');if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;max-width:520px;margin:auto;bottom:18px;left:12px;right:12px;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
@@ -125,13 +125,14 @@ function inferDeviceTarget(){
  const locales=Array.isArray(navigator.languages)?navigator.languages:[navigator.language||''];for(const tag of locales){const base=String(tag).split('-')[0].toLowerCase();const target=({en:'en',es:'es',pt:'pt',fr:'fr',ar:'ar',zh:'zh-CN',de:'de',it:'it',nl:'nl',ru:'ru',hi:'hi',ja:'ja',ko:'ko',tr:'tr',sw:'sw',yo:'yo',ha:'ha',af:'af',am:'am',bn:'bn',fa:'fa',ur:'ur',vi:'vi',th:'th',id:'id',ms:'ms',pl:'pl',uk:'uk',ro:'ro',el:'el',sv:'sv',no:'no',da:'da',fi:'fi',cs:'cs',hu:'hu',he:'he'})[base];if(target&&target!=='fr')return target;if(target==='fr')return 'fr'}
  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'',country=ZONE_COUNTRY[zone],target=COUNTRY_TARGET[country];return target||'fr';
 }
-fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
+fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(async data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- const manual=localStorage.getItem('klik-language-choice')==='manual',code=saved();
- let selected=catalogue.find(x=>x[0]===code);
- if(!manual&&!localStorage.getItem(KEY)){const target=inferDeviceTarget(),iso=GOOGLE_TO_ISO[target]||'fra';selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra');if(selected){activeCode=selected[0];localStorage.setItem(KEY,activeCode)}}
+ let accountLanguage=null;try{const p=await fetch('/api/preferences/language',{cache:'no-store',credentials:'same-origin'});if(p.ok){const j=await p.json();accountLanguage=j.language||null}}catch{}
+ if(accountLanguage&&catalogue.some(x=>x[0]===accountLanguage)){localStorage.setItem(KEY,accountLanguage);localStorage.setItem('klik-language-choice','manual')}
+ const manual=localStorage.getItem('klik-language-choice')==='manual',code=saved();let selected=catalogue.find(x=>x[0]===code);
+ if(!accountLanguage&&!manual&&!localStorage.getItem(KEY)){const target=inferDeviceTarget(),iso=GOOGLE_TO_ISO[target]||'fra';selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra');if(selected){activeCode=selected[0];localStorage.setItem(KEY,activeCode);fetch('/api/preferences/language',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({language:activeCode})}).catch(()=>{})}}
  else{activeCode=selected?code:'fra'}
  if(selected){activeCode=selected[0];launcher.textContent='🌐 '+selected[1];document.documentElement.lang=selected[0];document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';applyTranslation()}
- status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues répertoriées · la langue de l’appareil est proposée automatiquement; votre choix manuel reste prioritaire.';
+ status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues répertoriées · préférence du compte prioritaire, sinon langue de l’appareil et fuseau horaire.';
 }).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();
