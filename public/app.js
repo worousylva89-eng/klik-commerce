@@ -30,23 +30,32 @@ const klikOriginalText=new WeakMap(),klikOriginalAttrs=new WeakMap();
 let klikLanguage=localStorage.getItem('klik-language')||'fr',klikLanguagePanel=null;
 function klikIsUserContent(node){return !!node.parentElement?.closest('input,textarea,[contenteditable="true"],.message,.chat-message,.bubble,.product-description,.user-content,[data-user-content="true"]')}
 function klikTranslateTree(root=document.body){
- const dict=KLIK_TRANSLATIONS[klikLanguage]||KLIK_TRANSLATIONS.en;
+ const dict=KLIK_TRANSLATIONS[klikLanguage]||{};
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let node;while((node=walker.nextNode())){if(klikIsUserContent(node)||!node.nodeValue.trim())continue;if(!klikOriginalText.has(node))klikOriginalText.set(node,node.nodeValue);const original=klikOriginalText.get(node);const key=original.trim();if(dict[key])node.nodeValue=original.replace(key,dict[key]);else if(klikLanguage!=='fr'&&dict[original])node.nodeValue=dict[original];}
  root.querySelectorAll?.('[placeholder],[title],[aria-label]').forEach(el=>{if(klikIsUserContent({parentElement:el}))return;['placeholder','title','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;let map=klikOriginalAttrs.get(el);if(!map){map={};klikOriginalAttrs.set(el,map)}if(map[attr]===undefined)map[attr]=el.getAttribute(attr);const original=map[attr];if(dict[original])el.setAttribute(attr,dict[original]);});});
 }
+const KLIK_COMPLETE_LANGUAGES=new Set(['fr']);
 function klikApplyLanguage(code){
- klikLanguage=KLIK_LANGUAGES.some(x=>x[0]===code)?code:'fr';localStorage.setItem('klik-language',klikLanguage);document.documentElement.lang=klikLanguage;document.documentElement.dir=['ar','fa','he','ur','ps','dv','ckb'].includes(klikLanguage)?'rtl':'ltr';
+ const requested=KLIK_LANGUAGES.some(x=>x[0]===code)?code:'fr';
+ if(!KLIK_COMPLETE_LANGUAGES.has(requested)){
+  const note=document.getElementById('klikLanguageNote');
+  if(note)note.textContent='Cette langue est encore en cours de traduction. Le français reste actif jusqu’à la validation de toutes les pages.';
+  code='fr';
+ }
+ klikLanguage=code;localStorage.setItem('klik-language',klikLanguage);document.documentElement.lang=klikLanguage;document.documentElement.dir='ltr';
  document.body.querySelectorAll('*').forEach(el=>{const map=klikOriginalAttrs.get(el);if(map)Object.entries(map).forEach(([k,v])=>el.setAttribute(k,v));});
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while((n=walker.nextNode()))if(klikOriginalText.has(n))n.nodeValue=klikOriginalText.get(n);
- klikTranslateTree();const note=document.getElementById('klikLanguageNote');if(note)note.textContent=KLIK_TRANSLATIONS[klikLanguage]?'':'English is currently used for this language; more translations will be added.';
+ klikTranslateTree();
+ const select=document.getElementById('klikLanguageSelect');if(select)select.value=klikLanguage;
+ const note=document.getElementById('klikLanguageNote');if(note)note.textContent='Le français est actuellement la seule langue entièrement vérifiée. Les autres langues restent visibles et seront activées après traduction complète.';
 }
 function klikBuildLanguageControl(){
  if(document.getElementById('klikLanguageToggle'))return;
  const btn=document.createElement('button');btn.id='klikLanguageToggle';btn.type='button';btn.textContent='🌐 '+(klikLanguage.toUpperCase());btn.setAttribute('aria-label','Language settings');btn.style.cssText='position:fixed;z-index:1100;right:14px;bottom:18px;border:0;border-radius:24px;background:#172b43;color:white;padding:12px 15px;font-weight:800;box-shadow:0 5px 22px #172b4340';
  const panel=document.createElement('section');panel.id='klikLanguagePanel';panel.hidden=true;panel.style.cssText='position:fixed;z-index:1101;right:14px;bottom:70px;width:min(320px,calc(100vw - 28px));max-height:65vh;overflow:auto;background:white;color:#17253a;border:1px solid #dce3ef;border-radius:16px;padding:16px;box-shadow:0 12px 38px #172b4333;font:14px system-ui';
- panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🌐 Language / Langue</b><button id="klikLanguageClose" type="button" style="border:0;background:#eef2f8;border-radius:8px;padding:6px 10px">✕</button></div><p style="margin:8px 0;color:#64748b">Choose your KLIK interface language.</p><select id="klikLanguageSelect" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;background:white"></select><p id="klikLanguageNote" style="font-size:12px;color:#64748b;margin:10px 0 0"></p>';
- const select=panel.querySelector('#klikLanguageSelect');KLIK_LANGUAGES.sort((a,b)=>a[1].localeCompare(b[1])).forEach(([code,name])=>{const opt=document.createElement('option');opt.value=code;opt.textContent=name+' ('+code+')';select.appendChild(opt)});select.value=klikLanguage;select.addEventListener('change',()=>{klikApplyLanguage(select.value);btn.textContent='🌐 '+klikLanguage.toUpperCase();});btn.addEventListener('click',()=>{panel.hidden=!panel.hidden;});panel.querySelector('#klikLanguageClose').addEventListener('click',()=>panel.hidden=true);document.body.append(btn,panel);
+ panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🌐 Language / Langue</b><button id="klikLanguageClose" type="button" style="border:0;background:#eef2f8;border-radius:8px;padding:6px 10px">✕</button></div><p style="margin:8px 0;color:#64748b">Choisissez la langue de l’interface KLIK. Les langues grisées sont en cours de traduction.</p><select id="klikLanguageSelect" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;background:white"></select><p id="klikLanguageNote" style="font-size:12px;color:#64748b;margin:10px 0 0"></p>';
+ const select=panel.querySelector('#klikLanguageSelect');KLIK_LANGUAGES.sort((a,b)=>a[1].localeCompare(b[1])).forEach(([code,name])=>{const opt=document.createElement('option');opt.value=code;opt.disabled=!KLIK_COMPLETE_LANGUAGES.has(code);opt.textContent=name+' ('+code+')'+(opt.disabled?' — traduction en cours':' — complète');select.appendChild(opt)});select.value=KLIK_COMPLETE_LANGUAGES.has(klikLanguage)?klikLanguage:'fr';select.addEventListener('change',()=>{klikApplyLanguage(select.value);btn.textContent='🌐 '+klikLanguage.toUpperCase();});btn.addEventListener('click',()=>{panel.hidden=!panel.hidden;});panel.querySelector('#klikLanguageClose').addEventListener('click',()=>panel.hidden=true);document.body.append(btn,panel);
 }
 klikBuildLanguageControl();klikApplyLanguage(klikLanguage);
 new MutationObserver(records=>{if(!document.getElementById('klikLanguageToggle'))klikBuildLanguageControl();for(const rec of records)for(const node of rec.addedNodes)if(node.nodeType===1)klikTranslateTree(node);}).observe(document.body,{childList:true,subtree:true});
