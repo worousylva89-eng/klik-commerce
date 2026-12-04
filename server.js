@@ -5,7 +5,50 @@ app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],imgSrc:
 app.use(express.json({limit:'12mb'}));
 const translationCache=new Map();
 const translationLimiter=rate({windowMs:60000,limit:30,standardHeaders:true,legacyHeaders:false});
-app.post('/api/translate/ui',translationLimiter,async(req,res)=>{res.set('Cache-Control','no-store');return res.status(410).json({error:'La traduction distante est désactivée. KLIK utilise ses dictionnaires locaux.'})});
+const translationTargets=new Set(['en','es','pt','ar','zh-CN','de','it','nl','ru','hi','ja','ko','tr','sw','yo','ha','af','am','bn','fa','ur','vi','th','id','ms','pl','uk','ro','el','sv','no','da','fi','cs','hu','he']);
+let translationDailyDate='',translationDailyChars=0;
+app.post('/api/translate/ui',translationLimiter,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const target=String(req.body?.target||'');
+ const texts=Array.isArray(req.body?.texts)?req.body.texts:[];
+ if(!translationTargets.has(target))return res.status(400).json({error:'Langue non prise en charge par le moteur de traduction.'});
+ if(!texts.length||texts.length>10)return res.status(400).json({error:'Envoyez entre 1 et 10 expressions de l’interface.'});
+ try{
+  const translations=[];
+  for(const raw of texts){
+   const source=String(raw||'').trim();
+   if(!source){translations.push('');continue}
+   if(Buffer.byteLength(source,'utf8')>500)return res.status(400).json({error:'Expression trop longue pour la traduction.'});
+   const cacheKey='fr|'+target+'|'+source;
+   let translated=translationCache.get(cacheKey);
+   if(!translated){
+    const saved=await pool.query('SELECT translated_text FROM klik_translation_cache WHERE source_language=$1 AND target_language=$2 AND source_text=$3',['fr',target,source]);
+    if(saved.rowCount){translated=saved.rows[0].translated_text;translationCache.set(cacheKey,translated)}
+   }
+   if(!translated){
+    const today=new Date().toISOString().slice(0,10);
+    if(translationDailyDate!==today){translationDailyDate=today;translationDailyChars=0}
+    if(translationDailyChars+source.length>4500)return res.status(429).json({error:'Quota gratuit quotidien de traduction atteint. Les traductions déjà mises en cache restent disponibles.'});
+    const params=new URLSearchParams({q:source,langpair:'fr|'+target,mt:'1'});
+    const response=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{signal:AbortSignal.timeout(9000)});
+    if(!response.ok)throw new Error('Service de traduction indisponible ('+response.status+').');
+    const payload=await response.json();
+    if(Number(payload.responseStatus)!==200||!payload.responseData?.translatedText)throw new Error(payload.responseDetails||'Aucune traduction disponible pour cette expression.');
+    translated=String(payload.responseData.translatedText).trim();
+    if(!translated)throw new Error('Traduction vide.');
+    translationDailyChars+=source.length;
+    translationCache.set(cacheKey,translated);
+    if(translationCache.size>5000)translationCache.delete(translationCache.keys().next().value);
+    await pool.query('INSERT INTO klik_translation_cache(source_language,target_language,source_text,translated_text) VALUES($1,$2,$3,$4) ON CONFLICT(source_language,target_language,source_text) DO UPDATE SET translated_text=EXCLUDED.translated_text,updated_at=now()',['fr',target,source,translated]);
+   }
+   translations.push(translated);
+  }
+  res.json({translations,provider:'MyMemory',cached:translations.length});
+ }catch(error){
+  console.warn('KLIK UI translation:',error.message);
+  res.status(503).json({error:'La traduction automatique est temporairement indisponible.'});
+ }
+});
 
 app.use(session({store:new PgSession({pool,tableName:'klik_sessions',createTableIfMissing:true}),secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:prod,sameSite:'lax',maxAge:7*86400000}}));
 app.use('/api/auth',rate({windowMs:900000,limit:12,standardHeaders:true,legacyHeaders:false}));
@@ -21,7 +64,7 @@ app.use('/api',function(req,res,next){if(['GET','HEAD','OPTIONS'].includes(req.m
 app.get('/api/preferences/language',auth,async(req,res)=>{try{const r=await pool.query('select preferred_language from klik_users where id=$1',[req.session.userId]);if(!r.rowCount)return res.status(404).json({error:'Compte introuvable'});res.set('Cache-Control','no-store');res.json({language:r.rows[0].preferred_language||null})}catch(e){res.status(500).json({error:'Préférence linguistique indisponible'})}});
 app.put('/api/preferences/language',auth,async(req,res)=>{const language=String(req.body?.language||'').trim().toLowerCase();if(!/^[a-z]{3}$/.test(language))return res.status(400).json({error:'Code de langue invalide'});try{await pool.query('update klik_users set preferred_language=$1 where id=$2',[language,req.session.userId]);res.set('Cache-Control','no-store');res.json({ok:true,language})}catch(e){res.status(500).json({error:'Enregistrement de la langue impossible'})}});
 
-async function migrate(){await pool.query(`CREATE TABLE IF NOT EXISTS klik_users(id uuid primary key default gen_random_uuid(),email text unique not null,display_name text not null,password_hash text not null,phone_number text,avatar_data text,created_at timestamptz default now());\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS phone_number text;\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS avatar_data text;
+async function migrate(){await pool.query(`CREATE TABLE IF NOT EXISTS klik_translation_cache(source_language text NOT NULL,target_language text NOT NULL,source_text text NOT NULL,translated_text text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(source_language,target_language,source_text));\nCREATE TABLE IF NOT EXISTS klik_users(id uuid primary key default gen_random_uuid(),email text unique not null,display_name text not null,password_hash text not null,phone_number text,avatar_data text,created_at timestamptz default now());\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS phone_number text;\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS avatar_data text;
 ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS location_label text NOT NULL DEFAULT '';\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS account_type text NOT NULL DEFAULT 'buyer' CHECK(account_type IN ('buyer','seller'));
 ALTER TABLE klik_users ALTER COLUMN account_type SET DEFAULT 'buyer';\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS preferred_language text;\nCREATE UNIQUE INDEX IF NOT EXISTS klik_users_phone_unique_idx ON klik_users(phone_number) WHERE phone_number IS NOT NULL;
 CREATE TABLE IF NOT EXISTS klik_shops(id uuid primary key default gen_random_uuid(),owner_id uuid not null unique references klik_users(id) on delete cascade,slug text unique not null,name text not null,description text not null default '',currency text not null default 'XOF' check(currency in ('XOF','EUR','USD','GHS','NGN')),contact text not null default '',published boolean not null default true,created_at timestamptz default now(),updated_at timestamptz default now());
