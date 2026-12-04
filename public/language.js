@@ -37,7 +37,13 @@ const BUILTIN_TRANSLATIONS={
   'Découvrir les acheteurs':'Descobrir compradores','Annuler':'Cancelar','Enregistrer':'Guardar','Rechercher une discussion':'Pesquisar conversa'
  }
 };
-const originalText=new WeakMap(),originalAttrs=new WeakMap();
+const originalText=new WeakMap(),translatedText=new WeakMap(),originalAttrs=new WeakMap(),translatedAttrs=new WeakMap();
+function translatePhrase(value,dict){
+ let out=value;
+ const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);
+ for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}
+ return out;
+}
 const style=document.createElement('style');
 style.textContent=`
 #klikLanguageLauncher{position:fixed;z-index:1200;right:14px;bottom:82px;border:0;border-radius:999px;background:#172b43;color:#fff;padding:12px 16px;font:700 14px system-ui;box-shadow:0 6px 24px #0003;cursor:pointer}
@@ -73,16 +79,25 @@ function applyTranslation(){
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
   if(!node.nodeValue.trim()||node.parentElement?.closest('input,textarea,[contenteditable="true"],.message,.chat-message,.bubble,.product-description,.user-content,[data-user-content="true"]'))continue;
-  if(!originalText.has(node))originalText.set(node,node.nodeValue);
-  const original=originalText.get(node),key=original.trim();
-  node.nodeValue=dict[key]?original.replace(key,dict[key]):original;
+  const current=node.nodeValue;
+  const original=originalText.has(node)&&current===translatedText.get(node)?originalText.get(node):current;
+  originalText.set(node,original);
+  const translated=translatePhrase(original,dict);
+  translatedText.set(node,translated);
+  if(current!==translated)node.nodeValue=translated;
  }
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
   if(el.closest('input,textarea,[contenteditable="true"],.message,.chat-message,.user-content,[data-user-content="true"]')&&el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')return;
   ['placeholder','title','aria-label'].forEach(attr=>{
-   if(!el.hasAttribute(attr))return;let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}
-   if(map[attr]===undefined)map[attr]=el.getAttribute(attr);
-   const original=map[attr];el.setAttribute(attr,dict[original]||original);
+   if(!el.hasAttribute(attr))return;
+   let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}
+   let translatedMap=translatedAttrs.get(el);if(!translatedMap){translatedMap={};translatedAttrs.set(el,translatedMap)}
+   const current=el.getAttribute(attr);
+   const original=map[attr]!==undefined&&current===translatedMap[attr]?map[attr]:current;
+   map[attr]=original;
+   const translated=translatePhrase(original,dict);
+   translatedMap[attr]=translated;
+   if(current!==translated)el.setAttribute(attr,translated);
   });
  });
 }
@@ -126,8 +141,9 @@ function choose(item){
 launcher.addEventListener('click',open);overlay.querySelector('#klikLanguageClose').addEventListener('click',close);
 overlay.addEventListener('click',e=>{if(e.target===overlay)close()});search.addEventListener('input',()=>draw(search.value));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-const observer=new MutationObserver(records=>{if(activeCode!=='fra')for(const rec of records)for(const node of rec.addedNodes)if(node.nodeType===1)applyTranslation()});
-observer.observe(document.body,{childList:true,subtree:true});
+let translationQueued=false;
+const observer=new MutationObserver(()=>{if(activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
+observer.observe(document.body,{childList:true,subtree:true,characterData:true});
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
  const code=saved(),selected=catalogue.find(x=>x[0]===code);activeCode=selected?code:'fra';
