@@ -85,7 +85,7 @@ let setupNoticeShown=false;
 function showTranslationSetupNotice(){if(setupNoticeShown)return;setupNoticeShown=true;let n=document.getElementById('klikLanguageNotice');if(!n){n=document.createElement('div');n.id='klikLanguageNotice';n.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(n)}n.textContent='La langue est sélectionnée, mais la traduction automatique doit encore être activée par KLIK. Les conversations privées restent exclues.'}
 function applyTranslation(){
  const target=googleTarget();const run=++translationRun;
- const dictCode=DICT_CODE[activeCode]||activeCode,dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{},dict=Object.assign({},BUILTIN_TRANSLATIONS[dictCode]||{},dictionaries[dictCode]||{});
+ const dictCode=DICT_CODE[activeCode]||activeCode,dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{},dict=Object.assign({},BUILTIN_TRANSLATIONS[dictCode]||{},COMMON_TRANSLATIONS[dictCode]||{},dictionaries[dictCode]||{});
  const pending=[],root=document.body,walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
   if(!node.nodeValue.trim()||node.parentElement?.closest(PRIVATE_SELECTOR))continue;
