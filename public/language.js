@@ -64,6 +64,8 @@ const COMMON_TRANSLATIONS={
 };
 
 const originalText=new WeakMap(),translatedText=new WeakMap(),originalAttrs=new WeakMap(),translatedAttrs=new WeakMap();
+const ENGLISH_TO_FRENCH=new Map();
+[BUILTIN_TRANSLATIONS.en,COMMON_TRANSLATIONS.en].forEach(dict=>Object.entries(dict||{}).forEach(([fr,en])=>{if(typeof en==='string'&&en&&!ENGLISH_TO_FRENCH.has(en))ENGLISH_TO_FRENCH.set(en,fr)}));
 const externalCache=new Map();let translating=false,translationRun=0;
 const CACHE_KEY='klik-ui-translation-cache-v1';
 try{const savedCache=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');Object.keys(savedCache).slice(-500).forEach(k=>externalCache.set(k,savedCache[k]))}catch{}
@@ -72,16 +74,28 @@ function translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).
 function googleTarget(){return GOOGLE_CODE[activeCode]||null}
 function persistTranslationCache(){try{const o={};for(const [k,v] of [...externalCache.entries()].slice(-500))o[k]=v;localStorage.setItem(CACHE_KEY,JSON.stringify(o))}catch{}}
 async function translateBatch(target,items,run){
- const unique=[...new Set(items.map(x=>x.value).filter(x=>x&&x.length<=1000))];if(!unique.length)return;
+ const unique=[...new Set(items.map(x=>x.value).filter(x=>x&&x.length<=450))];if(!unique.length)return;
  const missing=unique.filter(v=>!externalCache.has(target+'|'+v));
- for(let i=0;i<missing.length;i+=40){
-  const batch=missing.slice(i,i+40);if(batch.reduce((n,x)=>n+x.length,0)>12000)continue;
-  try{const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:batch})});if(!r.ok)throw Error(r.status===503?'API_KEY_MISSING':'TRANSLATION_UNAVAILABLE');const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache()}catch(e){if(e.message==='API_KEY_MISSING')showTranslationSetupNotice();else console.warn('KLIK UI translation unavailable',e.message);return}
+ for(let i=0;i<missing.length;i+=10){
+  const batch=missing.slice(i,i+10);
+  try{
+   const sourceTexts=batch.map(v=>ENGLISH_TO_FRENCH.get(v)||v);
+   const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:sourceTexts})});
+   if(!r.ok){const error=new Error('TRANSLATION_UNAVAILABLE');error.status=r.status;throw error}
+   const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');
+   batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache();
+  }catch(e){
+   if(e.status===429)showTranslationQuotaNotice();
+   else console.warn('KLIK UI translation unavailable',e.message);
+   return;
+  }
  }
  if(target!==googleTarget())return;
  items.forEach(item=>{const translated=externalCache.get(target+'|'+item.value);if(!translated)return;try{if(item.kind==='text'){if(item.node.isConnected&&item.node.nodeValue===item.expected){translating=true;item.node.nodeValue=translated;translatedText.set(item.node,translated);queueMicrotask(()=>{translating=false})}}else if(item.node.isConnected&&item.node.getAttribute(item.attr)===item.expected){translating=true;item.node.setAttribute(item.attr,translated);translatedAttrs.get(item.node)[item.attr]=translated;queueMicrotask(()=>{translating=false})}}catch{}});
 }
+
 let setupNoticeShown=false;
+function showTranslationQuotaNotice(){let n=document.getElementById('klikLanguageNotice');if(!n){n=document.createElement('div');n.id='klikLanguageNotice';n.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(n)}n.textContent='Limite gratuite de traduction atteinte pour aujourd’hui. Les expressions déjà traduites restent enregistrées sur cet appareil.';setTimeout(()=>n.remove(),7000)}
 function showTranslationSetupNotice(){if(setupNoticeShown)return;setupNoticeShown=true;let n=document.getElementById('klikLanguageNotice');if(!n){n=document.createElement('div');n.id='klikLanguageNotice';n.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(n)}n.textContent='La langue est sélectionnée, mais la traduction automatique doit encore être activée par KLIK. Les conversations privées restent exclues.'}
 function applyTranslation(){
  const target=googleTarget();const run=++translationRun;
@@ -103,7 +117,8 @@ function applyTranslation(){
   if(el.closest('[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,.product h3,.product p,.product-card h3,.product-card p,.shophero h1,.shophero p,.shopitem h3,.shopitem p,.order h3,.order p,.contact-info b,.contact-info small,.notification-copy b,.notification-copy small,.buyer-shop-card h3,.buyer-shop-card p,.seller-buyer-card h3,.seller-buyer-card p,.price,.chat-messages,.profile-page,.profile-details,.shop-card,.store-card,.listing-card,.profile-card,.user-card,.order-card,.notification-item,.notification-body,.status-card,.feed-item,.post-card,.review-card,.comment,.description,[data-message],[data-product-description],[data-profile-field]'))return;
   ['placeholder','title','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}let tm=translatedAttrs.get(el);if(!tm){tm={};translatedAttrs.set(el,tm)}const current=el.getAttribute(attr),original=map[attr]!==undefined&&current===tm[attr]?map[attr]:current;map[attr]=original;if(original.length>1000)return;const built=translatePhrase(original,dict);if(built!==original){tm[attr]=built;if(current!==built)el.setAttribute(attr,built)}else if(target&&target!=='fr'){const cached=externalCache.get(target+'|'+original);if(cached){tm[attr]=cached;if(current!==cached)el.setAttribute(attr,cached)}else pending.push({kind:'attr',node:el,attr,value:original,expected:current})}else{tm[attr]=original;if(current!==original)el.setAttribute(attr,original)}});
  });
- // Les traductions intégrées sont appliquées localement. Aucun texte de l'utilisateur n'est envoyé à un service tiers.
+ // Seuls les libellés statiques non personnels peuvent être traduits à distance ; le contenu privé et les champs utilisateur sont exclus.
+ if(target&&target!=='fr'&&pending.length)translateBatch(target,pending,run);
 }
 
 function saved(){try{return localStorage.getItem(KEY)||'fra'}catch{return 'fra'}}
