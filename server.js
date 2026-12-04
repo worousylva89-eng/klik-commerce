@@ -5,9 +5,7 @@ app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],imgSrc:
 app.use(express.json({limit:'12mb'}));
 const translationCache=new Map();
 const translationLimiter=rate({windowMs:60000,limit:30,standardHeaders:true,legacyHeaders:false});
-app.post('/api/translate/ui',translationLimiter,async(req,res)=>{
- try{
-  const origin=req.get('origin');if(!origin||new URL(origin).host!==req.get('host'))return res.status(403).json({error:'Origine refusée'});
+app.post('/api/translate/ui',translationLimiter,async(req,res)=>{res.set('Cache-Control','no-store');return res.status(410).json({error:'La traduction distante est désactivée. KLIK utilise ses dictionnaires locaux.'})});
   const key=process.env.GOOGLE_TRANSLATE_API_KEY;
   if(!key)return res.status(503).json({error:'Traduction automatique non configurée.'});
   const targetRaw=String(req.body?.target||'').trim(),target=targetRaw.toLowerCase()==='zh-cn'?'zh-CN':targetRaw.toLowerCase()==='zh-tw'?'zh-TW':targetRaw.toLowerCase();
