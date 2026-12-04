@@ -199,3 +199,19 @@ body.profile-photo-preview-open{overflow:hidden}
 @media(max-width:480px){.buyer-shop-search{gap:4px}.buyer-shop-search .btn{padding:9px 10px;font-size:12px}.buyer-shop-card{gap:9px;padding:11px}.buyer-shop-avatar{width:42px;height:42px}.buyer-shop-hero{padding:16px}.buyer-shop-hero b{font-size:15px}}
 
 .quick-card.quick-buyers{background:linear-gradient(115deg,#edf8f2,#f1f5ff);border-color:#cfe9dc}.seller-buyer-card{cursor:default;align-items:center}.seller-buyer-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}@media(max-width:600px){.seller-buyer-card{align-items:flex-start;flex-wrap:wrap}.seller-buyer-card .buyer-shop-card-copy{min-width:calc(100% - 65px)}.seller-buyer-actions{width:100%;padding-left:52px;justify-content:flex-start}.seller-buyer-actions .btn{font-size:12px;padding:8px 10px}}
+
+/* Seller storefront launch panel */
+.seller-store-launch{margin:18px 0 22px;padding:20px;border:1px solid #dce5f5;border-radius:22px;background:linear-gradient(135deg,#eef4ff 0%,#fff 62%,#f2f7ff 100%);box-shadow:0 8px 28px #243b6310}
+.seller-store-launch-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.seller-store-launch-icon{display:grid;place-items:center;flex:0 0 54px;height:54px;border-radius:17px;background:#315cf5;color:#fff;font-size:27px}
+.seller-store-launch-head h2{margin:0 0 5px;font-size:21px}
+.seller-store-launch-head p{margin:0;color:#5e6b80;font-size:14px;line-height:1.45}
+.seller-store-launch-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.seller-store-launch-actions button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:120px;padding:15px;border:1px solid #dce4f2;border-radius:16px;background:#fff;color:#172b43;text-align:left;cursor:pointer}
+.seller-store-launch-actions button>span{font-size:23px}
+.seller-store-launch-actions button b{font-size:14px;line-height:1.35}
+.seller-store-launch-actions button small{color:#69778c;font-size:12px;line-height:1.4}
+.seller-store-launch-actions .seller-launch-primary{background:#315cf5;border-color:#315cf5;color:#fff}
+.seller-store-launch-actions .seller-launch-primary small{color:#e8edff}
+.seller-store-launch-actions button:active{transform:scale(.985)}
+@media(max-width:680px){.seller-store-launch{padding:15px;border-radius:18px}.seller-store-launch-head h2{font-size:18px}.seller-store-launch-actions{grid-template-columns:1fr}.seller-store-launch-actions button{min-height:76px;display:grid;grid-template-columns:38px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.seller-store-launch-actions button>span{grid-row:1/3;font-size:22px}.seller-store-launch-actions button b,.seller-store-launch-actions button small{grid-column:2}}
