@@ -3,6 +3,10 @@
 const KEY='klik-language';
 const RTL=new Set(['ara','heb','per','urd','pus','pnb','snd','uig','yid','div','ckb','nqo','syr','arc','azb','bal','bqi','mzn','sdh','ar','he','fa','ur']);
 const DICT_CODE={fra:'fr',fre:'fr',eng:'en',spa:'es',por:'pt',ara:'ar',zho:'zh',chi:'zh'};
+const GOOGLE_CODE={eng:'en',fra:'fr',fre:'fr',spa:'es',por:'pt',ara:'ar',zho:'zh-CN',chi:'zh-CN',deu:'de',ger:'de',ita:'it',nld:'nl',dut:'nl',rus:'ru',hin:'hi',jpn:'ja',kor:'ko',tur:'tr',swa:'sw',yor:'yo',hau:'ha',afr:'af',amh:'am',ben:'bn',fas:'fa',per:'fa',urd:'ur',vie:'vi',tha:'th',ind:'id',msa:'ms',may:'ms',pol:'pl',ukr:'uk',ron:'ro',rum:'ro',ell:'el',gre:'el',swe:'sv',nor:'no',dan:'da',fin:'fi',ces:'cs',cze:'cs',hun:'hu',heb:'he'};
+const GOOGLE_TO_ISO={en:'eng',fr:'fra',es:'spa',pt:'por',ar:'ara','zh-CN':'zho',de:'deu',it:'ita',nl:'nld',ru:'rus',hi:'hin',ja:'jpn',ko:'kor',tr:'tur',sw:'swa',yo:'yor',ha:'hau',af:'afr',am:'amh',bn:'ben',fa:'fas',ur:'urd',vi:'vie',th:'tha',id:'ind',ms:'msa',pl:'pol',uk:'ukr',ro:'ron',el:'ell',sv:'swe',no:'nor',da:'dan',fi:'fin',cs:'ces',hu:'hun',he:'heb'};
+const COUNTRY_TARGET={BJ:'fr',TG:'fr',CI:'fr',SN:'fr',BF:'fr',NE:'fr',ML:'fr',GN:'fr',CD:'fr',CG:'fr',GA:'fr',CM:'fr',FR:'fr',BE:'fr',CH:'fr',CA:'fr',ES:'es',MX:'es',AR:'es',CO:'es',PE:'es',CL:'es',PT:'pt',BR:'pt',AO:'pt',MZ:'pt',GB:'en',US:'en',NG:'en',GH:'en',KE:'en',ZA:'en',DE:'de',AT:'de',IT:'it',NL:'nl',RU:'ru',IN:'hi',CN:'zh-CN',TW:'zh-CN',JP:'ja',KR:'ko',TR:'tr',TH:'th',VN:'vi',ID:'id',MY:'ms',PL:'pl',UA:'uk',RO:'ro',GR:'el',SE:'sv',NO:'no',DK:'da',FI:'fi',IL:'he'};
+const ZONE_COUNTRY={'Africa/Porto-Novo':'BJ','Africa/Lome':'TG','Africa/Abidjan':'CI','Africa/Dakar':'SN','Africa/Ouagadougou':'BF','Africa/Niamey':'NE','Africa/Bamako':'ML','Africa/Conakry':'GN','Africa/Kinshasa':'CD','Africa/Brazzaville':'CG','Africa/Libreville':'GA','Africa/Douala':'CM','Europe/Paris':'FR','Europe/Madrid':'ES','Europe/Lisbon':'PT','Europe/London':'GB','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/Amsterdam':'NL','America/New_York':'US','America/Toronto':'CA','America/Mexico_City':'MX','America/Sao_Paulo':'BR','Africa/Lagos':'NG','Africa/Accra':'GH','Africa/Nairobi':'KE','Africa/Johannesburg':'ZA','Asia/Kolkata':'IN','Asia/Shanghai':'CN','Asia/Taipei':'TW','Asia/Tokyo':'JP','Asia/Seoul':'KR','Europe/Moscow':'RU','Europe/Istanbul':'TR'};
 let catalogue=[],activeCode='fra';
 const BUILTIN_TRANSLATIONS={
  en:{
@@ -38,68 +42,46 @@ const BUILTIN_TRANSLATIONS={
  }
 };
 const originalText=new WeakMap(),translatedText=new WeakMap(),originalAttrs=new WeakMap(),translatedAttrs=new WeakMap();
-function translatePhrase(value,dict){
- let out=value;
- const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);
- for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}
- return out;
+const externalCache=new Map();let translating=false,translationRun=0;
+const CACHE_KEY='klik-ui-translation-cache-v1';
+try{const savedCache=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');Object.keys(savedCache).slice(-500).forEach(k=>externalCache.set(k,savedCache[k]))}catch{}
+const PRIVATE_SELECTOR='input,textarea,select,[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,[data-message],[data-product-description],[data-profile-field],script,style,noscript,svg,#klikLanguageOverlay,#klikLanguageLauncher,#klikLanguageNotice';
+function translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}return out}
+function googleTarget(){return GOOGLE_CODE[activeCode]||null}
+function persistTranslationCache(){try{const o={};for(const [k,v] of [...externalCache.entries()].slice(-500))o[k]=v;localStorage.setItem(CACHE_KEY,JSON.stringify(o))}catch{}}
+async function translateBatch(target,items,run){
+ const unique=[...new Set(items.map(x=>x.value).filter(x=>x&&x.length<=1000))];if(!unique.length)return;
+ const missing=unique.filter(v=>!externalCache.has(target+'|'+v));
+ for(let i=0;i<missing.length;i+=40){
+  const batch=missing.slice(i,i+40);if(batch.reduce((n,x)=>n+x.length,0)>12000)continue;
+  try{const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:batch})});if(!r.ok)throw Error(r.status===503?'API_KEY_MISSING':'TRANSLATION_UNAVAILABLE');const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache()}catch(e){if(e.message==='API_KEY_MISSING')showTranslationSetupNotice();else console.warn('KLIK UI translation unavailable',e.message);return}
+ }
+ if(run!==translationRun||target!==googleTarget())return;
+ items.forEach(item=>{const translated=externalCache.get(target+'|'+item.value);if(!translated)return;try{if(item.kind==='text'){if(item.node.isConnected&&item.node.nodeValue===item.expected){translating=true;item.node.nodeValue=translated;translatedText.set(item.node,translated);queueMicrotask(()=>{translating=false})}}else if(item.node.isConnected&&item.node.getAttribute(item.attr)===item.expected){translating=true;item.node.setAttribute(item.attr,translated);translatedAttrs.get(item.node)[item.attr]=translated;queueMicrotask(()=>{translating=false})}}catch{}});
 }
-const style=document.createElement('style');
-style.textContent=`
-#klikLanguageLauncher{position:fixed;z-index:1200;right:14px;bottom:82px;border:0;border-radius:999px;background:#172b43;color:#fff;padding:12px 16px;font:700 14px system-ui;box-shadow:0 6px 24px #0003;cursor:pointer}
-#klikLanguageOverlay{position:fixed;z-index:1201;inset:0;background:#10182899;display:none;align-items:center;justify-content:center;padding:16px}
-#klikLanguagePanel{width:min(100%,520px);max-height:min(82vh,720px);overflow:hidden;background:#fff;color:#17253a;border-radius:20px;box-shadow:0 20px 70px #0004;display:flex;flex-direction:column;font-family:system-ui}
-#klikLanguagePanel header{padding:18px 20px 12px;border-bottom:1px solid #e8edf4}
-#klikLanguagePanel h2{font-size:20px;margin:0 0 5px}
-#klikLanguagePanel p{font-size:13px;color:#68778d;margin:0}
-#klikLanguageSearch{margin:14px 18px 8px;padding:13px;border:1px solid #d9e1ed;border-radius:12px;font:15px system-ui;outline-color:#315cf5}
-#klikLanguageResults{overflow:auto;padding:0 12px 12px}
-#klikLanguageResults button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;border:0;border-bottom:1px solid #eef1f5;background:#fff;padding:11px 8px;color:#17253a;cursor:pointer;font:14px system-ui}
-#klikLanguageResults button:active,#klikLanguageResults button:hover{background:#f2f5ff}
-#klikLanguageResults button:focus-visible{outline:2px solid #315cf5;outline-offset:-2px}
-#klikLanguageResults small{color:#718096;margin-left:8px;white-space:nowrap}
-#klikLanguageClose{border:0;background:#eef2f8;border-radius:9px;padding:7px 11px;font-size:18px;cursor:pointer}
-#klikLanguageStatus{padding:10px 18px 15px;color:#6b778c;font-size:12px;border-top:1px solid #e8edf4}
-@media(max-width:560px){#klikLanguageLauncher{right:12px;bottom:76px}#klikLanguagePanel{max-height:86vh}}
-`;
-document.head.appendChild(style);
-const launcher=document.createElement('button');launcher.id='klikLanguageLauncher';launcher.type='button';launcher.textContent='🌐 Langue';
-const overlay=document.createElement('div');overlay.id='klikLanguageOverlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Choisir la langue');
-overlay.innerHTML='<section id="klikLanguagePanel"><header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2>Langue de KLIK</h2><p>Recherchez par nom, code ou nom local.</p></div><button id="klikLanguageClose" type="button" aria-label="Fermer">✕</button></header><input id="klikLanguageSearch" type="search" placeholder="Rechercher une langue…" autocomplete="off"><div id="klikLanguageResults"></div><div id="klikLanguageStatus">Chargement du catalogue…</div></section>';
-document.body.append(launcher,overlay);
-const results=overlay.querySelector('#klikLanguageResults'),search=overlay.querySelector('#klikLanguageSearch'),status=overlay.querySelector('#klikLanguageStatus');
-function saved(){return localStorage.getItem(KEY)||'fra'}
-function open(){overlay.style.display='flex';search.value='';draw('');setTimeout(()=>search.focus(),30)}
-function close(){overlay.style.display='none'}
+let setupNoticeShown=false;
+function showTranslationSetupNotice(){if(setupNoticeShown)return;setupNoticeShown=true;let n=document.getElementById('klikLanguageNotice');if(!n){n=document.createElement('div');n.id='klikLanguageNotice';n.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(n)}n.textContent='La langue est sélectionnée, mais la traduction automatique doit encore être activée par KLIK. Les conversations privées restent exclues.'}
 function applyTranslation(){
- const dictCode=DICT_CODE[activeCode]||activeCode;
- const dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{};
- const dict=Object.assign({},BUILTIN_TRANSLATIONS[dictCode]||{},dictionaries[dictCode]||{});
- const root=document.body;
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+ const target=googleTarget();const run=++translationRun;
+ const dictCode=DICT_CODE[activeCode]||activeCode,dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{},dict=Object.assign({},BUILTIN_TRANSLATIONS[dictCode]||{},dictionaries[dictCode]||{});
+ const pending=[],root=document.body,walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
-  if(!node.nodeValue.trim()||node.parentElement?.closest('input,textarea,[contenteditable="true"],.message,.chat-message,.bubble,.product-description,.user-content,[data-user-content="true"]'))continue;
-  const current=node.nodeValue;
-  const original=originalText.has(node)&&current===translatedText.get(node)?originalText.get(node):current;
-  originalText.set(node,original);
-  const translated=translatePhrase(original,dict);
-  translatedText.set(node,translated);
-  if(current!==translated)node.nodeValue=translated;
+  if(!node.nodeValue.trim()||node.parentElement?.closest(PRIVATE_SELECTOR))continue;
+  const current=node.nodeValue,original=originalText.has(node)&&current===translatedText.get(node)?originalText.get(node):current;
+  if(original.length>1000)continue;originalText.set(node,original);
+  const built=translatePhrase(original,dict);
+  if(built!==original){translatedText.set(node,built);if(current!==built){translating=true;node.nodeValue=built;queueMicrotask(()=>{translating=false})}}
+  else if(target&&target!=='fr'){
+   const key=target+'|'+original,cached=externalCache.get(key);
+   if(cached){translatedText.set(node,cached);if(current!==cached){translating=true;node.nodeValue=cached;queueMicrotask(()=>{translating=false})}}
+   else pending.push({kind:'text',node,value:original,expected:current});
+  }else{translatedText.set(node,original);if(current!==original){translating=true;node.nodeValue=original;queueMicrotask(()=>{translating=false})}}
  }
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{
-  if(el.closest('input,textarea,[contenteditable="true"],.message,.chat-message,.user-content,[data-user-content="true"]')&&el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')return;
-  ['placeholder','title','aria-label'].forEach(attr=>{
-   if(!el.hasAttribute(attr))return;
-   let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}
-   let translatedMap=translatedAttrs.get(el);if(!translatedMap){translatedMap={};translatedAttrs.set(el,translatedMap)}
-   const current=el.getAttribute(attr);
-   const original=map[attr]!==undefined&&current===translatedMap[attr]?map[attr]:current;
-   map[attr]=original;
-   const translated=translatePhrase(original,dict);
-   translatedMap[attr]=translated;
-   if(current!==translated)el.setAttribute(attr,translated);
-  });
+  if(el.closest(PRIVATE_SELECTOR))return;
+  ['placeholder','title','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;let map=originalAttrs.get(el);if(!map){map={};originalAttrs.set(el,map)}let tm=translatedAttrs.get(el);if(!tm){tm={};translatedAttrs.set(el,tm)}const current=el.getAttribute(attr),original=map[attr]!==undefined&&current===tm[attr]?map[attr]:current;map[attr]=original;if(original.length>1000)return;const built=translatePhrase(original,dict);if(built!==original){tm[attr]=built;if(current!==built)el.setAttribute(attr,built)}else if(target&&target!=='fr'){const cached=externalCache.get(target+'|'+original);if(cached){tm[attr]=cached;if(current!==cached)el.setAttribute(attr,cached)}else pending.push({kind:'attr',node:el,attr,value:original,expected:current})}else{tm[attr]=original;if(current!==original)el.setAttribute(attr,original)}});
  });
+ if(target&&pending.length)translateBatch(target,pending,run);
 }
 function draw(query){
  const q=query.trim().toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
@@ -126,28 +108,30 @@ function draw(query){
  results.appendChild(frag);status.textContent=found.length+' résultat(s) affiché(s) · '+catalogue.length.toLocaleString('fr-FR')+' langues au catalogue. Toutes les langues sont sélectionnables.';
 }
 function choose(item){
- activeCode=item[0];localStorage.setItem(KEY,activeCode);
+ activeCode=item[0];localStorage.setItem(KEY,activeCode);localStorage.setItem('klik-language-choice','manual');
  document.documentElement.lang=activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
- launcher.textContent='🌐 '+item[1];applyTranslation();close();
- const dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{};
- const chosenCode=DICT_CODE[activeCode]||activeCode;
- const supported=!!(BUILTIN_TRANSLATIONS[chosenCode]||dictionaries[chosenCode]);
- let note=document.getElementById('klikLanguageNotice');
- if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
- note.textContent=supported?'Langue sélectionnée : '+item[1]+'. Les textes disponibles sont traduits; la couverture des autres écrans continue.':'Langue sélectionnée : '+item[1]+'. Elle est activée dans vos préférences; sa traduction complète des écrans KLIK est encore en cours.';
- setTimeout(()=>note.remove(),6500);
- document.dispatchEvent(new CustomEvent('klik:languagechange',{detail:{code:activeCode,name:item[1]}}));
+ launcher.textContent='🌐 '+item[1];close();applyTranslation();
+ let note=document.getElementById('klikLanguageNotice');if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;max-width:520px;margin:auto;bottom:18px;left:12px;right:12px;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
+ note.textContent='Langue choisie : '+item[1]+'. KLIK traduit les textes de son interface disponibles. Les conversations et contenus personnels ne sont pas envoyés au traducteur.';
+ setTimeout(()=>note.remove(),6500);document.dispatchEvent(new CustomEvent('klik:languagechange',{detail:{code:activeCode,name:item[1]}}));
 }
 launcher.addEventListener('click',open);overlay.querySelector('#klikLanguageClose').addEventListener('click',close);
 overlay.addEventListener('click',e=>{if(e.target===overlay)close()});search.addEventListener('input',()=>draw(search.value));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 let translationQueued=false;
-const observer=new MutationObserver(()=>{if(activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
+const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+function inferDeviceTarget(){
+ const locales=Array.isArray(navigator.languages)?navigator.languages:[navigator.language||''];for(const tag of locales){const base=String(tag).split('-')[0].toLowerCase();const target=({en:'en',es:'es',pt:'pt',fr:'fr',ar:'ar',zh:'zh-CN',de:'de',it:'it',nl:'nl',ru:'ru',hi:'hi',ja:'ja',ko:'ko',tr:'tr',sw:'sw',yo:'yo',ha:'ha',af:'af',am:'am',bn:'bn',fa:'fa',ur:'ur',vi:'vi',th:'th',id:'id',ms:'ms',pl:'pl',uk:'uk',ro:'ro',el:'el',sv:'sv',no:'no',da:'da',fi:'fi',cs:'cs',hu:'hu',he:'he'})[base];if(target&&target!=='fr')return target;if(target==='fr')return 'fr'}
+ const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'',country=ZONE_COUNTRY[zone],target=COUNTRY_TARGET[country];return target||'fr';
+}
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- const code=saved(),selected=catalogue.find(x=>x[0]===code);activeCode=selected?code:'fra';
- if(selected){launcher.textContent='🌐 '+selected[1];document.documentElement.lang=selected[0];document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';applyTranslation()}
- status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues répertoriées · recherche instantanée disponible.';
+ const manual=localStorage.getItem('klik-language-choice')==='manual',code=saved();
+ let selected=catalogue.find(x=>x[0]===code);
+ if(!manual&&!localStorage.getItem(KEY)){const target=inferDeviceTarget(),iso=GOOGLE_TO_ISO[target]||'fra';selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra');if(selected){activeCode=selected[0];localStorage.setItem(KEY,activeCode)}}
+ else{activeCode=selected?code:'fra'}
+ if(selected){activeCode=selected[0];launcher.textContent='🌐 '+selected[1];document.documentElement.lang=selected[0];document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';applyTranslation()}
+ status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues répertoriées · la langue de l’appareil est proposée automatiquement; votre choix manuel reste prioritaire.';
 }).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();
