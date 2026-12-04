@@ -4,6 +4,39 @@ const KEY='klik-language';
 const RTL=new Set(['ara','heb','per','urd','pus','pnb','snd','uig','yid','div','ckb','nqo','syr','arc','azb','bal','bqi','mzn','sdh','ar','he','fa','ur']);
 const DICT_CODE={fra:'fr',fre:'fr',eng:'en',spa:'es',por:'pt',ara:'ar',zho:'zh',chi:'zh'};
 let catalogue=[],activeCode='fra';
+const BUILTIN_TRANSLATIONS={
+ eng:{
+  'Déconnexion':'Log out','Bonjour, ':'Hello, ','Votre activité et vos outils essentiels, au même endroit.':'Your activity and essential tools, all in one place.',
+  'Voir ma boutique ↗':'View my shop ↗','Accueil':'Home','Acheteurs':'Buyers','Boutiques':'Shops','Produits':'Products','Produit':'Product','Commandes':'Orders','Messages':'Messages','Discussions':'Chats','Archives':'Archives','Notifications':'Notifications','Statuts':'Status','Groupes':'Groups','Contacts':'Contacts','Vous':'You',
+  'Votre boutique KLIK':'Your KLIK shop','Présentez vos articles, fixez vos prix et recevez des commandes directement.':'Showcase your items, set your prices and receive orders directly.',
+  'Créer / personnaliser ma boutique':'Create / customize my shop','Nom, description, devise et partage':'Name, description, currency and sharing',
+  'Gérer mes produits et mes prix':'Manage my products and prices','Ajouter, modifier ou supprimer':'Add, edit or delete',
+  'Voir ma boutique en ligne':'View my online shop','Découvrir la vitrine comme un acheteur':'Preview your shop as a buyer',
+  'Découvrir les acheteurs':'Discover buyers','Profils volontaires, ville et demandes de contact':'Opt-in profiles, city and contact requests',
+  'Ajouter ma photo':'Add my photo','Annuler':'Cancel','Enregistrer':'Save','Rechercher une discussion':'Search a chat','Toutes':'All',
+  'Choisissez la langue de l’interface KLIK.':'Choose the KLIK interface language.',
+  'Rechercher une langue…':'Search for a language…','Langue de KLIK':'KLIK language','Fermer':'Close'
+ },
+ spa:{
+  'Déconnexion':'Cerrar sesión','Bonjour, ':'¡Hola, ','Votre activité et vos outils essentiels, au même endroit.':'Tu actividad y tus herramientas esenciales, en un solo lugar.',
+  'Voir ma boutique ↗':'Ver mi tienda ↗','Accueil':'Inicio','Acheteurs':'Compradores','Boutiques':'Tiendas','Produits':'Productos','Produit':'Producto','Commandes':'Pedidos','Messages':'Mensajes','Discussions':'Chats','Archives':'Archivos','Notifications':'Notificaciones','Statuts':'Estados','Groupes':'Grupos','Contacts':'Contactos','Vous':'Tú',
+  'Votre boutique KLIK':'Tu tienda KLIK','Présentez vos articles, fixez vos prix et recevez des commandes directement.':'Presenta tus artículos, fija tus precios y recibe pedidos directamente.',
+  'Créer / personnaliser ma boutique':'Crear / personalizar mi tienda','Nom, description, devise et partage':'Nombre, descripción, moneda y compartir',
+  'Gérer mes produits et mes prix':'Gestionar mis productos y precios','Ajouter, modifier ou supprimer':'Añadir, editar o eliminar',
+  'Voir ma boutique en ligne':'Ver mi tienda en línea','Découvrir la vitrine comme un acheteur':'Ver la tienda como comprador',
+  'Découvrir les acheteurs':'Descubrir compradores','Profils volontaires, ville et demandes de contact':'Perfiles voluntarios, ciudad y solicitudes de contacto',
+  'Ajouter ma photo':'Añadir mi foto','Annuler':'Cancelar','Enregistrer':'Guardar','Rechercher une discussion':'Buscar un chat','Toutes':'Todas'
+ },
+ por:{
+  'Déconnexion':'Sair','Bonjour, ':'Olá, ','Votre activité et vos outils essentiels, au même endroit.':'A sua atividade e ferramentas essenciais, num só lugar.',
+  'Voir ma boutique ↗':'Ver a minha loja ↗','Accueil':'Início','Acheteurs':'Compradores','Boutiques':'Lojas','Produits':'Produtos','Produit':'Produto','Commandes':'Pedidos','Messages':'Mensagens','Discussions':'Conversas','Archives':'Arquivos','Notifications':'Notificações','Statuts':'Estados','Groupes':'Grupos','Contacts':'Contatos','Vous':'Você',
+  'Votre boutique KLIK':'A sua loja KLIK','Présentez vos articles, fixez vos prix et recevez des commandes directement.':'Apresente os seus artigos, defina os preços e receba pedidos diretamente.',
+  'Créer / personnaliser ma boutique':'Criar / personalizar a minha loja','Nom, description, devise et partage':'Nome, descrição, moeda e partilha',
+  'Gérer mes produits et mes prix':'Gerir os meus produtos e preços','Ajouter, modifier ou supprimer':'Adicionar, editar ou eliminar',
+  'Voir ma boutique en ligne':'Ver a minha loja online','Découvrir la vitrine comme un acheteur':'Ver a loja como comprador',
+  'Découvrir les acheteurs':'Descobrir compradores','Annuler':'Cancelar','Enregistrer':'Guardar','Rechercher une discussion':'Pesquisar conversa'
+ }
+};
 const originalText=new WeakMap(),originalAttrs=new WeakMap();
 const style=document.createElement('style');
 style.textContent=`
@@ -35,7 +68,7 @@ function close(){overlay.style.display='none'}
 function applyTranslation(){
  const dictCode=DICT_CODE[activeCode]||activeCode;
  const dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{};
- const dict=dictionaries[dictCode]||{};
+ const dict=Object.assign({},BUILTIN_TRANSLATIONS[dictCode]||{},dictionaries[dictCode]||{});
  const root=document.body;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
@@ -82,7 +115,8 @@ function choose(item){
  document.documentElement.lang=activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
  launcher.textContent='🌐 '+item[1];applyTranslation();close();
  const dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{};
- const supported=!!dictionaries[DICT_CODE[activeCode]||activeCode];
+ const chosenCode=DICT_CODE[activeCode]||activeCode;
+ const supported=!!(BUILTIN_TRANSLATIONS[chosenCode]||dictionaries[chosenCode]);
  let note=document.getElementById('klikLanguageNotice');
  if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
  note.textContent=supported?'Langue sélectionnée : '+item[1]+'. Les textes disponibles sont traduits; la couverture des autres écrans continue.':'Langue sélectionnée : '+item[1]+'. Elle est activée dans vos préférences; sa traduction complète des écrans KLIK est encore en cours.';
