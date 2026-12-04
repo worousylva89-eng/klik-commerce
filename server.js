@@ -10,7 +10,7 @@ app.post('/api/translate/ui',translationLimiter,async(req,res)=>{
   const origin=req.get('origin');if(!origin||new URL(origin).host!==req.get('host'))return res.status(403).json({error:'Origine refusée'});
   const key=process.env.GOOGLE_TRANSLATE_API_KEY;
   if(!key)return res.status(503).json({error:'Traduction automatique non configurée.'});
-  const target=String(req.body?.target||'').trim().toLowerCase();
+  const targetRaw=String(req.body?.target||'').trim(),target=targetRaw.toLowerCase()==='zh-cn'?'zh-CN':targetRaw.toLowerCase()==='zh-tw'?'zh-TW':targetRaw.toLowerCase();
   const allowed=new Set(['en','es','pt','ar','zh-CN','zh-TW','de','it','nl','ru','hi','ja','ko','tr','sw','yo','ha','af','am','bn','fa','ur','vi','th','id','ms','pl','uk','ro','el','sv','no','da','fi','cs','hu','he']);
   if(!allowed.has(target))return res.status(400).json({error:'Langue non prise en charge par le service de traduction.'});
   const texts=Array.isArray(req.body?.texts)?req.body.texts:[];
