@@ -45,7 +45,7 @@ const originalText=new WeakMap(),translatedText=new WeakMap(),originalAttrs=new 
 const externalCache=new Map();let translating=false,translationRun=0;
 const CACHE_KEY='klik-ui-translation-cache-v1';
 try{const savedCache=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');Object.keys(savedCache).slice(-500).forEach(k=>externalCache.set(k,savedCache[k]))}catch{}
-const PRIVATE_SELECTOR='input,textarea,select,[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,[data-message],[data-product-description],[data-profile-field],script,style,noscript,svg,#klikLanguageOverlay,#klikLanguageLauncher,#klikLanguageNotice';
+const PRIVATE_SELECTOR='input,textarea,select,[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,.product-card,.shop-card,.store-card,.listing-card,.profile-card,.user-card,.order-card,.notification-item,.notification-body,.status-card,.feed-item,.post-card,.review-card,.comment,.description,[data-message],[data-product-description],[data-profile-field],script,style,noscript,svg,#klikLanguageOverlay,#klikLanguageLauncher,#klikLanguageNotice';
 function translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}return out}
 function googleTarget(){return GOOGLE_CODE[activeCode]||null}
 function persistTranslationCache(){try{const o={};for(const [k,v] of [...externalCache.entries()].slice(-500))o[k]=v;localStorage.setItem(CACHE_KEY,JSON.stringify(o))}catch{}}
@@ -112,7 +112,7 @@ function choose(item){
  document.documentElement.lang=activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
  launcher.textContent='🌐 '+item[1];close();applyTranslation();
  let note=document.getElementById('klikLanguageNotice');if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;max-width:520px;margin:auto;bottom:18px;left:12px;right:12px;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
- note.textContent='Langue choisie : '+item[1]+'. KLIK traduit les textes de son interface disponibles. Les conversations et contenus personnels ne sont pas envoyés au traducteur.';
+ const provider=GOOGLE_CODE[activeCode];note.textContent=provider?'Langue choisie : '+item[1]+'. KLIK traduit les éléments de son interface pris en charge. Les conversations et contenus personnels sont exclus.':'Langue choisie : '+item[1]+'. Cette langue figure au catalogue, mais le moteur automatique ne la prend pas encore en charge. Les conversations et contenus personnels sont exclus.';
  setTimeout(()=>note.remove(),6500);document.dispatchEvent(new CustomEvent('klik:languagechange',{detail:{code:activeCode,name:item[1]}}));
 }
 launcher.addEventListener('click',open);overlay.querySelector('#klikLanguageClose').addEventListener('click',close);
