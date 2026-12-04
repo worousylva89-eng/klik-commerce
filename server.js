@@ -6,29 +6,6 @@ app.use(express.json({limit:'12mb'}));
 const translationCache=new Map();
 const translationLimiter=rate({windowMs:60000,limit:30,standardHeaders:true,legacyHeaders:false});
 app.post('/api/translate/ui',translationLimiter,async(req,res)=>{res.set('Cache-Control','no-store');return res.status(410).json({error:'La traduction distante est désactivée. KLIK utilise ses dictionnaires locaux.'})});
-  const key=process.env.GOOGLE_TRANSLATE_API_KEY;
-  if(!key)return res.status(503).json({error:'Traduction automatique non configurée.'});
-  const targetRaw=String(req.body?.target||'').trim(),target=targetRaw.toLowerCase()==='zh-cn'?'zh-CN':targetRaw.toLowerCase()==='zh-tw'?'zh-TW':targetRaw.toLowerCase();
-  const allowed=new Set(['en','es','pt','ar','zh-CN','zh-TW','de','it','nl','ru','hi','ja','ko','tr','sw','yo','ha','af','am','bn','fa','ur','vi','th','id','ms','pl','uk','ro','el','sv','no','da','fi','cs','hu','he']);
-  if(!allowed.has(target))return res.status(400).json({error:'Langue non prise en charge par le service de traduction.'});
-  const texts=Array.isArray(req.body?.texts)?req.body.texts:[];
-  if(!texts.length||texts.length>40||texts.some(x=>typeof x!=='string'||x.length>1000))return res.status(400).json({error:'Lot de textes invalide.'});
-  if(texts.reduce((n,x)=>n+x.length,0)>12000)return res.status(413).json({error:'Lot de traduction trop volumineux.'});
-  const unique=[...new Set(texts)];
-  const missing=unique.filter(t=>!translationCache.has(target+'|'+t));
-  let translated=[];
-  if(missing.length){
-   const response=await fetch('https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(key),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q:missing,target,format:'text',source:'fr'})});
-   if(!response.ok){const detail=await response.text();console.error('Google translation API error',response.status,detail.slice(0,500));return res.status(502).json({error:'Service de traduction temporairement indisponible.'})}
-   const data=await response.json();
-   translated=data?.data?.translations;
-   if(!Array.isArray(translated)||translated.length!==missing.length)return res.status(502).json({error:'Réponse de traduction invalide.'});
-   missing.forEach((t,i)=>{translationCache.set(target+'|'+t,translated[i].translatedText);if(translationCache.size>5000)translationCache.delete(translationCache.keys().next().value)});
-  }
-  res.set('Cache-Control','no-store');
-  res.json({translations:texts.map(t=>translationCache.get(target+'|'+t)||t)});
- }catch(e){console.error('UI translation failed',e);res.status(500).json({error:'Traduction impossible pour le moment.'})}
-});
 
 app.use(session({store:new PgSession({pool,tableName:'klik_sessions',createTableIfMissing:true}),secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:prod,sameSite:'lax',maxAge:7*86400000}}));
 app.use('/api/auth',rate({windowMs:900000,limit:12,standardHeaders:true,legacyHeaders:false}));
