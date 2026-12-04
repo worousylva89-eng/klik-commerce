@@ -102,6 +102,31 @@ function applyTranslation(){
  });
  // Les traductions intégrées sont appliquées localement. Aucun texte de l'utilisateur n'est envoyé à un service tiers.
 }
+
+function saved(){try{return localStorage.getItem(KEY)||'fra'}catch{return 'fra'}}
+const launcher=document.createElement('button');
+launcher.id='klikLanguageLauncher';launcher.type='button';launcher.textContent='🌐 Langue';
+launcher.setAttribute('aria-label','Choisir la langue de KLIK');
+launcher.style.cssText='position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);z-index:100501;border:0;border-radius:999px;background:#172b43;color:#fff;padding:12px 17px;min-height:48px;font:700 14px system-ui;box-shadow:0 5px 20px #172b4350;cursor:pointer;touch-action:manipulation';
+const overlay=document.createElement('div');
+overlay.id='klikLanguageOverlay';overlay.hidden=true;
+overlay.style.cssText='position:fixed;inset:0;z-index:100502;background:#101d35b8;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="klikLanguageTitle" style="width:min(100%,480px);max-height:85vh;background:#fff;border-radius:20px;box-shadow:0 18px 60px #0005;display:flex;flex-direction:column;overflow:hidden;color:#17253a;font-family:system-ui"><header style="display:flex;align-items:center;justify-content:space-between;padding:18px 18px 12px;border-bottom:1px solid #e6ebf2"><div><h2 id="klikLanguageTitle" style="font-size:19px;margin:0 0 4px">Langue de KLIK</h2><p style="margin:0;color:#718097;font-size:13px">Choisissez la langue de l’interface KLIK.</p></div><button id="klikLanguageClose" type="button" aria-label="Fermer" style="border:0;background:#eef2f8;border-radius:50%;width:38px;height:38px;font-size:22px;color:#17253a">×</button></header><div style="padding:14px 16px 8px"><input id="klikLanguageSearch" type="search" placeholder="Rechercher une langue…" autocomplete="off" style="width:100%;box-sizing:border-box;border:1px solid #d7dfeb;border-radius:12px;padding:13px 14px;font:15px system-ui;outline-color:#315cf5"><p id="klikLanguageStatus" style="font-size:12px;color:#718097;margin:9px 2px 4px">Chargement des langues…</p></div><div id="klikLanguageResults" style="overflow:auto;padding:4px 12px 14px;min-height:100px"></div></section>';
+const search=overlay.querySelector('#klikLanguageSearch');
+const results=overlay.querySelector('#klikLanguageResults');
+const status=overlay.querySelector('#klikLanguageStatus');
+const closeButton=overlay.querySelector('#klikLanguageClose');
+results.style.cssText='overflow:auto;padding:4px 12px 14px;min-height:100px';
+const resultStyle=document.createElement('style');
+resultStyle.textContent='#klikLanguageResults button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:1px solid #e6ebf2;background:#fff;color:#17253a;border-radius:11px;padding:12px;margin:4px 0;font:14px system-ui;cursor:pointer;touch-action:manipulation}#klikLanguageResults button:active{background:#edf2ff;border-color:#315cf5}#klikLanguageResults button small{color:#315cf5;font-weight:800}#klikLanguageOverlay[hidden]{display:none!important}';
+document.head.appendChild(resultStyle);document.body.appendChild(overlay);document.body.appendChild(launcher);
+function open(){overlay.hidden=false;overlay.style.display='flex';draw(search.value);setTimeout(()=>search.focus(),50)}
+function close(){overlay.hidden=true;overlay.style.display='none'}
+launcher.addEventListener('click',open);closeButton.addEventListener('click',close);
+overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+search.addEventListener('input',()=>draw(search.value));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)close()});
+
 function draw(query){
  const q=query.trim().toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
  const aliases={
