@@ -129,7 +129,7 @@ fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catal
  catalogue=Array.isArray(data.languages)?data.languages:[];
  let accountLanguage=null;try{const p=await fetch('/api/preferences/language',{cache:'no-store',credentials:'same-origin'});if(p.ok){const j=await p.json();accountLanguage=j.language||null}}catch{}
  if(accountLanguage&&catalogue.some(x=>x[0]===accountLanguage)){localStorage.setItem(KEY,accountLanguage);localStorage.setItem('klik-language-choice','manual')}
- const manual=localStorage.getItem('klik-language-choice')==='manual',code=saved();let selected=catalogue.find(x=>x[0]===code);
+ const manual=localStorage.getItem('klik-language-choice')==='manual',code=saved();if(!accountLanguage&&manual&&catalogue.some(x=>x[0]===code)){fetch('/api/preferences/language',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({language:code})}).catch(()=>{})}let selected=catalogue.find(x=>x[0]===code);
  if(!accountLanguage&&!manual&&!localStorage.getItem(KEY)){const target=inferDeviceTarget(),iso=GOOGLE_TO_ISO[target]||'fra';selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra');if(selected){activeCode=selected[0];localStorage.setItem(KEY,activeCode);fetch('/api/preferences/language',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({language:activeCode})}).catch(()=>{})}}
  else{activeCode=selected?code:'fra'}
  if(selected){activeCode=selected[0];launcher.textContent='🌐 '+selected[1];document.documentElement.lang=GOOGLE_CODE[selected[0]]||selected[0];document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';applyTranslation()}
