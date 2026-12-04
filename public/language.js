@@ -54,8 +54,18 @@ function applyTranslation(){
  });
 }
 function draw(query){
- const q=query.trim().toLocaleLowerCase();
- const found=catalogue.filter(x=>!q||x[0].includes(q)||x[1].toLocaleLowerCase().includes(q)||(x[2]||'').toLocaleLowerCase().includes(q)).slice(0,250);
+ const q=query.trim().toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+ const aliases={
+  'anglais':'eng','english':'eng','inglish':'eng','englais':'eng','eng':'eng',
+  'francais':'fra','french':'fra','espanol':'spa','español':'spa','spanish':'spa',
+  'portugais':'por','portuguese':'por','arabe':'ara','arabic':'ara',
+  'chinois':'zho','chinese':'zho'
+ };
+ const alias=aliases[q];
+ const found=catalogue.filter(x=>{
+  const fields=[x[0],x[1],x[2]||''].map(v=>String(v).toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,''));
+  return !q||x[0]===alias||fields.some(v=>v.includes(q));
+ }).slice(0,250);
  results.innerHTML='';
  if(!found.length){results.innerHTML='<p style="padding:18px;color:#718096">Aucune langue trouvée.</p>';return}
  const frag=document.createDocumentFragment();
