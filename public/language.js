@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const KEY='klik-language';
-const RTL=new Set(['ara','heb','per','urd','pus','pnb','snd','uig','yid','div','ckb','nqo','syr','arc','azb','bal','bqi','mzn','sdh','ar','he','fa','ur']);
+const RTL=new Set(['ara','heb','fas','per','urd','pus','pnb','snd','uig','yid','div','ckb','nqo','syr','arc','azb','bal','bqi','mzn','sdh','ar','he','fa','ur']);
 const DICT_CODE={fra:'fr',fre:'fr',eng:'en',spa:'es',por:'pt',ara:'ar',zho:'zh',chi:'zh'};
 const GOOGLE_CODE={eng:'en',fra:'fr',fre:'fr',spa:'es',por:'pt',ara:'ar',zho:'zh-CN',chi:'zh-CN',deu:'de',ger:'de',ita:'it',nld:'nl',dut:'nl',rus:'ru',hin:'hi',jpn:'ja',kor:'ko',tur:'tr',swa:'sw',yor:'yo',hau:'ha',afr:'af',amh:'am',ben:'bn',fas:'fa',per:'fa',urd:'ur',vie:'vi',tha:'th',ind:'id',msa:'ms',may:'ms',pol:'pl',ukr:'uk',ron:'ro',rum:'ro',ell:'el',gre:'el',swe:'sv',nor:'no',dan:'da',fin:'fi',ces:'cs',cze:'cs',hun:'hu',heb:'he'};
 const GOOGLE_TO_ISO={en:'eng',fr:'fra',es:'spa',pt:'por',ar:'ara','zh-CN':'zho',de:'deu',it:'ita',nl:'nld',ru:'rus',hi:'hin',ja:'jpn',ko:'kor',tr:'tur',sw:'swa',yo:'yor',ha:'hau',af:'afr',am:'amh',bn:'ben',fa:'fas',ur:'urd',vi:'vie',th:'tha',id:'ind',ms:'msa',pl:'pol',uk:'ukr',ro:'ron',el:'ell',sv:'swe',no:'nor',da:'dan',fi:'fin',cs:'ces',hu:'hun',he:'heb'};
@@ -109,7 +109,7 @@ function draw(query){
 }
 function choose(item){
  activeCode=item[0];localStorage.setItem(KEY,activeCode);localStorage.setItem('klik-language-choice','manual');fetch('/api/preferences/language',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({language:activeCode})}).catch(()=>{});
- document.documentElement.lang=activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
+ document.documentElement.lang=GOOGLE_CODE[activeCode]||activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
  launcher.textContent='🌐 '+item[1];close();applyTranslation();
  let note=document.getElementById('klikLanguageNotice');if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;max-width:520px;margin:auto;bottom:18px;left:12px;right:12px;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
  const provider=GOOGLE_CODE[activeCode];note.textContent=provider?'Langue choisie : '+item[1]+'. KLIK traduit les éléments de son interface pris en charge. Les conversations et contenus personnels sont exclus.':'Langue choisie : '+item[1]+'. Cette langue figure au catalogue, mais le moteur automatique ne la prend pas encore en charge. Les conversations et contenus personnels sont exclus.';
@@ -132,7 +132,7 @@ fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catal
  const manual=localStorage.getItem('klik-language-choice')==='manual',code=saved();let selected=catalogue.find(x=>x[0]===code);
  if(!accountLanguage&&!manual&&!localStorage.getItem(KEY)){const target=inferDeviceTarget(),iso=GOOGLE_TO_ISO[target]||'fra';selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra');if(selected){activeCode=selected[0];localStorage.setItem(KEY,activeCode);fetch('/api/preferences/language',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({language:activeCode})}).catch(()=>{})}}
  else{activeCode=selected?code:'fra'}
- if(selected){activeCode=selected[0];launcher.textContent='🌐 '+selected[1];document.documentElement.lang=selected[0];document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';applyTranslation()}
+ if(selected){activeCode=selected[0];launcher.textContent='🌐 '+selected[1];document.documentElement.lang=GOOGLE_CODE[selected[0]]||selected[0];document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';applyTranslation()}
  status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues répertoriées · préférence du compte prioritaire, sinon langue de l’appareil et fuseau horaire.';
 }).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();
