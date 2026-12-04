@@ -34,7 +34,8 @@ function open(){overlay.style.display='flex';search.value='';draw('');setTimeout
 function close(){overlay.style.display='none'}
 function applyTranslation(){
  const dictCode=DICT_CODE[activeCode]||activeCode;
- const dict=(window.KLIK_TRANSLATIONS||{})[dictCode]||{};
+ const dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{};
+ const dict=dictionaries[dictCode]||{};
  const root=document.body;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
@@ -70,7 +71,8 @@ function choose(item){
  activeCode=item[0];localStorage.setItem(KEY,activeCode);
  document.documentElement.lang=activeCode;document.documentElement.dir=RTL.has(activeCode)?'rtl':'ltr';
  launcher.textContent='🌐 '+item[1];applyTranslation();close();
- const supported=!!DICT_CODE[activeCode]||!!(window.KLIK_TRANSLATIONS||{})[activeCode];
+ const dictionaries=typeof KLIK_TRANSLATIONS!=='undefined'?KLIK_TRANSLATIONS:{};
+ const supported=!!dictionaries[DICT_CODE[activeCode]||activeCode];
  let note=document.getElementById('klikLanguageNotice');
  if(!note){note=document.createElement('div');note.id='klikLanguageNotice';note.style.cssText='position:fixed;z-index:1202;left:12px;right:12px;bottom:18px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 15px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 24px #0003';document.body.appendChild(note)}
  note.textContent=supported?'Langue sélectionnée : '+item[1]+'. Les textes disponibles sont traduits; la couverture des autres écrans continue.':'Langue sélectionnée : '+item[1]+'. Elle est activée dans vos préférences; sa traduction complète des écrans KLIK est encore en cours.';
