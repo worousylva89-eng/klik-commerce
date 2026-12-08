@@ -148,7 +148,7 @@ async function beginCommerceCall(role,id,kind,incoming=null){
   commerceCallStream.getTracks().forEach(t=>commerceCallPc.addTrack(t,commerceCallStream));
   const lv=$('#commerceCallLocalVideo'),rv=$('#commerceCallRemoteVideo'),ra=$('#commerceCallRemoteAudio');if(lv){lv.srcObject=commerceCallStream;lv.hidden=incoming.kind!=='video'}if(rv){rv.srcObject=commerceCallRemote;rv.hidden=incoming.kind!=='video'}if(ra)ra.srcObject=commerceCallRemote;
   commerceCallPc.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>commerceCallRemote.addTrack(t));rv?.play?.().catch(()=>{});ra?.play?.().catch(()=>{})};
-  commerceCallPc.onicecandidate=e=>{if(e.candidate)commerceCallSignal('ice',e.candidate.toJSON()).catch(()=>{})};
+  commerceCallPc.onicecandidate=e=>{if(e.candidate)commerceCallSignal('ice',e.candidate.toJSON()).catch(()=>{})};commerceCallPc.onconnectionstatechange=()=>{if(commerceCallPc?.connectionState==='connected'){stopCommerceCallTone();commerceCallSignal('connected').catch(()=>{});const state=$('#commerceCallState');if(state)state.textContent='Appel connecté'}else if(commerceCallPc?.connectionState==='failed'){const state=$('#commerceCallState');if(state)state.textContent='Connexion échouée'}};
   if(incoming.incoming){
    await commerceCallSignal('accept');
    let d,offer;for(let attempt=0;attempt<10&&!offer;attempt++){d=await api(base+'/'+incoming.id+'/events?since=0');offer=d.events.find(x=>x.event_type==='offer');if(!offer)await new Promise(resolve=>setTimeout(resolve,400))}
