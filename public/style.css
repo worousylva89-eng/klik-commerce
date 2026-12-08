@@ -248,3 +248,17 @@ body.profile-photo-preview-open{overflow:hidden}
  .chat-header button[data-commerce-call]{flex-basis:36px;width:36px;height:36px;min-width:36px;border-radius:12px;font-size:18px}
  .chat-header #shareChat,.chat-header #blockChat{padding:5px;font-size:17px}
 }
+
+/* KLIK incoming call and ringback states */
+#klikCommerceCall video[hidden]{display:none!important}
+#klikCommerceCall .call-card video[hidden]{display:none!important}
+#commerceIncomingCall{z-index:130}
+#commerceIncomingCall .incoming-call-card{text-align:center;padding:30px 22px}
+.incoming-call-icon{width:82px;height:82px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:#e8f5ee;color:#087a4b;font-size:38px;animation:klik-call-pulse 1.2s ease-in-out infinite}
+.incoming-call-card h2{font-size:23px;margin:0 0 8px;color:#15253d}
+.incoming-call-card p{color:#63748a;margin:0 0 24px}
+.incoming-call-actions{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+.incoming-call-actions button{min-width:130px;padding:14px 20px;border:0;border-radius:999px;color:#fff;font-weight:750;font-size:16px}
+#commerceAcceptCall{background:#078b55}
+#commerceRejectCall{background:#d92f43}
+@keyframes klik-call-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #0a965333}50%{transform:scale(1.06);box-shadow:0 0 0 12px #0a965300}}
