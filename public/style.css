@@ -215,3 +215,36 @@ body.profile-photo-preview-open{overflow:hidden}
 .seller-store-launch-actions .seller-launch-primary small{color:#e8edff}
 .seller-store-launch-actions button:active{transform:scale(.985)}
 @media(max-width:680px){.seller-store-launch{padding:15px;border-radius:18px}.seller-store-launch-head h2{font-size:18px}.seller-store-launch-actions{grid-template-columns:1fr}.seller-store-launch-actions button{min-height:76px;display:grid;grid-template-columns:38px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center}.seller-store-launch-actions button>span{grid-row:1/3;font-size:22px}.seller-store-launch-actions button b,.seller-store-launch-actions button small{grid-column:2}}
+
+
+/* KLIK — commandes d'appel audio et vidéo dans les conversations commerciales */
+.chat-header{gap:7px}
+.chat-header .chat-title{flex:1 1 auto;max-width:100%;overflow:hidden}
+.chat-header .chat-title small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-header button[data-commerce-call]{
+ flex:0 0 40px;width:40px;height:40px;min-width:40px;padding:0;
+ display:inline-grid;place-items:center;border:0;border-radius:13px;
+ color:#fff;font-size:20px;line-height:1;cursor:pointer;
+ box-shadow:0 3px 9px #10233a24;transition:transform .15s,filter .15s;
+ -webkit-tap-highlight-color:transparent
+}
+.chat-header button[data-commerce-call="audio"]{background:linear-gradient(145deg,#16a66a,#087a4b)}
+.chat-header button[data-commerce-call="video"]{background:linear-gradient(145deg,#3978f6,#244fc4)}
+.chat-header button[data-commerce-call]:active{transform:scale(.93);filter:brightness(.92)}
+.chat-header button[data-commerce-call]:focus-visible{outline:3px solid #f4c542;outline-offset:2px}
+#klikCommerceCall{z-index:120;backdrop-filter:blur(5px)}
+#klikCommerceCall .call-card{width:min(92vw,460px);max-height:88vh;overflow:auto;padding:24px 20px;border-radius:24px;box-shadow:0 18px 60px #06152b55}
+#klikCommerceCall .call-card h2{font-size:23px;color:#15253d;margin:0 0 8px}
+#klikCommerceCall #commerceCallState{color:#63748a;font-size:14px;margin:0 0 16px}
+#klikCommerceCall video{width:100%;max-height:42vh;object-fit:cover;background:#101827;border-radius:16px}
+#klikCommerceCall #commerceCallLocalVideo{max-width:36%;max-height:15vh;display:block;margin:8px auto}
+#klikCommerceCall #commerceCallRemoteAudio{display:none}
+#klikCommerceCall #commerceCallHangup{min-width:150px;border:0;border-radius:999px;background:#d92f43;color:#fff;font-weight:700;padding:13px 22px;box-shadow:0 5px 14px #d92f4333}
+@media(max-width:480px){
+ .chat-header{gap:5px;padding-left:7px;padding-right:7px}
+ .chat-header .chat-back{padding:0 4px;font-size:30px}
+ .chat-header .chat-avatar{width:32px;height:32px;flex:0 0 32px}
+ .chat-header .chat-title{min-width:38px}
+ .chat-header button[data-commerce-call]{flex-basis:36px;width:36px;height:36px;min-width:36px;border-radius:12px;font-size:18px}
+ .chat-header #shareChat,.chat-header #blockChat{padding:5px;font-size:17px}
+}
