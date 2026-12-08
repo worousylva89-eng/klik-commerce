@@ -129,7 +129,7 @@ async function beginCommerceCall(role,id,kind,incoming=null){
   if(!incoming){const d=await api(base+'/start',{method:'POST',body:JSON.stringify({kind})});incoming={id:d.id,kind:d.kind}}
   commerceCall={id:incoming.id,kind:incoming.kind,role,tokenOrId,caller:!incoming.incoming};commerceCallLastEvent=0;
   commerceCallView(incoming.kind,incoming.incoming?'Appel entrant…':'Appel en cours…');
-  const cfg=await api('/calls/config').catch(()=>({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}));
+  const cfg=await api('/commerce-calls/config').catch(()=>({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}));
   commerceCallPc=new RTCPeerConnection({iceServers:cfg.iceServers||[]});commerceCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:incoming.kind==='video'});commerceCallRemote=new MediaStream();
   commerceCallStream.getTracks().forEach(t=>commerceCallPc.addTrack(t,commerceCallStream));
   const lv=$('#commerceCallLocalVideo'),rv=$('#commerceCallRemoteVideo'),ra=$('#commerceCallRemoteAudio');if(lv){lv.srcObject=commerceCallStream;lv.hidden=incoming.kind!=='video'}if(rv){rv.srcObject=commerceCallRemote;rv.hidden=incoming.kind!=='video'}if(ra)ra.srcObject=commerceCallRemote;
