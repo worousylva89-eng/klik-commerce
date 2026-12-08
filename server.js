@@ -274,6 +274,12 @@ async function commerceConversationAccess(req,role){
  if(role==='buyer'){const h=crypto.createHash('sha256').update(String(req.params.token||'')).digest('hex');return (await pool.query('select c.*,s.owner_id from klik_conversations c join klik_shops s on s.id=c.shop_id where c.token_hash=$1',[h])).rows[0]||null}
  return (await pool.query('select c.*,s.owner_id from klik_conversations c join klik_shops s on s.id=c.shop_id where c.id=$1 and s.owner_id=$2',[req.params.id,req.session.userId])).rows[0]||null;
 }
+app.get('/api/commerce-calls/config',rate({windowMs:60000,limit:30,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{
+ const fallback=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];let iceServers=fallback,turnConfigured=false;
+ if(process.env.TURNIX_API_TOKEN){try{const response=await fetch('https://turnix.io/api/v1/credentials/ice',{method:'POST',headers:{Authorization:'Bearer '+process.env.TURNIX_API_TOKEN,'Content-Type':'application/json','X-TURN-CLIENT-IP':req.ip},body:JSON.stringify({ttl:3600}),signal:AbortSignal.timeout(10000)});if(response.ok){const data=await response.json();if(Array.isArray(data.iceServers)&&data.iceServers.length){iceServers=data.iceServers;turnConfigured=data.iceServers.some(x=>(Array.isArray(x.urls)?x.urls:[x.urls]).some(u=>String(u).startsWith('turn:')||String(u).startsWith('turns:')))}}}catch(e){console.error('Commerce TURN credentials unavailable:',e.name||'request failed')}}
+ else if(process.env.TURN_URL&&process.env.TURN_USERNAME&&process.env.TURN_CREDENTIAL){iceServers=[...fallback,{urls:process.env.TURN_URL,username:process.env.TURN_USERNAME,credential:process.env.TURN_CREDENTIAL}];turnConfigured=true}
+ res.json({iceServers,turnConfigured,iceCandidatePoolSize:10,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
+});
 app.post('/api/commerce-calls/buyer/:token/start',rate({windowMs:60000,limit:6,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{try{
  const c=await commerceConversationAccess(req,'buyer');if(!c)return res.status(404).json({error:'Conversation introuvable.'});if(c.blocked)return res.status(403).json({error:'Cette conversation est fermée.'});
  const kind=req.body.kind==='video'?'video':'audio';await pool.query("update klik_commerce_calls set status='missed',ended_at=now() where conversation_id=$1 and status='ringing' and created_at<now()-interval '90 seconds'",[c.id]);
