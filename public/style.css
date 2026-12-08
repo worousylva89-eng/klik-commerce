@@ -262,3 +262,5 @@ body.profile-photo-preview-open{overflow:hidden}
 #commerceAcceptCall{background:#078b55}
 #commerceRejectCall{background:#d92f43}
 @keyframes klik-call-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #0a965333}50%{transform:scale(1.06);box-shadow:0 0 0 12px #0a965300}}
+
+.call-history-item{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:90%;margin:12px auto;padding:9px 15px;border-radius:14px;background:#f1f4f8;color:#506176;font-size:13px}.call-history-item>span:first-child{font-size:18px}.call-history-item small{display:block;margin-top:2px;color:#8190a1;font-size:11px}.call-history-item.missed{background:#fff0f0;color:#c62838;font-weight:700}.call-history-item.rejected{background:#fff5e8;color:#a45b08}.call-history-item.completed{background:#edf7f1;color:#18794e}
