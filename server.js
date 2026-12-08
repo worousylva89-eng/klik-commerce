@@ -187,13 +187,13 @@ async function notifyMessagePush(conversationId,senderRole){
  try{
   const result=await pool.query("select c.shop_id,c.id,c.buyer_name,c.buyer_user_id,c.share_token_enc,s.slug,s.owner_id,s.name shop_name,(select m.message_type from klik_messages m where m.conversation_id=c.id order by m.created_at desc limit 1) last_type,(select m.body from klik_messages m where m.conversation_id=c.id and m.message_type='text' order by m.created_at desc limit 1) last_text from klik_conversations c join klik_shops s on s.id=c.shop_id where c.id=$1",[conversationId]);
   if(!result.rowCount)return;
-  const d=result.rows[0],target=senderRole==='buyer'?'seller':'buyer',preview=d.last_type==='audio'?'Message vocal reçu':d.last_type==='image'?'Photo reçue':String(d.last_text||'Nouveau message').slice(0,140);
+  const d=result.rows[0],target=senderRole==='buyer'?'seller':'buyer',preview=d.last_type==='audio'?'Message vocal reçu':d.last_type==='image'?'Photo reçue':String(d.last_text||'Nouveau message').includes('Message chiffré')?'Nouveau message reçu':String(d.last_text||'Nouveau message').slice(0,140);
   const title=target==='seller'?'Message de '+d.buyer_name:'Réponse de '+d.shop_name,body=preview;
   const href=target==='seller'?'/?messages=1&conversation='+d.id:'/s/'+encodeURIComponent(d.slug)+'?chatToken='+encodeURIComponent(decryptShareToken(d.share_token_enc)||'');
   if(target==='seller')await pool.query("insert into klik_user_notifications(user_id,kind,title,body,target_url) values($1,'commerce_message',$2,$3,$4)",[d.owner_id,title,body,href]);
   else if(d.buyer_user_id)await pool.query("insert into klik_user_notifications(user_id,kind,title,body,target_url) values($1,'commerce_message',$2,$3,$4)",[d.buyer_user_id,title,body,href]);
   if(!pushReady())return;
-  const subscriptions=await pool.query("select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and conversation_id IS NOT DISTINCT FROM $3",[target,d.shop_id,target==='buyer'?d.id:null]);
+  const subscriptions=target==='buyer'&&d.buyer_user_id?{rows:[]}:await pool.query("select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and conversation_id IS NOT DISTINCT FROM $3",[target,d.shop_id,target==='buyer'?d.id:null]);
   const payload=JSON.stringify({title:'KLIK · '+title,body,url:href,tag:'klik-chat-'+d.id,renotify:true});
   for(const sub of subscriptions.rows){try{await webPush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},payload,{TTL:120,urgency:'high'})}catch(e){if(e.statusCode===404||e.statusCode===410)await pool.query('delete from klik_push_subscriptions where id=$1',[sub.id]);else console.error('commerce message push failed',e.statusCode||e.message)}}
   if(target==='buyer'&&d.buyer_user_id)await notifyKLIKUserPush(d.buyer_user_id,'KLIK · '+title,body,href,'klik-chat-'+d.id);
