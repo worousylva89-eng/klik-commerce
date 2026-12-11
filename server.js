@@ -193,7 +193,7 @@ async function notifyMessagePush(conversationId,senderRole){
   if(target==='seller')await pool.query("insert into klik_user_notifications(user_id,kind,title,body,target_url) values($1,'commerce_message',$2,$3,$4)",[d.owner_id,title,body,href]);
   else if(d.buyer_user_id)await pool.query("insert into klik_user_notifications(user_id,kind,title,body,target_url) values($1,'commerce_message',$2,$3,$4)",[d.buyer_user_id,title,body,href]);
   if(!pushReady())return;
-  const subscriptions=target==='buyer'&&d.buyer_user_id?{rows:[]}:await pool.query("select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and conversation_id IS NOT DISTINCT FROM $3",[target,d.shop_id,target==='buyer'?d.id:null]);
+  const subscriptions=await pool.query("select id,endpoint,p256dh,auth from klik_push_subscriptions where role=$1 and shop_id=$2 and conversation_id IS NOT DISTINCT FROM $3",[target,d.shop_id,target==='buyer'?d.id:null]);
   const payload=JSON.stringify({title:'KLIK · '+title,body,url:href,tag:'klik-chat-'+d.id,renotify:true});
   for(const sub of subscriptions.rows){try{await webPush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},payload,{TTL:120,urgency:'high'})}catch(e){if(e.statusCode===404||e.statusCode===410)await pool.query('delete from klik_push_subscriptions where id=$1',[sub.id]);else console.error('commerce message push failed',e.statusCode||e.message)}}
   if(target==='buyer'&&d.buyer_user_id)await notifyKLIKUserPush(d.buyer_user_id,'KLIK · '+title,body,href,'klik-chat-'+d.id);
