@@ -281,10 +281,12 @@ const buyerUser=req.session?.userId?(await c.query("select id,account_type from 
 const chatToken=crypto.randomBytes(32).toString('hex'),chatHash=crypto.createHash('sha256').update(chatToken).digest('hex');
 const chat=(await c.query('insert into klik_conversations(shop_id,product_id,buyer_name,buyer_contact,token_hash,share_token_enc,buyer_user_id) values($1,$2,$3,$4,$5,$6,$7) returning id',[sh.id,lines[0].p.id,String(customer_name).trim(),String(customer_contact).trim(),chatHash,encryptShareToken(chatToken),buyerUser?.account_type==='buyer'?buyerUser.id:null])).rows[0];
 await c.query('update klik_orders set conversation_id=$1 where id=$2',[chat.id,o.id]);
+const orderNote=String(note||'').trim().slice(0,1000);
+if(orderNote)await c.query("insert into klik_messages(conversation_id,sender_role,message_type,body,encryption_version) values($1,'buyer','text',$2,0)",[chat.id,orderNote]);
 await c.query('commit');await createUserNotification(sh.owner_id,null,'order','Nouvelle commande','Une commande '+num+' a été passée par '+String(customer_name).trim().slice(0,80)+'.','/?tab=orders');res.json({order_number:num,total:totalCents/100,currency:orderCurrency,merchant_contact:sh.contact,chat_token:chatToken,conversation_id:chat.id})}catch(e){await c.query('rollback');res.status(400).json({error:['Produit indisponible','Quantité invalide'].includes(e.message)?e.message:'Commande non enregistrée'})}finally{c.release()}});
 app.post('/api/orders/:id/contact',auth,async(req,res)=>{try{
  const sh=await shopFor(req.session.userId);
- const order=(await pool.query('select id,conversation_id,customer_name,customer_contact from klik_orders where id=$1 and shop_id=$2',[req.params.id,sh.id])).rows[0];
+ const order=(await pool.query('select id,conversation_id,customer_name,customer_contact,note from klik_orders where id=$1 and shop_id=$2',[req.params.id,sh.id])).rows[0];
  if(!order)return res.status(404).json({error:'Commande introuvable.'});
  let conversationId=order.conversation_id;
  if(!conversationId){
@@ -294,6 +296,8 @@ app.post('/api/orders/:id/contact',auth,async(req,res)=>{try{
   conversationId=chat.id;
   await pool.query('update klik_orders set conversation_id=$1 where id=$2',[conversationId,order.id]);
  }
+ const orderNote=String(order.note||'').trim().slice(0,1000);
+ if(orderNote){const exists=(await pool.query("select id from klik_messages where conversation_id=$1 and sender_role='buyer' and message_type='text' and body=$2 limit 1",[conversationId,orderNote])).rows[0];if(!exists){await pool.query("insert into klik_messages(conversation_id,sender_role,message_type,body,encryption_version) values($1,'buyer','text',$2,0)",[conversationId,orderNote]);await pool.query('update klik_conversations set last_message_at=now() where id=$1',[conversationId]);await notifyMessagePush(conversationId,'buyer')}}
  res.json({conversation_id:conversationId});
  }catch(e){console.error('order contact',e);res.status(500).json({error:'Impossible d’ouvrir la conversation avec cet acheteur.'})}});
 function encryptShareToken(token){const key=crypto.createHash('sha256').update(String(process.env.SESSION_SECRET||'')).digest();if(!process.env.SESSION_SECRET)throw Error('Clé de session indisponible');const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key,iv),encrypted=Buffer.concat([cipher.update(token,'utf8'),cipher.final()]);return 'v1.'+iv.toString('base64url')+'.'+cipher.getAuthTag().toString('base64url')+'.'+encrypted.toString('base64url')}
