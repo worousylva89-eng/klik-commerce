@@ -264,3 +264,11 @@ body.profile-photo-preview-open{overflow:hidden}
 @keyframes klik-call-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #0a965333}50%{transform:scale(1.06);box-shadow:0 0 0 12px #0a965300}}
 
 .call-history-item{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:90%;margin:12px auto;padding:9px 15px;border-radius:14px;background:#f1f4f8;color:#506176;font-size:13px}.call-history-item>span:first-child{font-size:18px}.call-history-item small{display:block;margin-top:2px;color:#8190a1;font-size:11px}.call-history-item.missed{background:#fff0f0;color:#c62838;font-weight:700}.call-history-item.rejected{background:#fff5e8;color:#a45b08}.call-history-item.completed{background:#edf7f1;color:#18794e}
+
+/* Quick-access information in buyer chat: visible, compact, one tap */
+.chat-welcome-details{display:block;flex:none;margin:0;padding:7px 12px;background:#f1f5ff;border-bottom:1px solid #dbe4ff;color:#2448a8}
+.chat-welcome-details>summary{display:flex;align-items:center;gap:7px;min-height:34px;cursor:pointer;list-style:none;font-size:13px;font-weight:800;color:#2448a8}
+.chat-welcome-details>summary::-webkit-details-marker{display:none}
+.chat-welcome-details>summary:after{content:'＋';margin-left:auto;font-size:18px;font-weight:700}
+.chat-welcome-details[open]>summary:after{content:'−'}
+.chat-welcome-details .chat-welcome-copy{padding:8px 10px 10px;margin-top:5px;background:#fff;border:1px solid #dce5fb;border-radius:10px}
