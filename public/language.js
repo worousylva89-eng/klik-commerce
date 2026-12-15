@@ -210,7 +210,7 @@ let translationQueued=false;
 const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
 function inferDeviceTarget(){
- // La langue principale du système/appareil est prioritaire, comme dans les applications mobiles.
+ // Priorité à la langue choisie dans le système du téléphone ou de l'ordinateur.
  const locales=[];
  if(Array.isArray(navigator.languages))locales.push(...navigator.languages);
  if(navigator.language)locales.push(navigator.language);
@@ -219,9 +219,18 @@ function inferDeviceTarget(){
   const base=String(locale||'').trim().split(/[-_]/)[0].toLowerCase();
   if(supported[base])return supported[base];
  }
- // Si l'appareil ne communique aucune langue reconnue, le fuseau horaire sert de secours.
- const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
- const country=ZONE_COUNTRY[zone];
+ // Si la langue du système n'est pas reconnue, déduire le pays du réglage régional du navigateur.
+ let country='';
+ for(const locale of locales){
+  const parts=String(locale||'').trim().replace(/_/g,'-').split('-');
+  const region=parts.slice(1).find(part=>/^[A-Za-z]{2}$/.test(part));
+  if(region){country=region.toUpperCase();break}
+ }
+ // En dernier recours, utiliser le fuseau horaire configuré sur l'appareil.
+ if(!country){
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+  country=ZONE_COUNTRY[zone]||'';
+ }
  const target=COUNTRY_TARGET[country]||'fr';
  return GOOGLE_TO_ISO[target]||'fra';
 }
