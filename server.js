@@ -14,7 +14,7 @@ app.post('/api/translate/ui',translationLimiter,async(req,res)=>{
  if(!translationTargets.has(target))return res.status(400).json({error:'Langue non prise en charge par le moteur de traduction.'});
  if(!texts.length||texts.length>10)return res.status(400).json({error:'Envoyez entre 1 et 10 expressions de l’interface.'});
  try{
-  const translations=[];
+  const translations=[];let providerBlocked=false;
   for(const raw of texts){
    const source=String(raw||'').trim();
    if(!source){translations.push('');continue}
@@ -25,25 +25,32 @@ app.post('/api/translate/ui',translationLimiter,async(req,res)=>{
     const saved=await pool.query('SELECT translated_text FROM klik_translation_cache WHERE source_language=$1 AND target_language=$2 AND source_text=$3',['fr',target,source]);
     if(saved.rowCount){translated=saved.rows[0].translated_text;translationCache.set(cacheKey,translated)}
    }
-   if(!translated){
+   if(!translated&&!providerBlocked){
     const today=new Date().toISOString().slice(0,10);
     if(translationDailyDate!==today){translationDailyDate=today;translationDailyChars=0}
-    if(translationDailyChars+source.length>4500)return res.status(429).json({error:'Quota gratuit quotidien de traduction atteint. Les traductions déjà mises en cache restent disponibles.'});
-    const params=new URLSearchParams({q:source,langpair:'fr|'+target,mt:'1'});
-    const response=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{signal:AbortSignal.timeout(9000)});
-    if(!response.ok)throw new Error('Service de traduction indisponible ('+response.status+').');
-    const payload=await response.json();
-    if(Number(payload.responseStatus)!==200||!payload.responseData?.translatedText)throw new Error(payload.responseDetails||'Aucune traduction disponible pour cette expression.');
-    translated=String(payload.responseData.translatedText).trim();
-    if(!translated)throw new Error('Traduction vide.');
-    translationDailyChars+=source.length;
-    translationCache.set(cacheKey,translated);
-    if(translationCache.size>5000)translationCache.delete(translationCache.keys().next().value);
-    await pool.query('INSERT INTO klik_translation_cache(source_language,target_language,source_text,translated_text) VALUES($1,$2,$3,$4) ON CONFLICT(source_language,target_language,source_text) DO UPDATE SET translated_text=EXCLUDED.translated_text,updated_at=now()',['fr',target,source,translated]);
+    if(translationDailyChars+source.length>4500){providerBlocked=true}
+    else{
+     const params=new URLSearchParams({q:source,langpair:'fr|'+target,mt:'1'});
+     try{
+      const response=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{signal:AbortSignal.timeout(9000)});
+      if(response.status===429){providerBlocked=true}
+      else{
+       if(!response.ok)throw new Error('Service de traduction indisponible ('+response.status+').');
+       const payload=await response.json();
+       if(Number(payload.responseStatus)!==200||!payload.responseData?.translatedText)throw new Error(payload.responseDetails||'Aucune traduction disponible pour cette expression.');
+       translated=String(payload.responseData.translatedText).trim();
+       if(!translated)throw new Error('Traduction vide.');
+       translationDailyChars+=source.length;
+       translationCache.set(cacheKey,translated);
+       if(translationCache.size>5000)translationCache.delete(translationCache.keys().next().value);
+       await pool.query('INSERT INTO klik_translation_cache(source_language,target_language,source_text,translated_text) VALUES($1,$2,$3,$4) ON CONFLICT(source_language,target_language,source_text) DO UPDATE SET translated_text=EXCLUDED.translated_text,updated_at=now()',['fr',target,source,translated]);
+      }
+     }catch(error){if(error.message&&error.message.includes('(429)'))providerBlocked=true;else throw error}
+    }
    }
-   translations.push(translated);
+   translations.push(translated||null);
   }
-  res.json({translations,provider:'MyMemory',cached:translations.length});
+  res.json({translations,provider:'MyMemory',providerBlocked});
  }catch(error){
   console.warn('KLIK UI translation:',error.message);
   res.status(503).json({error:'La traduction automatique est temporairement indisponible.'});
