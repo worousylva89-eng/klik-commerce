@@ -88,7 +88,7 @@ function translateBatch(target,items,run){
     const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:sourceTexts})});
     if(!r.ok){const error=new Error('TRANSLATION_UNAVAILABLE');error.status=r.status;throw error}
     const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');
-    batch.forEach((v,j)=>{if(typeof data.translations[j]==='string'&&data.translations[j].trim())externalCache.set(target+'|'+v,data.translations[j])});if(data.providerBlocked)blockedTranslationTargets.add(target);persistTranslationCache();
+    batch.forEach((v,j)=>{if(typeof data.translations[j]==='string'&&data.translations[j].trim())externalCache.set(target+'|'+v,data.translations[j])});if(data.providerBlocked){blockedTranslationTargets.add(target);break;}persistTranslationCache();
    }catch(e){
     if(e.status===429)showTranslationQuotaNotice();
     else console.warn('KLIK UI translation unavailable',e.message);
