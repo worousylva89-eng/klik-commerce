@@ -70,10 +70,12 @@ const externalCache=new Map();let translating=false,translationRun=0;
 const CACHE_KEY='klik-ui-translation-cache-v1';
 try{const savedCache=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');Object.keys(savedCache).slice(-500).forEach(k=>externalCache.set(k,savedCache[k]))}catch{}
 const PRIVATE_SELECTOR='input,textarea,select,[contenteditable="true"],[data-user-content="true"],[data-private="true"],.message,.chat-message,.bubble,.product-description,.user-content,.profile-name,.tiny,.shop-name,.product-title,.customer-name,.buyer-name,.seller-name,.conversation,.chat-thread,.message-list,.messages-list,.product h3,.product p,.product-card h3,.product-card p,.shophero h1,.shophero p,.shopitem h3,.shopitem p,.order h3,.order p,.contact-info b,.contact-info small,.notification-copy b,.notification-copy small,.buyer-shop-card h3,.buyer-shop-card p,.seller-buyer-card h3,.seller-buyer-card p,.price,.chat-messages,.profile-page,.profile-details,.shop-card,.store-card,.listing-card,.profile-card,.user-card,.order-card,.notification-item,.notification-body,.status-card,.feed-item,.post-card,.review-card,.comment,.description,[data-message],[data-product-description],[data-profile-field],script,style,noscript,svg,#klikLanguageOverlay,#klikLanguageLauncher,#klikLanguageNotice';
-function normalizeUiText(value){return String(value||'').replace(/\\s+/g,' ').trim()}\nfunction translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}return out}\nfunction exactTranslation(value,dict){const normalized=normalizeUiText(value);if(Object.prototype.hasOwnProperty.call(dict,value))return dict[value];if(Object.prototype.hasOwnProperty.call(dict,normalized))return dict[normalized];return null}
+function normalizeUiText(value){return String(value||'').replace(/\s+/g,' ').trim()}
+function translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).sort((a,b)=>b.length-a.length);for(const key of keys){if(key&&out.includes(key))out=out.split(key).join(dict[key])}return out}
+function exactTranslation(value,dict){const normalized=normalizeUiText(value);if(Object.prototype.hasOwnProperty.call(dict,value))return dict[value];if(Object.prototype.hasOwnProperty.call(dict,normalized))return dict[normalized];return null}
 function googleTarget(){return GOOGLE_CODE[activeCode]||null}
 function persistTranslationCache(){try{const o={};for(const [k,v] of [...externalCache.entries()].slice(-500))o[k]=v;localStorage.setItem(CACHE_KEY,JSON.stringify(o))}catch{}}
-let translationQueue=Promise.resolve();const blockedTranslationTargets=new Set();
+let translationQueue=Promise.resolve();const blockedTranslationTargets=new Set();const blockedTranslationTargets=new Set();
 function translateBatch(target,items,run){
  translationQueue=translationQueue.then(async()=>{
   if(target!==googleTarget())return;
@@ -86,7 +88,7 @@ function translateBatch(target,items,run){
     const r=await fetch('/api/translate/ui',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target,texts:sourceTexts})});
     if(!r.ok){const error=new Error('TRANSLATION_UNAVAILABLE');error.status=r.status;throw error}
     const data=await r.json();if(!Array.isArray(data.translations)||data.translations.length!==batch.length)throw Error('BAD_TRANSLATION_RESPONSE');
-    batch.forEach((v,j)=>externalCache.set(target+'|'+v,data.translations[j]));persistTranslationCache();
+    batch.forEach((v,j)=>{if(typeof data.translations[j]==='string'&&data.translations[j].trim())externalCache.set(target+'|'+v,data.translations[j])});if(data.providerBlocked)blockedTranslationTargets.add(target);persistTranslationCache();
    }catch(e){
     if(e.status===429)showTranslationQuotaNotice();
     else console.warn('KLIK UI translation unavailable',e.message);
