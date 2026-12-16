@@ -34,6 +34,22 @@
   });
  }
 })();
+/* Browser translation helper: Chrome owns the actual page-translation action. */
+(function(){
+ try{
+  const code=String(localStorage.getItem('klik-language')||'').toLowerCase();
+  const browserLang=String(navigator.language||'fr').toLowerCase();
+  const target=code==='spa'?'es':code==='eng'?'en':code==='por'?'pt':browserLang.split('-')[0];
+  if(!target||target==='fr'||document.getElementById('klikChromeTranslateHelp'))return;
+  const isChrome=/\\bChrome\\//.test(navigator.userAgent||'');
+  const labels={es:{button:'🌐 Traducir con Chrome',message:'Para traducir toda la página: abre el menú ⋮ de Chrome y pulsa «Traducir». Después, elige Español. La traducción solo cambia cómo ves la página; no modifica los datos guardados.'},en:{button:'🌐 Translate with Chrome',message:'To translate the whole page: open Chrome’s ⋮ menu and tap “Translate”. Then choose your language. This changes only how the page is displayed; it does not edit saved data.'},pt:{button:'🌐 Traduzir com o Chrome',message:'Para traduzir a página inteira: abra o menu ⋮ do Chrome e toque em «Traduzir». Depois, escolha o seu idioma. A tradução altera apenas a visualização; não modifica os dados guardados.'},default:{button:'🌐 Translate page',message:'Open Chrome’s ⋮ menu and choose “Translate”, then select your language. Translation changes only the display, not saved data.'}};
+  const copy=labels[target]||labels.default;
+  const button=document.createElement('button');button.id='klikChromeTranslateHelp';button.type='button';button.textContent=copy.button;button.setAttribute('aria-label',copy.button);button.title=copy.button;
+  button.style.cssText='position:fixed;z-index:1100;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;border:1px solid #d9e2f2;border-radius:999px;background:#fff;color:#23416b;padding:7px 10px;font:600 12px system-ui;box-shadow:0 2px 10px #172b4320;cursor:pointer';
+  button.addEventListener('click',function(){alert(isChrome?copy.message:copy.message+'\\n\\nOpen this KLIK address in Google Chrome to use this feature.')});
+  document.body.appendChild(button);
+ }catch(error){console.warn('KLIK Chrome translation help unavailable',error)}
+})();
 const $=s=>document.querySelector(s),app=$('#app');
 /* Storefront controls use delegated listeners for older Android browsers. */
 document.addEventListener('click',function(event){
