@@ -375,20 +375,10 @@ let translationQueued=false;
 const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
 function inferDeviceTarget(){
+ // KLIK s'ouvre toujours en français lors de la première utilisation.
+ // Une langue choisie manuellement par l'utilisateur reste prioritaire aux ouvertures suivantes.
  const savedChoice=(()=>{try{return localStorage.getItem('klik-language-choice')}catch{return null}})();
  if(savedChoice==='manual')return saved();
- const candidates=[...(navigator.languages||[]),navigator.language||''];
- for(const candidate of candidates){
-  const code=String(candidate).toLowerCase().split(/[-_]/)[0];
-  const mapped=GOOGLE_TO_ISO[code]||({'fr':'fra','en':'eng','es':'spa','pt':'por','ar':'ara','zh':'zho'}[code]);
-  if(mapped)return mapped;
- }
- try{
-  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
-  const country=ZONE_COUNTRY[zone];
-  const target=country&&COUNTRY_TARGET[country];
-  if(target)return GOOGLE_TO_ISO[target]||({'fr':'fra','en':'eng','es':'spa','pt':'por'}[target])||'fra';
- }catch{}
  return 'fra';
 }
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
@@ -399,7 +389,7 @@ fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catal
  if(selected){
   activeCode=selected[0];
   localStorage.setItem(KEY,activeCode);
-  localStorage.setItem('klik-language-choice','auto');
+  if(localStorage.getItem('klik-language-choice')!=='manual')localStorage.setItem('klik-language-choice','auto');
  }
  if(selected){
   activeCode=selected[0];
