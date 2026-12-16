@@ -75,10 +75,10 @@ function translatePhrase(value,dict){let out=value;const keys=Object.keys(dict).
 function exactTranslation(value,dict){const normalized=normalizeUiText(value);if(Object.prototype.hasOwnProperty.call(dict,value))return dict[value];if(Object.prototype.hasOwnProperty.call(dict,normalized))return dict[normalized];return null}
 function googleTarget(){return GOOGLE_CODE[activeCode]||null}
 function persistTranslationCache(){try{const o={};for(const [k,v] of [...externalCache.entries()].slice(-500))o[k]=v;localStorage.setItem(CACHE_KEY,JSON.stringify(o))}catch{}}
-let translationQueue=Promise.resolve();const blockedTranslationTargets=new Set();const blockedTranslationTargets=new Set();
+let translationQueue=Promise.resolve();const blockedTranslationTargets=new Set();
 function translateBatch(target,items,run){
  translationQueue=translationQueue.then(async()=>{
-  if(target!==googleTarget())return;
+  if(target!==googleTarget()||blockedTranslationTargets.has(target))return;
   const unique=[...new Set(items.map(x=>x.value).filter(x=>x&&x.length<=450))];if(!unique.length)return;
   const missing=unique.filter(v=>!externalCache.has(target+'|'+v));
   for(let i=0;i<missing.length;i+=10){
@@ -112,9 +112,9 @@ function applyTranslation(){
   if(!node.nodeValue.trim()||node.parentElement?.closest(PRIVATE_SELECTOR))continue;
   const current=node.nodeValue,original=originalText.has(node)&&current===translatedText.get(node)?originalText.get(node):current;
   if(original.length>1000)continue;originalText.set(node,original);
-  const exact=Object.prototype.hasOwnProperty.call(dict,original),greeting=original.startsWith('Bonjour, ');
-  if(exact||greeting||!target||target==='fr'){
-   const built=translatePhrase(original,dict);translatedText.set(node,built);
+  const exact=exactTranslation(original,dict),greeting=original.startsWith('Bonjour, ');
+  if(exact!==null||greeting||!target||target==='fr'){
+   const built=exact!==null?exact:translatePhrase(original,dict);translatedText.set(node,built);
    if(current!==built){translating=true;node.nodeValue=built;queueMicrotask(()=>{translating=false})}
   }else{
    const cached=externalCache.get(target+'|'+original);
@@ -130,9 +130,9 @@ function applyTranslation(){
    let tm=translatedAttrs.get(el);if(!tm){tm={};translatedAttrs.set(el,tm)}
    const current=el.getAttribute(attr),original=map[attr]!==undefined&&current===tm[attr]?map[attr]:current;
    map[attr]=original;if(original.length>1000)return;
-   const exact=Object.prototype.hasOwnProperty.call(dict,original);
-   if(exact||!target||target==='fr'){
-    const built=translatePhrase(original,dict);tm[attr]=built;if(current!==built)el.setAttribute(attr,built);
+   const exact=exactTranslation(original,dict);
+   if(exact!==null||!target||target==='fr'){
+    const built=exact!==null?exact:translatePhrase(original,dict);tm[attr]=built;if(current!==built)el.setAttribute(attr,built);
    }else{
     const cached=externalCache.get(target+'|'+original);
     if(cached){tm[attr]=cached;if(current!==cached)el.setAttribute(attr,cached)}
