@@ -187,6 +187,46 @@ Object.assign(COMMON_TRANSLATIONS.es,{
  'Groupes':'Grupos','Contacts':'Contactos','Statuts':'Estados','Archives':'Archivos',
  'Canaux':'Canales','Communautés':'Comunidades','Enregistrés':'Guardados'
 });
+// Traductions complètes de la fiche de profil et de ses réglages.
+Object.assign(COMMON_TRANSLATIONS.es,{
+ 'Votre profil et vos informations personnelles':'Tu perfil y tu información personal',
+ 'Numéro non renseigné':'Número no indicado',
+ 'Acheteur':'Comprador','Vendeur':'Vendedor',
+ 'Informations du profil':'Información del perfil',
+ 'Ajouter ma photo de profil':'Añadir foto de perfil',
+ 'Changer ma photo de profil':'Cambiar foto de perfil',
+ 'Vous pouvez ajouter ou changer votre photo à tout moment. Après sélection, appuyez sur « Enregistrer les modifications ».':'Puedes añadir o cambiar tu foto en cualquier momento. Después de seleccionarla, pulsa «Guardar cambios».',
+ 'Nom complet':'Nombre completo',
+ 'Adresse email':'Correo electrónico',
+ 'Pays et numéro de téléphone':'País y número de teléfono',
+ 'Numéro de téléphone':'Número de teléfono',
+ 'Ville / quartier (facultatif)':'Ciudad / barrio (opcional)',
+ 'Cette indication n’est visible dans l’annuaire que si vous activez volontairement cette option dans Confidentialité.':'Esta información solo aparece en el directorio si activas voluntariamente esta opción en Privacidad.',
+ 'Ex. Cotonou, Akpakpa':'Ej. Cotonú, Akpakpa',
+ 'Type de compte':'Tipo de cuenta',
+ 'Enregistrer les modifications':'Guardar cambios',
+ '🔔 Notifications des messages':'🔔 Notificaciones de mensajes',
+ 'Notifications des messages':'Notificaciones de mensajes',
+ 'Activées par défaut pour recevoir les nouveaux messages, même lorsque KLIK est fermé (si Android autorise les notifications).':'Están activadas por defecto para recibir mensajes nuevos, incluso cuando KLIK está cerrado (si Android permite las notificaciones).',
+ 'Recevoir les notifications':'Recibir notificaciones',
+ 'Android ou Chrome peut demander votre autorisation lors de votre première utilisation.':'Android o Chrome pueden pedirte permiso la primera vez que utilices KLIK.',
+ 'Gérer mes contacts':'Gestionar mis contactos',
+ 'Choisir qui peut voir mon profil':'Elegir quién puede ver mi perfil',
+ 'Télécharger mes données':'Descargar mis datos',
+ 'Exporter':'Exportar',
+ 'Déconnexion':'Cerrar sesión',
+ 'Le numéro est enregistré mais n’est pas vérifié par SMS à ce stade.':'El número está guardado, pero todavía no se ha verificado por SMS.',
+ 'Profil mis à jour.':'Perfil actualizado.',
+ 'Choisissez une photo de 1,5 Mo maximum.':'Elige una foto de un máximo de 1,5 MB.',
+ 'Nom':'Nombre',
+ 'Pays':'País',
+ 'Ville':'Ciudad',
+ 'Quartier':'Barrio',
+ 'Confidentialité':'Privacidad',
+ 'Contacts':'Contactos',
+ 'Enregistrer':'Guardar',
+ 'Annuler':'Cancelar'
+});
 const originalText=new WeakMap(),translatedText=new WeakMap(),originalAttrs=new WeakMap(),translatedAttrs=new WeakMap();
 const ENGLISH_TO_FRENCH=new Map();
 [BUILTIN_TRANSLATIONS.en,COMMON_TRANSLATIONS.en].forEach(dict=>Object.entries(dict||{}).forEach(([fr,en])=>{if(typeof en==='string'&&en&&!ENGLISH_TO_FRENCH.has(en))ENGLISH_TO_FRENCH.set(en,fr)}));
