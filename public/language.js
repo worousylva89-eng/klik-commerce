@@ -205,10 +205,10 @@ results.style.cssText='overflow:auto;padding:4px 12px 14px;min-height:100px';
 const resultStyle=document.createElement('style');
 resultStyle.textContent='#klikLanguageResults button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:1px solid #e6ebf2;background:#fff;color:#17253a;border-radius:11px;padding:12px;margin:4px 0;font:14px system-ui;cursor:pointer;touch-action:manipulation}#klikLanguageResults button:active{background:#edf2ff;border-color:#315cf5}#klikLanguageResults button small{color:#315cf5;font-weight:800}#klikLanguageOverlay[hidden]{display:none!important}';
 document.head.appendChild(resultStyle);document.body.appendChild(overlay);document.body.appendChild(launcher);
-// Le choix manuel de langue est masqué : KLIK utilise la détection automatique de l'appareil.
-launcher.hidden=true;
-launcher.style.setProperty('display','none','important');
-launcher.setAttribute('aria-hidden','true');
+// Le choix de langue est accessible directement dans KLIK.
+launcher.hidden=false;
+launcher.style.removeProperty('display');
+launcher.setAttribute('aria-hidden','false');
 function open(){overlay.hidden=false;overlay.style.display='flex';draw(search.value);setTimeout(()=>search.focus(),50)}
 function close(){overlay.hidden=true;overlay.style.display='none'}
 launcher.addEventListener('click',open);closeButton.addEventListener('click',close);
@@ -255,12 +255,25 @@ let translationQueued=false;
 const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
 function inferDeviceTarget(){
- // KLIK est remis en français par défaut pour le lancement au Bénin.
+ const savedChoice=(()=>{try{return localStorage.getItem('klik-language-choice')}catch{return null}})();
+ if(savedChoice==='manual')return saved();
+ const candidates=[...(navigator.languages||[]),navigator.language||''];
+ for(const candidate of candidates){
+  const code=String(candidate).toLowerCase().split(/[-_]/)[0];
+  const mapped=GOOGLE_TO_ISO[code]||({'fr':'fra','en':'eng','es':'spa','pt':'por','ar':'ara','zh':'zho'}[code]);
+  if(mapped)return mapped;
+ }
+ try{
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+  const country=ZONE_COUNTRY[zone];
+  const target=country&&COUNTRY_TARGET[country];
+  if(target)return GOOGLE_TO_ISO[target]||({'fr':'fra','en':'eng','es':'spa','pt':'por'}[target])||'fra';
+ }catch{}
  return 'fra';
 }
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- // Le sélecteur manuel est masqué : détecter la langue actuelle de l'appareil à chaque ouverture.
+ // Respecter un choix manuel mémorisé ; sinon suivre la langue du navigateur/appareil.
  const iso=inferDeviceTarget();
  const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
  if(selected){
