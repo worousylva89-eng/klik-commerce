@@ -29,7 +29,10 @@ const BUILTIN_TRANSLATIONS={
   'Gérer mes produits et mes prix':'Gestionar mis productos y precios','Ajouter, modifier ou supprimer':'Añadir, editar o eliminar',
   'Voir ma boutique en ligne':'Ver mi tienda en línea','Découvrir la vitrine comme un acheteur':'Ver la tienda como comprador',
   'Découvrir les acheteurs':'Descubrir compradores','Profils volontaires, ville et demandes de contact':'Perfiles voluntarios, ciudad y solicitudes de contacto',
-  'Ajouter ma photo':'Añadir mi foto','Annuler':'Cancelar','Enregistrer':'Guardar','Rechercher une discussion':'Buscar un chat','Toutes':'Todas'
+  'Ajouter ma photo':'Añadir mi foto','Annuler':'Cancelar','Enregistrer':'Guardar','Rechercher une discussion':'Buscar un chat','Toutes':'Todas',
+  'Ajouter vos produits':'Añadir tus productos','Aucun produit.':'Ningún producto.','Editar':'Editar','Eliminar':'Eliminar',
+  'Alertes':'Alertas','Diffusion':'Difusión','Votre commerce, plus simple':'Tu comercio, más fácil',
+  'Ajouter':'Añadir','Modifier':'Editar','Supprimer':'Eliminar','Retour':'Volver','Rechercher':'Buscar'
  },
  pt:{
   'Déconnexion':'Sair','Bonjour, ':'Olá, ','Votre activité et vos outils essentiels, au même endroit.':'A sua atividade e ferramentas essenciais, num só lugar.',
