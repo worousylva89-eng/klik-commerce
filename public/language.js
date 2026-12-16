@@ -235,21 +235,13 @@ function inferDeviceTarget(){
 }
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- const manual=localStorage.getItem('klik-language-choice')==='manual';
- let selected=null;
- if(manual){
-  const code=saved();
-  selected=catalogue.find(x=>x[0]===code)||null;
- }
- // Sans choix manuel explicite, KLIK suit la langue du téléphone/ordinateur à chaque nouvel appareil.
- if(!selected){
-  const iso=inferDeviceTarget();
-  selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
-  if(selected){
-   activeCode=selected[0];
-   localStorage.setItem(KEY,activeCode);
-   localStorage.setItem('klik-language-choice','auto');
-  }
+ // Le sélecteur manuel est masqué : détecter la langue actuelle de l'appareil à chaque ouverture.
+ const iso=inferDeviceTarget();
+ const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
+ if(selected){
+  activeCode=selected[0];
+  localStorage.setItem(KEY,activeCode);
+  localStorage.setItem('klik-language-choice','auto');
  }
  if(selected){
   activeCode=selected[0];
