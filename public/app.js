@@ -4,33 +4,31 @@
   return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
  }
  function showInstall(){
-  if(isInstalled()||document.getElementById('klikInstallPrompt'))return;
+  if(isInstalled()||!installPrompt||document.getElementById('klikInstallPrompt'))return;
   const bar=document.createElement('div');bar.id='klikInstallPrompt';
   bar.style.cssText='position:fixed;z-index:1000;left:12px;right:12px;bottom:14px;max-width:520px;margin:auto;background:#172b43;color:#fff;padding:12px 14px;border-radius:16px;box-shadow:0 8px 30px #0003;display:flex;align-items:center;gap:10px;font:14px system-ui';
-  bar.innerHTML='<span style="font-weight:900;background:#315cf5;border-radius:10px;padding:8px">K</span><span style="flex:1"><b>Installer KLIK</b><br><small style="opacity:.85">Ajoutez KLIK à votre écran d’accueil.</small></span><button id="klikInstallNow" style="border:0;border-radius:10px;background:#fff;color:#172b43;padding:10px 12px;font-weight:800">Installer</button><button id="klikInstallClose" aria-label="Fermer" style="border:0;background:transparent;color:#fff;font-size:20px">×</button>';
+  bar.innerHTML='<span style="font-weight:900;background:#315cf5;border-radius:10px;padding:8px">K</span><span style="flex:1"><b>Installer KLIK</b><br><small style="opacity:.85">Installation disponible sur cet appareil.</small></span><button id="klikInstallNow" style="border:0;border-radius:10px;background:#fff;color:#172b43;padding:10px 12px;font-weight:800">Installer</button><button id="klikInstallClose" aria-label="Fermer" style="border:0;background:transparent;color:#fff;font-size:20px">×</button>';
   document.body.appendChild(bar);
   document.getElementById('klikInstallNow').onclick=async()=>{
-   if(installPrompt){
-    try{installPrompt.prompt();await installPrompt.userChoice}catch(error){console.warn('KLIK install prompt:',error)}
-    installPrompt=null;bar.remove();return;
-   }
-   const ua=navigator.userAgent||'';
-   if(/iphone|ipad|ipod/i.test(ua)){
-    alert('Pour installer KLIK sur iPhone ou iPad : appuyez sur Partager dans Safari, puis sur « Sur l’écran d’accueil » et confirmez avec Ajouter.');
-   }else if(/android/i.test(ua)){
-    alert('Pour installer KLIK sur Android : ouvrez cette page dans Chrome, appuyez sur ⋮, puis sur « Installer l’application » ou « Ajouter à l’écran d’accueil ».');
-   }else{
-    alert('Pour installer KLIK sur ordinateur : ouvrez le menu de votre navigateur et choisissez « Installer KLIK » ou « Installer cette page comme application », si cette option est proposée.');
-   }
+   const promptEvent=installPrompt;
+   if(!promptEvent)return;
+   const button=document.getElementById('klikInstallNow');
+   button.disabled=true;button.textContent='Ouverture…';
+   try{await promptEvent.prompt();await promptEvent.userChoice}
+   catch(error){console.warn('KLIK install prompt:',error)}
+   installPrompt=null;bar.remove();
   };
   document.getElementById('klikInstallClose').onclick=()=>bar.remove();
  }
- window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;showInstall()});
- window.addEventListener('appinstalled',()=>{installPrompt=null;document.getElementById('klikInstallPrompt')?.remove()});
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();installPrompt=event;showInstall();
+ });
+ window.addEventListener('appinstalled',()=>{
+  installPrompt=null;document.getElementById('klikInstallPrompt')?.remove();
+ });
  if('serviceWorker'in navigator&&location.protocol==='https:'){
   window.addEventListener('load',()=>{
    navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('KLIK offline support unavailable',error));
-   if(!isInstalled())setTimeout(showInstall,1200);
   });
  }
 })();
