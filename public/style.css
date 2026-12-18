@@ -272,3 +272,14 @@ body.profile-photo-preview-open{overflow:hidden}
 .chat-welcome-details>summary:after{content:'＋';margin-left:auto;font-size:18px;font-weight:700}
 .chat-welcome-details[open]>summary:after{content:'−'}
 .chat-welcome-details .chat-welcome-copy{padding:8px 10px 10px;margin-top:5px;background:#fff;border:1px solid #dce5fb;border-radius:10px}
+
+
+/* Mobile chat composer: keep the voice recorder away from browser translation overlays */
+.chat-compose{display:grid!important;grid-template-columns:42px 42px minmax(0,1fr) 42px;grid-template-areas:"attach mic text send" "status status status status";align-items:center;gap:7px;flex-wrap:nowrap;padding:8px 10px max(8px,env(safe-area-inset-bottom))}
+.chat-compose .chat-attach{grid-area:attach}
+.chat-compose .chat-mic{grid-area:mic;justify-self:start}
+.chat-compose textarea{grid-area:text;width:100%;min-width:0;min-height:42px;max-height:110px;flex:none}
+.chat-compose .chat-send{grid-area:send}
+.chat-compose .record-status{grid-area:status;position:static;min-height:0;padding:0;background:transparent}
+.chat-compose .voice-record-panel{grid-column:1/-1;width:100%;min-width:0}
+@media(max-width:380px){.chat-compose{grid-template-columns:38px 38px minmax(0,1fr) 38px;gap:5px;padding-left:7px;padding-right:7px}.chat-compose .chat-attach,.chat-compose .chat-mic,.chat-compose .chat-send{width:38px;height:38px}}
