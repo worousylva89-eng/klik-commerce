@@ -6,11 +6,12 @@ function registerMarketplace(app, { pool, auth, rate }) {
 
   async function admin(req, res, next) {
     try {
-      const configured = String(process.env.KLIK_ADMIN_EMAIL || '').trim().toLowerCase();
-      if (!configured) return res.status(503).json({ error: "L'administration Marketplace n'est pas encore configurée." });
-      const result = await pool.query('SELECT email FROM klik_users WHERE id=$1', [req.session.userId]);
+      const configuredEmail = String(process.env.KLIK_ADMIN_EMAIL || '').trim().toLowerCase();
+      const configuredUserId = String(process.env.KLIK_ADMIN_USER_ID || '').trim();
+      if (!configuredEmail || !configuredUserId) return res.status(503).json({ error: "L'administration Marketplace n'est pas encore configurée." });
+      const result = await pool.query('SELECT id,email FROM klik_users WHERE id=$1', [req.session.userId]);
       if (!result.rowCount) return res.status(401).json({ error: 'Session expirée.' });
-      if (String(result.rows[0].email).toLowerCase() !== configured) return res.status(403).json({ error: 'Accès réservé à l’administration KLIK.' });
+      if (String(result.rows[0].id) !== configuredUserId || String(result.rows[0].email).toLowerCase() !== configuredEmail) return res.status(403).json({ error: 'Accès réservé à l’administration KLIK.' });
       next();
     } catch (error) {
       console.error('Marketplace admin check:', error.message);
