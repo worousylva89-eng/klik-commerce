@@ -1,0 +1,30 @@
+name: Marketplace syntax checks
+on:
+  push:
+    branches:
+      - feature/klik-marketplace-moderation
+  pull_request:
+    branches:
+      - main
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server-side JavaScript
+        run: |
+          node --check server.js
+          node --check marketplace.js
+      - name: Check Marketplace page JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          html = open('public/marketplace.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert scripts, 'No inline Marketplace script found'
+          open('/tmp/marketplace-inline.js', 'w', encoding='utf-8').write('\n'.join(scripts))
+          PY
+          node --check /tmp/marketplace-inline.js
