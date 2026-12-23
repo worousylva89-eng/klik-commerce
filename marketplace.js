@@ -49,6 +49,15 @@ function registerMarketplace(app, { pool, auth, rate }) {
     }
   });
 
+  app.get('/api/marketplace/my-shop', auth, async (req, res) => {
+    try {
+      const result = await pool.query("SELECT id,name FROM klik_shops WHERE owner_id=$1", [req.session.userId]);
+      res.json({ shop: result.rows[0] || null });
+    } catch (error) {
+      res.status(500).json({ error: 'Chargement de la boutique impossible.' });
+    }
+  });
+
   app.post('/api/marketplace/listings', auth, listingLimiter, async (req, res) => {
     const title = cleanText(req.body.title, 120);
     const description = cleanText(req.body.description, 2000);
@@ -151,7 +160,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       const allowed = ['pending','approved','rejected','needs_changes','suspended'];
       const filter = allowed.includes(status) ? status : 'pending';
       const result = await pool.query(
-        "SELECT l.*,u.display_name AS owner_name,u.email AS owner_email,s.name AS shop_name,(SELECT count(*)::int FROM klik_marketplace_reports r WHERE r.listing_id=l.id AND r.resolved_at IS NULL) AS open_reports FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id LEFT JOIN klik_shops s ON s.id=l.shop_id WHERE l.status=$1 AND l.deleted_at IS NULL ORDER BY l.created_at ASC LIMIT 200",
+        "SELECT l.*,u.display_name AS owner_name,u.email AS owner_email,s.name AS shop_name,(SELECT count(*)::int FROM klik_marketplace_reports r WHERE r.listing_id=l.id AND r.resolved_at IS NULL) AS open_reports,(SELECT COALESCE(json_agg(json_build_object('reason',r.reason,'created_at',r.created_at) ORDER BY r.created_at DESC),'[]'::json) FROM klik_marketplace_reports r WHERE r.listing_id=l.id AND r.resolved_at IS NULL) AS reports FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id LEFT JOIN klik_shops s ON s.id=l.shop_id WHERE l.status=$1 AND l.deleted_at IS NULL ORDER BY l.created_at ASC LIMIT 200",
         [filter]
       );
       res.json({ listings: result.rows });
