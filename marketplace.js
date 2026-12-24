@@ -176,14 +176,14 @@ function registerMarketplace(app, { pool, auth, rate }) {
   // Transactions Marketplace: réservation et suivi sans encaissement en ligne.
   app.post('/api/marketplace/listings/:id/orders', auth, listingLimiter, async (req,res)=>{
     const delivery=String(req.body.delivery_method||'pickup'),payment=String(req.body.payment_method||'cash_pickup');
-    const area=cleanText(req.body.delivery_area,160),note=cleanText(req.body.note,500),quantity=Number(req.body.quantity||1);
-    if(!['pickup','delivery'].includes(delivery)||!['cash_pickup','cash_delivery','mobile_money_agreed','bank_transfer_agreed'].includes(payment)||!Number.isInteger(quantity)||quantity<1||quantity>20||(delivery==='delivery'&&!area))return res.status(400).json({error:'Vérifiez la quantité, le mode de remise, le lieu et le mode de paiement.'});
+    const area=cleanText(req.body.delivery_area,160),destinationCountry=cleanText(req.body.destination_country_code,2).toUpperCase(),destinationName=cleanText(req.body.destination_country_name,100),note=cleanText(req.body.note,500),quantity=Number(req.body.quantity||1);
+    if(!['pickup','delivery'].includes(delivery)||!['cash_pickup','cash_delivery','mobile_money_agreed','bank_transfer_agreed'].includes(payment)||!Number.isInteger(quantity)||quantity<1||quantity>20||(delivery==='delivery'&&(!area||!/^[A-Z]{2}$/.test(destinationCountry)||!destinationName)))return res.status(400).json({error:'Vérifiez la quantité, le mode de remise, le lieu et le mode de paiement.'});
     try{
-      const l=await pool.query("SELECT id,owner_id,title,price,currency,availability FROM klik_marketplace_listings WHERE id=$1 AND status='approved' AND deleted_at IS NULL",[req.params.id]);
+      const l=await pool.query("SELECT id,owner_id,title,price,currency,availability,country_code,country_name FROM klik_marketplace_listings WHERE id=$1 AND status='approved' AND deleted_at IS NULL",[req.params.id]);
       if(!l.rowCount)return res.status(404).json({error:'Annonce introuvable.'});
       const item=l.rows[0];if(item.owner_id===req.session.userId)return res.status(400).json({error:'Vous ne pouvez pas commander votre propre annonce.'});
       if(item.availability!=='available')return res.status(409).json({error:'Cette annonce n’est plus disponible.'});
-      const r=await pool.query("INSERT INTO klik_marketplace_orders(listing_id,buyer_id,seller_id,title_snapshot,unit_price,quantity,currency,delivery_method,delivery_area,payment_method,buyer_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id,status,created_at,total,currency",[item.id,req.session.userId,item.owner_id,item.title,item.price,quantity,item.currency,delivery,area||null,payment,note||null]);
+      const r=await pool.query("INSERT INTO klik_marketplace_orders(listing_id,buyer_id,seller_id,title_snapshot,unit_price,quantity,currency,delivery_method,delivery_area,destination_country_code,destination_country_name,payment_method,buyer_note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id,status,created_at,total,currency",[item.id,req.session.userId,item.owner_id,item.title,item.price,quantity,item.currency,delivery,area||null,delivery==='delivery'?destinationCountry:item.country_code,delivery==='delivery'?destinationName:item.country_name,payment,note||null]);
       res.status(201).json({order:r.rows[0],message:'Demande envoyée au vendeur. Aucun paiement n’a été prélevé.'});
     }catch(e){console.error('Marketplace order create:',e.message);res.status(500).json({error:'Création de la demande impossible.'})}
   });
@@ -332,6 +332,8 @@ async function migrateMarketplace(pool) {
       currency text NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
       delivery_method text NOT NULL CHECK(delivery_method IN ('pickup','delivery')),
       delivery_area text,
+      destination_country_code char(2),
+      destination_country_name text,
       payment_method text NOT NULL CHECK(payment_method IN ('cash_pickup','cash_delivery','mobile_money_agreed','bank_transfer_agreed')),
       buyer_note text,
       tracking_note text,
@@ -342,6 +344,8 @@ async function migrateMarketplace(pool) {
       CHECK(buyer_id<>seller_id),
       CHECK(delivery_method<>'delivery' OR length(trim(coalesce(delivery_area,'')))>0)
     );
+    ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS destination_country_code char(2);
+    ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS destination_country_name text;
     CREATE INDEX IF NOT EXISTS klik_marketplace_orders_buyer_idx ON klik_marketplace_orders(buyer_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_orders_seller_idx ON klik_marketplace_orders(seller_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_reviews (
