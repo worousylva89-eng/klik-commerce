@@ -67,9 +67,10 @@ async function createMarketplaceOrder(id){
  const destination_country_name=countryNames.of(destination_country_code)||destination_country_code;
  const delivery_area=delivery_method==='delivery'?prompt('Ville / région de livraison (sans adresse détaillée) :',''):'';
  if(delivery_method==='delivery'&&!delivery_area?.trim())return;
- const paymentChoices='Mode de paiement :\\n1 = Espèces au retrait\\n2 = Espèces à la livraison\\n3 = Mobile Money convenu avec le vendeur\\n4 = Virement convenu avec le vendeur'+(cinetPayEnabled?'\\n5 = CinetPay (paiement en ligne sandbox)':'');
+ const canUseCinetPay=cinetPayEnabled&&item?.country_code==='BJ'&&item?.currency==='XOF';
+ const paymentChoices='Mode de paiement :\\n1 = Espèces au retrait\\n2 = Espèces à la livraison\\n3 = Mobile Money convenu avec le vendeur\\n4 = Virement convenu avec le vendeur'+(canUseCinetPay?'\\n5 = CinetPay (paiement en ligne sandbox)':'');
  const pc=prompt(paymentChoices,'1');
- const methods={1:'cash_pickup',2:'cash_delivery',3:'mobile_money_agreed',4:'bank_transfer_agreed',...(cinetPayEnabled?{5:'cinetpay'}:{})};if(!methods[pc])return;
+ const methods={1:'cash_pickup',2:'cash_delivery',3:'mobile_money_agreed',4:'bank_transfer_agreed',...(canUseCinetPay?{5:'cinetpay'}:{})};if(!methods[pc])return;
  const note=prompt('Message facultatif au vendeur :','')||'';
  try{const d=await api('/marketplace/listings/'+id+'/orders',{method:'POST',body:JSON.stringify({quantity,delivery_method,delivery_area,destination_country_code,destination_country_name,payment_method:methods[pc],note})});say(d.message+' Référence : '+d.order.id);await loadMarketplaceOrders()}catch(e){say(e.message)}
 }
