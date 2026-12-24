@@ -40,7 +40,7 @@ Sans ces identifiants, l'API renvoie un état « paiement en ligne indisponible 
 - Les notifications répétées sont idempotentes.
 - Les commandes CinetPay ne peuvent pas avancer vers la préparation/l'expédition avant confirmation du paiement.
 - Les références de paiement et URL sont privées côté API.
-- Seuls les paiements XOF/XAF/GNF/CDF/USD entiers dans les limites documentées du fournisseur sont acceptés; la devise doit être prise en charge par le compte marchand.
+- Le pilote béninois accepte uniquement les paiements XOF entiers dans les limites documentées du fournisseur.
 - Les clés de production sont explicitement refusées.
 
 Références fournisseur : SDK JavaScript officiel CinetPay et documentation API Direct. Vérifier les opérateurs, limites, devises et conditions contractuelles dans le compte marchand avant chaque élargissement de pays.
