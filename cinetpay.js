@@ -75,10 +75,10 @@ function makeMerchantTransactionId() {
 function splitBuyerName(value) {
   const parts = String(value || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length < 2) return null;
-  return {
-    firstName: parts.slice(0, -1).join(' ').slice(0, 255),
-    lastName: parts[parts.length - 1].slice(0, 255)
-  };
+  const firstName = parts.slice(0, -1).join(' ').slice(0, 255);
+  const lastName = parts[parts.length - 1].slice(0, 255);
+  if (firstName.length < 2 || lastName.length < 2) return null;
+  return { firstName, lastName };
 }
 
 module.exports = {
