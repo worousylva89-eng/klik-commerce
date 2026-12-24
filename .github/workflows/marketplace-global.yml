@@ -25,6 +25,23 @@ jobs:
         run: |
           node --check marketplace.js
           node --check public/app.js
+      - name: Check Marketplace privacy and moderation safeguards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("marketplace.js").read_text(encoding="utf-8")
+          checks = {
+              "public listing response is never shared-cached": "res.set('Cache-Control', 'private, no-store')" in source,
+              "favorites response is private": "app.get('/api/marketplace/favorites',auth,async(req,res)=>{res.set('Cache-Control','private, no-store')" in source,
+              "orders response is private": "app.get('/api/marketplace/orders',auth,async(req,res)=>{\\n    res.set('Cache-Control','private, no-store')" in source,
+              "new listings require admin approval": "'pending')" in source and "status='pending'" in source,
+              "online payment is not falsely collected": "Aucun paiement n’a été prélevé." in source,
+          }
+          for label, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + label)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          PY
       - name: Check Marketplace inline JavaScript
         run: |
           python3 - <<'PY'
