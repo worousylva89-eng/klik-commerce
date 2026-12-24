@@ -73,4 +73,5 @@ test('merchant transaction references are unique-format and within provider limi
 test('buyer name must contain first and last names', () => {
   assert.deepEqual(splitBuyerName('Jean Dupont'), { firstName: 'Jean', lastName: 'Dupont' });
   assert.equal(splitBuyerName('Sylva'), null);
+  assert.equal(splitBuyerName('A B'), null);
 });
