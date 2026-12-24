@@ -130,14 +130,14 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const price = Number(req.body.price);
     const currency = String(req.body.currency || '').toUpperCase();
     const image = validImage(req.body.image_data),images=validImages(req.body.images_data);
-    if (!title || title.length < 3 || !description || !category || !location ||
+    if (!title || title.length < 3 || !description || !category || !location || !/^[A-Z]{2}$/.test(countryCode) || !countryName ||
         !Number.isFinite(price) || price < 0 || price > 1e12 ||
         !/^[A-Z]{3}$/.test(currency) || !['new','like_new','good','fair','service'].includes(condition) ||
         image === undefined || images === undefined) return res.status(400).json({ error: 'Données de l’annonce invalides.' });
     try {
       const result = await pool.query(
-        "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,image_data=COALESCE($8,image_data),image_gallery=CASE WHEN $9::jsonb IS NULL THEN image_gallery ELSE $9::jsonb END,status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$10 AND owner_id=$11 AND deleted_at IS NULL RETURNING id,status",
-        [title, description, price, currency, category, condition, location, image || (images&&images[0]) || null, images===null?null:JSON.stringify(images), req.params.id, req.session.userId]
+        "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,country_code=$8,country_name=$9,region_label=$10,image_data=COALESCE($11,image_data),image_gallery=CASE WHEN $12::jsonb IS NULL THEN image_gallery ELSE $12::jsonb END,status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$13 AND owner_id=$14 AND deleted_at IS NULL RETURNING id,status",
+        [title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, images===null?null:JSON.stringify(images), req.params.id, req.session.userId]
       );
       if (!result.rowCount) return res.status(404).json({ error: 'Annonce introuvable.' });
       res.json({ listing: result.rows[0], message: 'Modification envoyée pour une nouvelle vérification.' });
@@ -301,6 +301,9 @@ async function migrateMarketplace(pool) {
       updated_at timestamptz NOT NULL DEFAULT now(),
       deleted_at timestamptz
     );
+    ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS country_code char(2);
+    ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS country_name text;
+    ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS region_label text;
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS availability text NOT NULL DEFAULT 'available' CHECK(availability IN ('available','reserved','sold'));
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS view_count integer NOT NULL DEFAULT 0 CHECK(view_count >= 0);
@@ -314,6 +317,7 @@ async function migrateMarketplace(pool) {
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_favorites_user_idx ON klik_marketplace_favorites(user_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_public_idx ON klik_marketplace_listings(status,approved_at DESC,created_at DESC) WHERE deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS klik_marketplace_country_idx ON klik_marketplace_listings(country_code,status,created_at DESC) WHERE deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS klik_marketplace_owner_idx ON klik_marketplace_listings(owner_id,created_at DESC) WHERE deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS klik_marketplace_featured_idx ON klik_marketplace_listings(featured_until DESC) WHERE is_featured=true AND deleted_at IS NULL;
     CREATE TABLE IF NOT EXISTS klik_marketplace_orders (
