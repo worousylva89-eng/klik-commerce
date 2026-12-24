@@ -81,7 +81,6 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const condition = cleanText(req.body.item_condition, 30);
     const location = cleanText(req.body.location_label, 120);
     const countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100);
-    const countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100);
     const price = Number(req.body.price);
     const currency = String(req.body.currency || '').toUpperCase();
     const image = validImage(req.body.image_data),images=validImages(req.body.images_data);
@@ -127,6 +126,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const category = cleanText(req.body.category, 60);
     const condition = cleanText(req.body.item_condition, 30);
     const location = cleanText(req.body.location_label, 120);
+    const countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100);
     const price = Number(req.body.price);
     const currency = String(req.body.currency || '').toUpperCase();
     const image = validImage(req.body.image_data),images=validImages(req.body.images_data);
