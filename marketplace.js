@@ -154,7 +154,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
   app.get('/api/marketplace/mine', auth, async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT id,title,price,currency,category,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
+        "SELECT id,title,description,price,currency,category,item_condition,location_label,image_data,shop_id,availability,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
         [req.session.userId]
       );
       res.json({ listings: result.rows });
