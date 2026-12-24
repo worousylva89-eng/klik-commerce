@@ -36,6 +36,10 @@ jobs:
               "orders response is private": "app.get('/api/marketplace/orders',auth,async(req,res)=>{" in source and "res.set('Cache-Control','private, no-store')" in source,
               "new listings require admin approval": "'pending')" in source and "status='pending'" in source,
               "online payment is not falsely collected": "Aucun paiement n’a été prélevé." in source,
+              "price bounds require a selected currency": "if((minPrice!==null||maxPrice!==null)&&!currency)" in source,
+              "currency filter uses a three-letter code": "if(currency&&!/^[A-Z]{3}$/.test(currency))" in source,
+              "unfiltered price sorting groups by currency": "l.currency ASC,l.price ASC" in source and "l.currency ASC,l.price DESC" in source,
+              "selected sort order is primary": 'ORDER BY "+orderBy+",(l.is_featured AND l.featured_until>now()) DESC LIMIT 100' in source,
           }
           for label, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + label)

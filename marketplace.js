@@ -43,13 +43,15 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if(condition){values.push(condition);where+=' AND l.item_condition=$'+values.length}
       if(location){values.push('%'+location.replace(/[\\%_]/g,'\\$&')+'%');where+=' AND l.location_label ILIKE $'+values.length}
       if(country){if(!/^[A-Z]{2}$/.test(country))return res.status(400).json({error:'Code pays invalide.'});values.push(country);where+=' AND l.country_code=$'+values.length}
+      if(currency&&!/^[A-Z]{3}$/.test(currency))return res.status(400).json({error:'Code devise invalide. Utilisez un code de trois lettres, par exemple XOF, EUR ou USD.'});
+      if((minPrice!==null||maxPrice!==null)&&!currency)return res.status(400).json({error:'Choisissez une devise avant de filtrer par prix : les montants de devises différentes ne sont pas directement comparables.'});
       if(currency){values.push(currency);where+=' AND l.currency=$'+values.length}
       if(minPrice!==null){values.push(minPrice);where+=' AND l.price >= $'+values.length}
       if(maxPrice!==null){values.push(maxPrice);where+=' AND l.price <= $'+values.length}
-      const orderBy=({newest:'l.created_at DESC',price_asc:'l.price ASC,l.created_at DESC',price_desc:'l.price DESC,l.created_at DESC'})[req.query.sort]||'l.approved_at DESC,l.created_at DESC';
+      const orderBy=({newest:'l.created_at DESC',price_asc:currency?'l.price ASC,l.created_at DESC':'l.currency ASC,l.price ASC,l.created_at DESC',price_desc:currency?'l.price DESC,l.created_at DESC':'l.currency ASC,l.price DESC,l.created_at DESC'})[req.query.sort]||'l.approved_at DESC,l.created_at DESC';
       const favoriteExpr=req.session?.userId?'EXISTS(SELECT 1 FROM klik_marketplace_favorites f WHERE f.listing_id=l.id AND f.user_id=$'+(values.length+1)+')':'false';
       if(req.session?.userId)values.push(req.session.userId);
-      const result=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.shop_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.country_code,l.country_name,l.region_label,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name,"+favoriteExpr+" AS is_favorite FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE "+where+" ORDER BY (l.is_featured AND l.featured_until>now()) DESC,"+orderBy+" LIMIT 100",values);
+      const result=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.shop_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.country_code,l.country_name,l.region_label,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name,"+favoriteExpr+" AS is_favorite FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE "+where+" ORDER BY "+orderBy+",(l.is_featured AND l.featured_until>now()) DESC LIMIT 100",values);
       // This response may include the signed-in user's favorite state; never share it through a public cache.
       res.set('Cache-Control', 'private, no-store');
       res.json({ listings: result.rows });
