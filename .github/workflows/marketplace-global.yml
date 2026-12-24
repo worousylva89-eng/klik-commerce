@@ -1,0 +1,39 @@
+name: Marketplace global syntax checks
+on:
+  pull_request:
+    paths:
+      - 'marketplace.js'
+      - 'public/app.js'
+      - 'public/marketplace.html'
+      - '.github/workflows/marketplace-global.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'marketplace.js'
+      - 'public/app.js'
+      - 'public/marketplace.html'
+      - '.github/workflows/marketplace-global.yml'
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check server and client JavaScript
+        run: |
+          node --check marketplace.js
+          node --check public/app.js
+      - name: Check Marketplace inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("public/marketplace.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("No inline Marketplace script found")
+          Path("/tmp/marketplace-inline.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/marketplace-inline.js
