@@ -16,8 +16,9 @@
 <select id="countryFilter"><option value="">Tous les pays</option></select>
 <input id="minPrice" type="number" min="0" step="any" placeholder="Prix minimum">
 <input id="maxPrice" type="number" min="0" step="any" placeholder="Prix maximum">
-<input id="filterCurrency" maxlength="3" placeholder="Devise (XOF)">
-<select id="sort"><option value="newest">Plus récentes</option><option value="price_asc">Prix croissant</option><option value="price_desc">Prix décroissant</option></select>
+<input id="filterCurrency" maxlength="3" pattern="[A-Za-z]{3}" title="Code devise de trois lettres, par exemple XOF, EUR ou USD" placeholder="Devise (XOF, EUR, USD)">
+<select id="sort"><option value="newest">Plus récentes</option><option value="price_asc">Prix croissant (par devise)</option><option value="price_desc">Prix décroissant (par devise)</option></select>
+<p class="muted" style="grid-column:1/-1">Pour filtrer par prix minimum ou maximum, indiquez aussi la devise. Sans devise choisie, le tri des prix regroupe les annonces par devise pour éviter les comparaisons trompeuses.</p>
 <button type="submit">Rechercher</button><button type="button" id="resetFilters" class="secondary">Réinitialiser</button>
 </form></section>
 <section class="section"><div class="topline"><h2 id="resultsTitle">Annonces disponibles</h2><button id="refreshBtn" class="secondary">Actualiser</button></div><div id="listings" class="grid"><div class="empty">Chargement des annonces…</div></div></section>
