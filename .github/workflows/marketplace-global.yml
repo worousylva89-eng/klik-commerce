@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install server dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: Check server and client JavaScript
         run: |
           node --check marketplace.js
@@ -78,7 +80,7 @@ jobs:
               raise SystemExit(1)
           PY
       - name: Run CinetPay sandbox safety tests
-        run: node --test test/*.test.js
+        run: npm test
       - name: Check Marketplace inline JavaScript
         run: |
           python3 - <<'PY'
