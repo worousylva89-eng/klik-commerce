@@ -20,6 +20,6 @@
     "pg": "^8.13.1",
     "web-push": "^3.6.7",
     "ffmpeg-static": "^5.2.0",
-    "cinetpay-js": "^0.1.0"
+    "cinetpay-js": "^0.1.1"
   }
 }
