@@ -50,7 +50,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
       const favoriteExpr=req.session?.userId?'EXISTS(SELECT 1 FROM klik_marketplace_favorites f WHERE f.listing_id=l.id AND f.user_id=$'+(values.length+1)+')':'false';
       if(req.session?.userId)values.push(req.session.userId);
       const result=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.shop_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.country_code,l.country_name,l.region_label,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name,"+favoriteExpr+" AS is_favorite FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE "+where+" ORDER BY (l.is_featured AND l.featured_until>now()) DESC,"+orderBy+" LIMIT 100",values);
-      res.set('Cache-Control', 'public, max-age=60');
+      // This response may include the signed-in user's favorite state; never share it through a public cache.
+      res.set('Cache-Control', 'private, no-store');
       res.json({ listings: result.rows });
     } catch (error) {
       console.error('Marketplace public listings:', error.message);
@@ -58,7 +59,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
     }
   });
 
-  app.get('/api/marketplace/favorites',auth,async(req,res)=>{try{const r=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.country_code,l.country_name,l.region_label,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id JOIN klik_users u ON u.id=l.owner_id WHERE f.user_id=$1 AND l.status='approved' AND l.deleted_at IS NULL ORDER BY f.created_at DESC",[req.session.userId]);res.json({listings:r.rows})}catch(e){res.status(500).json({error:'Chargement des favoris impossible.'})}});
+  app.get('/api/marketplace/favorites',auth,async(req,res)=>{res.set('Cache-Control','private, no-store');try{const r=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.country_code,l.country_name,l.region_label,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id JOIN klik_users u ON u.id=l.owner_id WHERE f.user_id=$1 AND l.status='approved' AND l.deleted_at IS NULL ORDER BY f.created_at DESC",[req.session.userId]);res.json({listings:r.rows})}catch(e){res.status(500).json({error:'Chargement des favoris impossible.'})}});
   app.post('/api/marketplace/listings/:id/favorite',auth,async(req,res)=>{try{const r=await pool.query("SELECT id FROM klik_marketplace_listings WHERE id=$1 AND status='approved' AND deleted_at IS NULL",[req.params.id]);if(!r.rowCount)return res.status(404).json({error:'Annonce introuvable.'});await pool.query("INSERT INTO klik_marketplace_favorites(user_id,listing_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.session.userId,req.params.id]);res.status(201).json({saved:true})}catch(e){res.status(500).json({error:'Enregistrement du favori impossible.'})}});
   app.delete('/api/marketplace/listings/:id/favorite',auth,async(req,res)=>{try{await pool.query("DELETE FROM klik_marketplace_favorites WHERE user_id=$1 AND listing_id=$2",[req.session.userId,req.params.id]);res.json({saved:false})}catch(e){res.status(500).json({error:'Suppression du favori impossible.'})}});
   app.patch('/api/marketplace/listings/:id/availability',auth,async(req,res)=>{const a=String(req.body.availability||'');if(!['available','reserved','sold'].includes(a))return res.status(400).json({error:'Disponibilité invalide.'});try{const r=await pool.query("UPDATE klik_marketplace_listings SET availability=$1,updated_at=now() WHERE id=$2 AND owner_id=$3 AND status='approved' AND deleted_at IS NULL RETURNING id,availability",[a,req.params.id,req.session.userId]);if(!r.rowCount)return res.status(404).json({error:'Annonce approuvée introuvable.'});res.json({listing:r.rows[0]})}catch(e){res.status(500).json({error:'Mise à jour impossible.'})}});
@@ -109,6 +110,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
 
   app.get('/api/marketplace/mine', auth, async (req, res) => {
+    res.set('Cache-Control','private, no-store');
     try {
       const result = await pool.query(
         "SELECT id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,shop_id,availability,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
@@ -189,6 +191,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
     }catch(e){console.error('Marketplace order create:',e.message);res.status(500).json({error:'Création de la demande impossible.'})}
   });
   app.get('/api/marketplace/orders',auth,async(req,res)=>{
+    res.set('Cache-Control','private, no-store');
     try{const r=await pool.query("SELECT o.*,CASE WHEN o.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,u.display_name AS other_name FROM klik_marketplace_orders o JOIN klik_users u ON u.id=CASE WHEN o.buyer_id=$1 THEN o.seller_id ELSE o.buyer_id END WHERE o.buyer_id=$1 OR o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 100",[req.session.userId]);res.json({orders:r.rows})}
     catch(e){res.status(500).json({error:'Chargement des demandes impossible.'})}
   });
@@ -234,6 +237,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
 
   app.get('/api/admin/marketplace/listings', auth, admin, async (req, res) => {
+    res.set('Cache-Control','private, no-store');
     try {
       const status = cleanText(req.query.status, 20);
       const allowed = ['pending','approved','rejected','needs_changes','suspended'];
