@@ -179,7 +179,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
 
 
-  // Transactions Marketplace: réservation et suivi sans encaissement en ligne.
+  // Transactions Marketplace: demande d'achat et paiement sandbox facultatif.
   app.post('/api/marketplace/listings/:id/orders', auth, listingLimiter, async (req,res)=>{
     const delivery=String(req.body.delivery_method||'pickup'),payment=String(req.body.payment_method||'cash_pickup');
     const area=cleanText(req.body.delivery_area,160),destinationCountry=cleanText(req.body.destination_country_code,2).toUpperCase(),destinationName=cleanText(req.body.destination_country_name,100),note=cleanText(req.body.note,500),quantity=Number(req.body.quantity||1);
@@ -196,7 +196,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
 
   const cinetpayWebhookLimiter = rate({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
-  const cinetpayCurrencies = new Set(['XOF','XAF','GNF','CDF','USD']);
+  const cinetpayCurrencies = new Set(['XOF']);
 
   app.get('/api/marketplace/payments/config', (req,res)=>{
     const config=getCinetPayConfig();
