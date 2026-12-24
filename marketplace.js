@@ -513,7 +513,16 @@ async function migrateMarketplace(pool) {
       transaction_id text UNIQUE,
       notify_token_hash char(64),
       amount numeric(14,2) NOT NULL CHECK(amount>=100 AND amount<=2500000),
-      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3} (
+      currency char(3) NOT NULL CHECK(length(currency)=3),
+      status text NOT NULL CHECK(status IN ('initializing','initiated','succeeded','failed','unknown')),
+      payment_url text,
+      processed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_payments_order_idx ON klik_marketplace_payments(order_id,created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_payments_one_active_idx ON klik_marketplace_payments(order_id) WHERE status IN ('initializing','initiated','unknown');
+    CREATE TABLE IF NOT EXISTS klik_marketplace_reviews (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       order_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_orders(id) ON DELETE CASCADE,
       buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
