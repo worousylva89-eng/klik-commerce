@@ -30,6 +30,14 @@ function registerMarketplace(app, { pool, auth, rate }) {
     return image;
   }
 
+  function validImages(value) {
+    if (value === undefined || value === null) return null;
+    if (!Array.isArray(value) || value.length > 5) return undefined;
+    const images = value.map(validImage);
+    if (images.some(image => image === undefined)) return undefined;
+    return images.filter(Boolean);
+  }
+
   app.get('/api/marketplace/listings', async (req, res) => {
     try {
       const q = cleanText(req.query.q, 100);
@@ -49,7 +57,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if (q) { values.push('%' + q.replace(/[\\%_]/g, '\\$&') + '%'); where += " AND (l.title ILIKE $" + values.length + " OR l.description ILIKE $" + values.length + ")"; }
       if (category) { values.push(category); where += ' AND l.category=$' + values.length; }
       const result = await pool.query(
-        "SELECT l.id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.location_label,l.image_data,l.created_at,u.display_name AS seller_name FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE " + where + " ORDER BY l.approved_at DESC,l.created_at DESC LIMIT 100",
+        "SELECT l.id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.location_label,l.image_data,l.image_gallery,l.created_at,u.display_name AS seller_name FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE " + where + " ORDER BY l.approved_at DESC,l.created_at DESC LIMIT 100",
         values
       );') + '%'); where += " AND (l.title ILIKE $" + values.length + " OR l.description ILIKE $" + values.length + ")"; }
       if (category) { values.push(category); where += ' AND l.category=
@@ -63,7 +71,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
 
   app.get('/api/marketplace/favorites', auth, async (req, res) => {
     try {
-      const result = await pool.query("SELECT l.id,l.owner_id AS seller_id,l.title,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.image_data,l.created_at,u.display_name AS seller_name FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id JOIN klik_users u ON u.id=l.owner_id WHERE f.user_id=$1 AND l.status='approved' AND l.deleted_at IS NULL ORDER BY f.created_at DESC", [req.session.userId]);
+      const result = await pool.query("SELECT l.id,l.owner_id AS seller_id,l.title,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.image_data,l.image_gallery,l.created_at,u.display_name AS seller_name FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id JOIN klik_users u ON u.id=l.owner_id WHERE f.user_id=$1 AND l.status='approved' AND l.deleted_at IS NULL ORDER BY f.created_at DESC", [req.session.userId]);
       res.json({ listings: result.rows });
     } catch (error) { res.status(500).json({ error: 'Chargement des favoris impossible.' }); }
   });
@@ -125,7 +133,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
     try {
       const seller = await pool.query("SELECT id,display_name FROM klik_users WHERE id=$1", [req.params.id]);
       if (!seller.rowCount) return res.status(404).json({ error: 'Vendeur introuvable.' });
-      const listings = await pool.query("SELECT id,title,price,currency,category,item_condition,availability,location_label,image_data,created_at FROM klik_marketplace_listings WHERE owner_id=$1 AND status='approved' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 60", [req.params.id]);
+      const listings = await pool.query("SELECT id,title,price,currency,category,item_condition,availability,location_label,image_data,image_gallery,created_at FROM klik_marketplace_listings WHERE owner_id=$1 AND status='approved' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 60", [req.params.id]);
       res.json({ seller: seller.rows[0], listings: listings.rows });
     } catch (error) { res.status(500).json({ error: 'Profil vendeur indisponible.' }); }
   });
@@ -148,10 +156,11 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const price = Number(req.body.price);
     const currency = String(req.body.currency || '').toUpperCase();
     const image = validImage(req.body.image_data);
+    const images = validImages(req.body.images_data);
     if (!title || title.length < 3 || !description || !category || !location ||
         !Number.isFinite(price) || price < 0 || price > 1e12 ||
         !/^[A-Z]{3}$/.test(currency) || !['new','like_new','good','fair','service'].includes(condition) ||
-        image === undefined) {
+        image === undefined || images === undefined) {
       return res.status(400).json({ error: 'Vérifiez le titre, la description, la catégorie, le prix, la devise, l’état, le lieu et la photo (facultative).' });
     }
     const shopId = req.body.shop_id ? String(req.body.shop_id) : null;
@@ -161,8 +170,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
       }
       const result = await pool.query(
-        "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,image_data,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending') RETURNING id,title,status,created_at",
-        [req.session.userId, shopId, title, description, price, currency, category, condition, location, image]
+        "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,image_data,image_gallery,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,'pending') RETURNING id,title,status,created_at",
+        [req.session.userId, shopId, title, description, price, currency, category, condition, location, image || (images && images[0]) || null, JSON.stringify(images || (image ? [image] : []))]
       );
       res.status(201).json({ listing: result.rows[0], message: 'Annonce envoyée à l’administration. Elle sera visible après approbation.' });
     } catch (error) {
@@ -174,7 +183,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
   app.get('/api/marketplace/mine', auth, async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT id,title,description,price,currency,category,item_condition,location_label,image_data,shop_id,availability,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
+        "SELECT id,title,description,price,currency,category,item_condition,location_label,image_data,image_gallery,shop_id,availability,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
         [req.session.userId]
       );
       res.json({ listings: result.rows });
@@ -193,14 +202,15 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const price = Number(req.body.price);
     const currency = String(req.body.currency || '').toUpperCase();
     const image = validImage(req.body.image_data);
+    const images = validImages(req.body.images_data);
     if (!title || title.length < 3 || !description || !category || !location ||
         !Number.isFinite(price) || price < 0 || price > 1e12 ||
         !/^[A-Z]{3}$/.test(currency) || !['new','like_new','good','fair','service'].includes(condition) ||
-        image === undefined) return res.status(400).json({ error: 'Données de l’annonce invalides.' });
+        image === undefined || images === undefined) return res.status(400).json({ error: 'Données de l’annonce invalides.' });
     try {
       const result = await pool.query(
-        "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,image_data=COALESCE($8,image_data),status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$9 AND owner_id=$10 AND deleted_at IS NULL RETURNING id,status",
-        [title, description, price, currency, category, condition, location, image, req.params.id, req.session.userId]
+        "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,image_data=COALESCE($8,image_data),image_gallery=CASE WHEN $9::jsonb IS NULL THEN image_gallery ELSE $9::jsonb END,status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$10 AND owner_id=$11 AND deleted_at IS NULL RETURNING id,status",
+        [title, description, price, currency, category, condition, location, image || (images && images[0]) || null, images === null ? null : JSON.stringify(images), req.params.id, req.session.userId]
       );
       if (!result.rowCount) return res.status(404).json({ error: 'Annonce introuvable.' });
       res.json({ listing: result.rows[0], message: 'Modification envoyée pour une nouvelle vérification.' });
@@ -304,6 +314,7 @@ async function migrateMarketplace(pool) {
       updated_at timestamptz NOT NULL DEFAULT now(),
       deleted_at timestamptz
     );
+    ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS availability text NOT NULL DEFAULT 'available' CHECK(availability IN ('available','reserved','sold'));
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS view_count integer NOT NULL DEFAULT 0 CHECK(view_count >= 0);
     CREATE TABLE IF NOT EXISTS klik_marketplace_favorites (
@@ -1598,7 +1609,7 @@ module.exports = { registerMarketplace, migrateMarketplace };
  + (values.length + 1) + ')' : 'false';
       if (req.session?.userId) values.push(req.session.userId);
       const result = await pool.query(
-        "SELECT l.id,l.owner_id AS seller_id,l.shop_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.image_data,l.view_count,l.created_at,u.display_name AS seller_name," + favoriteExpr + " AS is_favorite FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE " + where + " ORDER BY " + orderBy + " LIMIT 100",
+        "SELECT l.id,l.owner_id AS seller_id,l.shop_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.location_label,l.image_data,l.image_gallery,l.view_count,l.created_at,u.display_name AS seller_name," + favoriteExpr + " AS is_favorite FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE " + where + " ORDER BY " + orderBy + " LIMIT 100",
         values
       );
       res.set('Cache-Control', 'public, max-age=60');
