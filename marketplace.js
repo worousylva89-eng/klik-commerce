@@ -94,6 +94,26 @@ function registerMarketplace(app, { pool, auth, rate }) {
     } catch (error) { res.status(500).json({ error: 'Mise à jour de la disponibilité impossible.' }); }
   });
 
+  app.post('/api/marketplace/listings/:id/contact', auth, async (req, res) => {
+    try {
+      const listing = await pool.query("SELECT owner_id FROM klik_marketplace_listings WHERE id=$1 AND status='approved' AND deleted_at IS NULL", [req.params.id]);
+      if (!listing.rowCount) return res.status(404).json({ error: 'Annonce introuvable.' });
+      const sellerId = listing.rows[0].owner_id;
+      if (sellerId === req.session.userId) return res.status(400).json({ error: 'Vous êtes le vendeur de cette annonce.' });
+      const old = await pool.query("SELECT id,status,requester_id FROM klik_contacts WHERE least(requester_id,recipient_id)=least($1,$2) AND greatest(requester_id,recipient_id)=greatest($1,$2)", [req.session.userId, sellerId]);
+      const relation = old.rows[0];
+      if (relation?.status === 'accepted') return res.json({ ok: true, status: 'accepted', message: 'Ce vendeur est déjà dans vos contacts. Ouvrez vos discussions KLIK pour lui écrire.' });
+      if (relation?.status === 'pending') return res.status(409).json({ error: relation.requester_id === req.session.userId ? 'Votre demande de contact est déjà envoyée.' : 'Ce vendeur vous a déjà envoyé une demande. Consultez vos demandes de contact.' });
+      if (relation?.status === 'blocked') return res.status(403).json({ error: 'Cette relation ne peut pas être créée.' });
+      if (relation) await pool.query("UPDATE klik_contacts SET requester_id=$1,recipient_id=$2,status='pending',updated_at=now() WHERE id=$3", [req.session.userId, sellerId, relation.id]);
+      else await pool.query("INSERT INTO klik_contacts(requester_id,recipient_id) VALUES($1,$2)", [req.session.userId, sellerId]);
+      res.status(201).json({ ok: true, status: 'pending', message: 'Demande de contact envoyée au vendeur. Vous pourrez discuter dans KLIK après son acceptation.' });
+    } catch (error) {
+      console.error('Marketplace seller contact:', error.message);
+      res.status(500).json({ error: 'Demande de contact impossible.' });
+    }
+  });
+
   app.post('/api/marketplace/listings/:id/view', async (req, res) => {
     try {
       await pool.query("UPDATE klik_marketplace_listings SET view_count=view_count+1 WHERE id=$1 AND status='approved' AND deleted_at IS NULL", [req.params.id]);
