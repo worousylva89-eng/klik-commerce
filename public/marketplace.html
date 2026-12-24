@@ -59,12 +59,16 @@ async function createMarketplaceOrder(id){
  const quantity=Number(prompt('Quantité souhaitée (1 à 20)','1'));if(!Number.isInteger(quantity)||quantity<1||quantity>20)return;
  const dc=prompt('Mode de remise :\\n1 = Retrait convenu\\n2 = Livraison à convenir','1');if(!['1','2'].includes(dc))return;
  const delivery_method=dc==='2'?'delivery':'pickup';
- const delivery_area=delivery_method==='delivery'?prompt('Ville / quartier de livraison (pas d’adresse détaillée) :','Cotonou'):'';
+ const item=lastListings.find(x=>x.id===id);
+ const destination_country_code=delivery_method==='delivery'?String(prompt('Code pays de destination (ISO 2 lettres, ex. BJ, FR, US) :',item?.country_code||'BJ')||'').trim().toUpperCase():(item?.country_code||'');
+ if(delivery_method==='delivery'&&!COUNTRY_CODES.includes(destination_country_code))return say('Code pays invalide. Utilisez un code ISO à deux lettres.');
+ const destination_country_name=countryNames.of(destination_country_code)||destination_country_code;
+ const delivery_area=delivery_method==='delivery'?prompt('Ville / région de livraison (sans adresse détaillée) :',''):'';
  if(delivery_method==='delivery'&&!delivery_area?.trim())return;
  const pc=prompt('Paiement à convenir directement :\\n1 = Espèces au retrait\\n2 = Espèces à la livraison\\n3 = Mobile Money convenu avec le vendeur\\n4 = Virement convenu avec le vendeur','1');
  const methods={1:'cash_pickup',2:'cash_delivery',3:'mobile_money_agreed',4:'bank_transfer_agreed'};if(!methods[pc])return;
  const note=prompt('Message facultatif au vendeur :','')||'';
- try{const d=await api('/marketplace/listings/'+id+'/orders',{method:'POST',body:JSON.stringify({quantity,delivery_method,delivery_area,payment_method:methods[pc],note})});say(d.message+' Référence : '+d.order.id);await loadMarketplaceOrders()}catch(e){say(e.message)}
+ try{const d=await api('/marketplace/listings/'+id+'/orders',{method:'POST',body:JSON.stringify({quantity,delivery_method,delivery_area,destination_country_code,destination_country_name,payment_method:methods[pc],note})});say(d.message+' Référence : '+d.order.id);await loadMarketplaceOrders()}catch(e){say(e.message)}
 }
 function orderActions(o){
  const labels={pending:'En attente',accepted:'Acceptée',preparing:'Préparation',ready:'Prête',shipped:'Expédiée',delivered:'Livrée',completed:'Terminée',cancelled:'Annulée'};
@@ -75,7 +79,7 @@ function orderActions(o){
  }else if(o.status==='delivered')buttons='<button data-order-status="'+esc(o.id)+'" data-next="completed">Confirmer réception</button><button class="secondary" data-review="'+esc(o.id)+'">Donner un avis</button>';
  else if(o.status==='pending')buttons='<button class="danger" data-order-status="'+esc(o.id)+'" data-next="cancelled">Annuler ma demande</button>';
  if(o.status==='completed'&&o.my_role==='buyer')buttons='<button class="secondary" data-review="'+esc(o.id)+'">Donner un avis</button>';
- return '<div class="mine-row"><b>'+esc(o.title_snapshot)+'</b> · '+money(o.total,o.currency)+'<p class="muted">'+(o.my_role==='buyer'?'Vendeur : ':'Acheteur : ')+esc(o.other_name)+' · '+esc(labels[o.status]||o.status)+' · '+(o.delivery_method==='delivery'?'Livraison : '+esc(o.delivery_area):'Retrait convenu')+'</p><p class="muted">Paiement à convenir directement : '+esc(o.payment_method)+'</p>'+(o.tracking_note?'<p>'+esc(o.tracking_note)+'</p>':'')+'<div class="actions">'+buttons+'</div></div>';
+ return '<div class="mine-row"><b>'+esc(o.title_snapshot)+'</b> · '+money(o.total,o.currency)+'<p class="muted">'+(o.my_role==='buyer'?'Vendeur : ':'Acheteur : ')+esc(o.other_name)+' · '+esc(labels[o.status]||o.status)+' · '+(o.delivery_method==='delivery'?'Livraison : '+esc(o.delivery_area)+' ('+esc(o.destination_country_name||o.destination_country_code||'Pays non précisé')+')':'Retrait convenu')+'</p><p class="muted">Paiement à convenir directement : '+esc(o.payment_method)+'</p>'+(o.tracking_note?'<p>'+esc(o.tracking_note)+'</p>':'')+'<div class="actions">'+buttons+'</div></div>';
 }
 async function loadMarketplaceOrders(){if(!currentUser)return;try{const d=await api('/marketplace/orders');const root=$('marketOrders');if(root)root.innerHTML='<h3>Mes demandes d’achat et de vente</h3>'+((d.orders||[]).map(orderActions).join('')||'<p class="muted">Aucune transaction pour le moment.</p>')}catch(e){const root=$('marketOrders');if(root)root.textContent=e.message}}
 async function shareListing(x){const url=location.origin+'/marketplace#annonce-'+x.id;try{if(navigator.share)await navigator.share({title:x.title,text:'Découvrez cette annonce sur KLIK Marketplace',url});else{await navigator.clipboard.writeText(url);say('Lien de l’annonce copié.')}}catch(e){if(e.name!=='AbortError')say('Partage indisponible sur ce navigateur.')}}
