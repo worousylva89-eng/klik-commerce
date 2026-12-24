@@ -513,7 +513,86 @@ async function migrateMarketplace(pool) {
       transaction_id text UNIQUE,
       notify_token_hash char(64),
       amount numeric(14,2) NOT NULL CHECK(amount>=100 AND amount<=2500000),
-      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3} (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      order_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_orders(id) ON DELETE CASCADE,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      rating integer NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      comment text CHECK(comment IS NULL OR length(comment)<=800),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_reviews_seller_idx ON klik_marketplace_reviews(seller_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_reports (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      reporter_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      reason text NOT NULL CHECK(length(reason) BETWEEN 5 AND 500),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      resolved_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_reports_open_idx ON klik_marketplace_reports(listing_id,created_at DESC) WHERE resolved_at IS NULL;
+    CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
+      id bigserial PRIMARY KEY,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
+  `);
+}
+
+module.exports = { registerMarketplace, migrateMarketplace };),
+      status text NOT NULL CHECK(status IN ('initializing','initiated','succeeded','failed','unknown')),
+      payment_url text,
+      processed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_payments_order_idx ON klik_marketplace_payments(order_id,created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_payments_one_active_idx ON klik_marketplace_payments(order_id) WHERE status IN ('initializing','initiated','unknown');
+    CREATE TABLE IF NOT EXISTS klik_marketplace_reviews (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      order_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_orders(id) ON DELETE CASCADE,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      rating integer NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      comment text CHECK(comment IS NULL OR length(comment)<=800),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_reviews_seller_idx ON klik_marketplace_reviews(seller_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_reports (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      reporter_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      reason text NOT NULL CHECK(length(reason) BETWEEN 5 AND 500),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      resolved_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_reports_open_idx ON klik_marketplace_reports(listing_id,created_at DESC) WHERE resolved_at IS NULL;
+    CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
+      id bigserial PRIMARY KEY,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
+  `);
+}
+
+module.exports = { registerMarketplace, migrateMarketplace };),
+      status text NOT NULL CHECK(status IN ('initializing','initiated','succeeded','failed','unknown')),
+      payment_url text,
+      processed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_payments_order_idx ON klik_marketplace_payments(order_id,created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_payments_one_active_idx ON klik_marketplace_payments(order_id) WHERE status IN ('initializing','initiated','unknown');
     CREATE TABLE IF NOT EXISTS klik_marketplace_reviews (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       order_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_orders(id) ON DELETE CASCADE,
