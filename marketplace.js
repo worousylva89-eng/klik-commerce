@@ -93,7 +93,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if (shopId) {
         const shop = await pool.query("SELECT id FROM klik_shops WHERE id=$1 AND owner_id=$2", [shopId, req.session.userId]);
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
-      }      const result = await pool.query(
+      }
+      const result = await pool.query(
         "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[]))]
       );
@@ -192,7 +193,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
   app.patch('/api/marketplace/orders/:id',auth,async(req,res)=>{
     const status=String(req.body.status||''),note=cleanText(req.body.tracking_note,300);
-    const client=await pool.connect();    try{
+    const client=await pool.connect();
+    try{
       await client.query('BEGIN');
       const r=await client.query('SELECT * FROM klik_marketplace_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!r.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Demande introuvable.'})}
@@ -291,7 +293,8 @@ async function migrateMarketplace(pool) {
       item_condition text NOT NULL CHECK(item_condition IN ('new','like_new','good','fair','service')),
       location_label text NOT NULL CHECK(length(location_label) BETWEEN 1 AND 120),
       image_data text,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),      moderation_note text,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),
+      moderation_note text,
       moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
       moderated_at timestamptz,
       approved_at timestamptz,
@@ -431,7 +434,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
       if (shopId) {
         const shop = await pool.query("SELECT id FROM klik_shops WHERE id=$1 AND owner_id=$2", [shopId, req.session.userId]);
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
-      }      const result = await pool.query(
+      }
+      const result = await pool.query(
         "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[]))]
       );
@@ -530,7 +534,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
   });
   app.patch('/api/marketplace/orders/:id',auth,async(req,res)=>{
     const status=String(req.body.status||''),note=cleanText(req.body.tracking_note,300);
-    const client=await pool.connect();    try{
+    const client=await pool.connect();
+    try{
       await client.query('BEGIN');
       const r=await client.query('SELECT * FROM klik_marketplace_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!r.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Demande introuvable.'})}
@@ -629,7 +634,8 @@ async function migrateMarketplace(pool) {
       item_condition text NOT NULL CHECK(item_condition IN ('new','like_new','good','fair','service')),
       location_label text NOT NULL CHECK(length(location_label) BETWEEN 1 AND 120),
       image_data text,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),      moderation_note text,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),
+      moderation_note text,
       moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
       moderated_at timestamptz,
       approved_at timestamptz,
@@ -767,7 +773,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
       if (shopId) {
         const shop = await pool.query("SELECT id FROM klik_shops WHERE id=$1 AND owner_id=$2", [shopId, req.session.userId]);
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
-      }      const result = await pool.query(
+      }
+      const result = await pool.query(
         "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[]))]
       );
@@ -866,7 +873,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
   });
   app.patch('/api/marketplace/orders/:id',auth,async(req,res)=>{
     const status=String(req.body.status||''),note=cleanText(req.body.tracking_note,300);
-    const client=await pool.connect();    try{
+    const client=await pool.connect();
+    try{
       await client.query('BEGIN');
       const r=await client.query('SELECT * FROM klik_marketplace_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!r.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Demande introuvable.'})}
@@ -965,7 +973,8 @@ async function migrateMarketplace(pool) {
       item_condition text NOT NULL CHECK(item_condition IN ('new','like_new','good','fair','service')),
       location_label text NOT NULL CHECK(length(location_label) BETWEEN 1 AND 120),
       image_data text,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),      moderation_note text,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),
+      moderation_note text,
       moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
       moderated_at timestamptz,
       approved_at timestamptz,
@@ -1103,7 +1112,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
       if (shopId) {
         const shop = await pool.query("SELECT id FROM klik_shops WHERE id=$1 AND owner_id=$2", [shopId, req.session.userId]);
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
-      }      const result = await pool.query(
+      }
+      const result = await pool.query(
         "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[]))]
       );
@@ -1202,7 +1212,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
   });
   app.patch('/api/marketplace/orders/:id',auth,async(req,res)=>{
     const status=String(req.body.status||''),note=cleanText(req.body.tracking_note,300);
-    const client=await pool.connect();    try{
+    const client=await pool.connect();
+    try{
       await client.query('BEGIN');
       const r=await client.query('SELECT * FROM klik_marketplace_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!r.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Demande introuvable.'})}
@@ -1301,7 +1312,8 @@ async function migrateMarketplace(pool) {
       item_condition text NOT NULL CHECK(item_condition IN ('new','like_new','good','fair','service')),
       location_label text NOT NULL CHECK(length(location_label) BETWEEN 1 AND 120),
       image_data text,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),      moderation_note text,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),
+      moderation_note text,
       moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
       moderated_at timestamptz,
       approved_at timestamptz,
@@ -1439,7 +1451,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
       if (shopId) {
         const shop = await pool.query("SELECT id FROM klik_shops WHERE id=$1 AND owner_id=$2", [shopId, req.session.userId]);
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
-      }      const result = await pool.query(
+      }
+      const result = await pool.query(
         "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[]))]
       );
@@ -1538,7 +1551,8 @@ module.exports = { registerMarketplace, migrateMarketplace };+values.length}
   });
   app.patch('/api/marketplace/orders/:id',auth,async(req,res)=>{
     const status=String(req.body.status||''),note=cleanText(req.body.tracking_note,300);
-    const client=await pool.connect();    try{
+    const client=await pool.connect();
+    try{
       await client.query('BEGIN');
       const r=await client.query('SELECT * FROM klik_marketplace_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!r.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Demande introuvable.'})}
@@ -1637,7 +1651,8 @@ async function migrateMarketplace(pool) {
       item_condition text NOT NULL CHECK(item_condition IN ('new','like_new','good','fair','service')),
       location_label text NOT NULL CHECK(length(location_label) BETWEEN 1 AND 120),
       image_data text,
-      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),      moderation_note text,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','needs_changes','suspended')),
+      moderation_note text,
       moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
       moderated_at timestamptz,
       approved_at timestamptz,
