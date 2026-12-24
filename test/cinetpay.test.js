@@ -1,0 +1,76 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  getCinetPayConfig,
+  hashNotifyToken,
+  verifyNotifyTokenHash,
+  isCinetPayPaymentUrl,
+  makeMerchantTransactionId,
+  splitBuyerName
+} = require('../cinetpay');
+
+function withEnv(values, fn) {
+  const old = {};
+  for (const key of Object.keys(values)) {
+    old[key] = process.env[key];
+    if (values[key] === undefined) delete process.env[key];
+    else process.env[key] = values[key];
+  }
+  try { fn(); }
+  finally {
+    for (const key of Object.keys(values)) {
+      if (old[key] === undefined) delete process.env[key];
+      else process.env[key] = old[key];
+    }
+  }
+}
+
+test('CinetPay remains disabled when test credentials are absent', () => {
+  withEnv({ CINETPAY_API_KEY: undefined, CINETPAY_API_PASSWORD: undefined, CINETPAY_ENV: undefined }, () => {
+    assert.equal(getCinetPayConfig().enabled, false);
+  });
+});
+
+test('only a Benin sandbox account can enable the pilot', () => {
+  withEnv({ CINETPAY_API_KEY: 'sk_test_example', CINETPAY_API_PASSWORD: 'sandbox-password', CINETPAY_ENV: 'sandbox', CINETPAY_COUNTRY_CODE: 'BJ' }, () => {
+    assert.deepEqual(getCinetPayConfig(), { enabled: true, environment: 'sandbox', countryCode: 'BJ' });
+  });
+});
+
+test('production keys and non-Benin merchant accounts are rejected', () => {
+  withEnv({ CINETPAY_API_KEY: 'sk_live_example', CINETPAY_API_PASSWORD: 'secret', CINETPAY_ENV: 'production', CINETPAY_COUNTRY_CODE: 'BJ' }, () => {
+    assert.equal(getCinetPayConfig().enabled, false);
+  });
+  withEnv({ CINETPAY_API_KEY: 'sk_test_example', CINETPAY_API_PASSWORD: 'secret', CINETPAY_ENV: 'sandbox', CINETPAY_COUNTRY_CODE: 'CI' }, () => {
+    assert.equal(getCinetPayConfig().enabled, false);
+  });
+});
+
+test('webhook notify tokens are hashed and compared safely', () => {
+  const hash = hashNotifyToken('a-long-random-notify-token');
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  assert.equal(verifyNotifyTokenHash(hash, 'a-long-random-notify-token'), true);
+  assert.equal(verifyNotifyTokenHash(hash, 'wrong-token'), false);
+  assert.equal(verifyNotifyTokenHash(null, 'anything'), false);
+});
+
+test('payment redirects must use an HTTPS CinetPay host', () => {
+  assert.equal(isCinetPayPaymentUrl('https://checkout.cinetpay.com/pay/123'), true);
+  assert.equal(isCinetPayPaymentUrl('http://checkout.cinetpay.com/pay/123'), false);
+  assert.equal(isCinetPayPaymentUrl('https://evil.example/pay/123'), false);
+});
+
+test('merchant transaction references are unique-format and within provider limits', () => {
+  const a = makeMerchantTransactionId();
+  const b = makeMerchantTransactionId();
+  assert.match(a, /^KLK[A-Z0-9]+$/);
+  assert.ok(a.length <= 30);
+  assert.notEqual(a, b);
+});
+
+test('buyer name must contain first and last names', () => {
+  assert.deepEqual(splitBuyerName('Jean Dupont'), { firstName: 'Jean', lastName: 'Dupont' });
+  assert.equal(splitBuyerName('Sylva'), null);
+});
