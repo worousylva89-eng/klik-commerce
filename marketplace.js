@@ -41,7 +41,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if(q){values.push('%'+q.replace(/[\\%_]/g,'\\$&')+'%');where+=" AND (l.title ILIKE $"+values.length+" OR l.description ILIKE $"+values.length+")"}
       if(category){values.push(category);where+=' AND l.category=$'+values.length}
       if(condition){values.push(condition);where+=' AND l.item_condition=$'+values.length}
-      if(location){values.push('%'+location.replace(/[\\%_]/g,'\\if(location){values.push('%'+location.replace(/[\\%_]/g,'\\$&')+'%');where+=' AND l.location_label ILIKE $'+values.length}')+'%');where+=' AND l.location_label ILIKE 
+      if(location){values.push('%'+location.replace(/[\\%_]/g,'\\$&')+'%');where+=' AND l.location_label ILIKE $'+values.length}
+      if(country){if(!/^[A-Z]{2}$/.test(country))return res.status(400).json({error:'Code pays invalide.'});values.push(country);where+=' AND l.country_code=$'+values.length}
       if(currency){values.push(currency);where+=' AND l.currency=$'+values.length}
       if(minPrice!==null){values.push(minPrice);where+=' AND l.price >= $'+values.length}
       if(maxPrice!==null){values.push(maxPrice);where+=' AND l.price <= $'+values.length}
