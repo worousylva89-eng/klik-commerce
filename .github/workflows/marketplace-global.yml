@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'marketplace.js'
+      - 'cinetpay.js'
+      - 'server.js'
+      - 'package.json'
+      - 'test/**'
       - 'public/app.js'
       - 'public/marketplace.html'
       - '.github/workflows/marketplace-global.yml'
@@ -10,6 +14,10 @@ on:
     branches: [main]
     paths:
       - 'marketplace.js'
+      - 'cinetpay.js'
+      - 'server.js'
+      - 'package.json'
+      - 'test/**'
       - 'public/app.js'
       - 'public/marketplace.html'
       - '.github/workflows/marketplace-global.yml'
@@ -21,9 +29,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install server dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: Check server and client JavaScript
         run: |
           node --check marketplace.js
+          node --check cinetpay.js
+          node --check server.js
           node --check public/app.js
       - name: Check Marketplace privacy and moderation safeguards
         run: |
@@ -46,6 +58,29 @@ jobs:
           if not all(checks.values()):
               raise SystemExit(1)
           PY
+      - name: Check CinetPay integration safeguards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          market = Path("marketplace.js").read_text(encoding="utf-8")
+          server = Path("server.js").read_text(encoding="utf-8")
+          provider = Path("cinetpay.js").read_text(encoding="utf-8")
+          checks = {
+              "checkout uses the official server SDK": "getCinetPayClient().payment.initialize" in market,
+              "webhook notification token is checked": "verifyNotifyTokenHash(payment.notify_token_hash,notifyToken)" in market,
+              "provider status is queried before marking paid": "payment.getStatus(payment.merchant_transaction_id" in market,
+              "seller cannot fulfill unpaid online orders": "La commande CinetPay doit être payée et confirmée" in market,
+              "production mode and keys are refused": "environment !== 'sandbox'" in provider and "sk_test_" in provider,
+              "webhook Origin bypass is route-specific": "req.path==='/marketplace/payments/cinetpay/webhook'" in server,
+              "only Benin XOF sandbox pilot is enabled": "countryCode !== 'BJ'" in provider and "new Set(['XOF'])" in market,
+          }
+          for label, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + label)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          PY
+      - name: Run CinetPay sandbox safety tests
+        run: npm test
       - name: Check Marketplace inline JavaScript
         run: |
           python3 - <<'PY'
