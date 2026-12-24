@@ -304,6 +304,15 @@ async function migrateMarketplace(pool) {
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS view_count integer NOT NULL DEFAULT 0 CHECK(view_count >= 0);
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS is_featured boolean NOT NULL DEFAULT false;
     ALTER TABLE klik_marketplace_listings ADD COLUMN IF NOT EXISTS featured_until timestamptz;
+    CREATE TABLE IF NOT EXISTS klik_marketplace_favorites (
+      user_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(user_id,listing_id)
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_favorites_user_idx ON klik_marketplace_favorites(user_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_public_idx ON klik_marketplace_listings(status,approved_at DESC,created_at DESC) WHERE deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS klik_marketplace_owner_idx ON klik_marketplace_listings(owner_id,created_at DESC) WHERE deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS klik_marketplace_featured_idx ON klik_marketplace_listings(featured_until DESC) WHERE is_featured=true AND deleted_at IS NULL;
     CREATE TABLE IF NOT EXISTS klik_marketplace_orders (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -314,10 +323,31 @@ async function migrateMarketplace(pool) {
       unit_price numeric(14,2) NOT NULL CHECK(unit_price>=0),
       quantity integer NOT NULL CHECK(quantity BETWEEN 1 AND 20),
       total numeric(14,2) GENERATED ALWAYS AS (unit_price*quantity) STORED,
-      currency text NOT NULL CHECK(currency ~ '^[A-Z]{3} (user_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE, listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(user_id,listing_id));
-    CREATE INDEX IF NOT EXISTS klik_marketplace_favorites_user_idx ON klik_marketplace_favorites(user_id,created_at DESC);
-    CREATE INDEX IF NOT EXISTS klik_marketplace_public_idx ON klik_marketplace_listings(status,approved_at DESC,created_at DESC) WHERE deleted_at IS NULL;
-    CREATE INDEX IF NOT EXISTS klik_marketplace_owner_idx ON klik_marketplace_listings(owner_id,created_at DESC) WHERE deleted_at IS NULL;
+      currency text NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
+      delivery_method text NOT NULL CHECK(delivery_method IN ('pickup','delivery')),
+      delivery_area text,
+      payment_method text NOT NULL CHECK(payment_method IN ('cash_pickup','cash_delivery','mobile_money_agreed','bank_transfer_agreed')),
+      buyer_note text,
+      tracking_note text,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','preparing','ready','shipped','delivered','completed','cancelled')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      completed_at timestamptz,
+      CHECK(buyer_id<>seller_id),
+      CHECK(delivery_method<>'delivery' OR length(trim(coalesce(delivery_area,'')))>0)
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_orders_buyer_idx ON klik_marketplace_orders(buyer_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_orders_seller_idx ON klik_marketplace_orders(seller_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_reviews (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      order_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_orders(id) ON DELETE CASCADE,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      rating integer NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      comment text CHECK(comment IS NULL OR length(comment)<=800),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_reviews_seller_idx ON klik_marketplace_reviews(seller_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_reports (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
