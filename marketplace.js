@@ -5,6 +5,8 @@ const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashN
 function registerMarketplace(app, { pool, auth, rate }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
   const reportLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
+  const requestLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
+  const offerLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
   async function admin(req, res, next) {
     try {
@@ -71,6 +73,69 @@ function registerMarketplace(app, { pool, auth, rate }) {
       console.error('Marketplace public listings:', error.message);
       res.status(500).json({ error: 'Annonces momentanément indisponibles.' });
     }
+  });
+
+
+  // Buyer demand board: buyers publish what they need; sellers reply with a real, available listing.
+  app.get('/api/marketplace/requests', async (req,res)=>{
+    try{
+      const r=await pool.query("SELECT r.id,r.buyer_id,r.title,r.description,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
+      res.set('Cache-Control','private, no-store');res.json({requests:r.rows});
+    }catch(e){console.error('Marketplace requests:',e.message);res.status(500).json({error:'Demandes d’achat indisponibles.'})}
+  });
+  app.post('/api/marketplace/requests',auth,requestLimiter,async(req,res)=>{
+    const title=cleanText(req.body.title,120),description=cleanText(req.body.description,1200),category=cleanText(req.body.category,60),condition=cleanText(req.body.condition_preference,20),quantity=Number(req.body.quantity||1),budget=req.body.budget_max===''||req.body.budget_max===null||req.body.budget_max===undefined?null:Number(req.body.budget_max),currency=cleanText(req.body.currency||'XOF',3).toUpperCase(),countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100),location=cleanText(req.body.location_label,120);
+    if(title.length<3||description.length<5||!category||!Number.isInteger(quantity)||quantity<1||quantity>100||(budget!==null&&(!Number.isFinite(budget)||budget<0||budget>1e12))||! /^[A-Z]{3}$/.test(currency)||!/^[A-Z]{2}$/.test(countryCode)||!countryName||location.length<2||!['','new','like_new','good','fair'].includes(condition))return res.status(400).json({error:'Vérifiez le produit recherché, la catégorie, la quantité, le pays et la localisation.'});
+    try{
+      const r=await pool.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now()+interval '30 days') RETURNING id,title,status,created_at,expires_at",[req.session.userId,title,description,category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location]);
+      res.status(201).json({request:r.rows[0],message:'Votre demande est publiée. Les vendeurs peuvent maintenant vous proposer un produit correspondant.'});
+    }catch(e){console.error('Marketplace request create:',e.message);res.status(500).json({error:'Publication de votre demande impossible.'})}
+  });
+  app.get('/api/marketplace/requests/mine',auth,async(req,res)=>{
+    try{
+      const [mine,offers]=await Promise.all([
+        pool.query("SELECT r.id,r.title,r.description,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.status,r.created_at,r.expires_at,COALESCE(jsonb_agg(jsonb_build_object('id',o.id,'seller_id',o.seller_id,'seller_name',su.display_name,'listing_id',o.listing_id,'listing_title',l.title,'price',o.price,'currency',o.currency,'message',o.message,'status',o.status,'created_at',o.created_at)) FILTER(WHERE o.id IS NOT NULL),'[]'::jsonb) AS offers FROM klik_marketplace_requests r LEFT JOIN klik_marketplace_request_offers o ON o.request_id=r.id LEFT JOIN klik_users su ON su.id=o.seller_id LEFT JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE r.buyer_id=$1 GROUP BY r.id ORDER BY r.created_at DESC LIMIT 50",[req.session.userId]),
+        pool.query("SELECT o.id,o.request_id,o.listing_id,o.price,o.currency,o.message,o.status,o.created_at,r.title AS request_title,r.category AS request_category,r.location_label,r.country_name,l.title AS listing_title FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 50",[req.session.userId])
+      ]);
+      res.set('Cache-Control','private, no-store');res.json({requests:mine.rows,offers:offers.rows});
+    }catch(e){console.error('Marketplace own requests:',e.message);res.status(500).json({error:'Chargement de vos demandes impossible.'})}
+  });
+  app.post('/api/marketplace/requests/:id/offers',auth,offerLimiter,async(req,res)=>{
+    const listingId=String(req.body.listing_id||''),price=Number(req.body.price),message=cleanText(req.body.message,700);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(listingId)||!Number.isFinite(price)||price<0||price>1e12||message.length<5)return res.status(400).json({error:'Choisissez un produit publié et disponible, indiquez un prix et ajoutez un message.'});
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const request=await client.query("SELECT id,buyer_id,status,expires_at FROM klik_marketplace_requests WHERE id=$1 FOR UPDATE",[req.params.id]);
+      if(!request.rowCount||request.rows[0].status!=='open'||new Date(request.rows[0].expires_at)<=new Date()){await client.query('ROLLBACK');return res.status(404).json({error:'Cette demande n’est plus ouverte.'})}
+      if(request.rows[0].buyer_id===req.session.userId){await client.query('ROLLBACK');return res.status(403).json({error:'Vous ne pouvez pas répondre à votre propre demande.'})}
+      const listing=await client.query("SELECT id,title,currency,owner_id FROM klik_marketplace_listings WHERE id=$1 AND owner_id=$2 AND status='approved' AND availability='available' AND stock_quantity>0 AND deleted_at IS NULL FOR SHARE",[listingId,req.session.userId]);
+      if(!listing.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Seuls vos produits approuvés et disponibles peuvent être proposés.'})}
+      const offer=await client.query("INSERT INTO klik_marketplace_request_offers(request_id,seller_id,listing_id,price,currency,message,status) VALUES($1,$2,$3,$4,$5,$6,'pending') ON CONFLICT(request_id,seller_id) DO UPDATE SET listing_id=EXCLUDED.listing_id,price=EXCLUDED.price,currency=EXCLUDED.currency,message=EXCLUDED.message,status='pending',created_at=now() RETURNING id,status",[req.params.id,req.session.userId,listingId,price,listing.rows[0].currency,message]);
+      await client.query('COMMIT');res.status(201).json({offer:offer.rows[0],message:'Votre proposition a été envoyée à l’acheteur dans KLIK.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace offer create:',e.message);res.status(500).json({error:'Envoi de votre proposition impossible.'})}finally{client.release()}
+  });
+  app.patch('/api/marketplace/requests/:requestId/offers/:offerId',auth,async(req,res)=>{
+    const status=String(req.body.status||'');
+    if(!['accepted','rejected'].includes(status))return res.status(400).json({error:'Réponse invalide.'});
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const r=await client.query("SELECT o.id,o.request_id,r.buyer_id,r.status AS request_status FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r",[req.params.offerId,req.params.requestId]);
+      if(!r.rowCount||r.rows[0].buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
+      if(r.rows[0].request_status!=='open'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande a déjà été clôturée.'})}
+      await client.query("UPDATE klik_marketplace_request_offers SET status=$1,updated_at=now() WHERE id=$2",[status,req.params.offerId]);
+      if(status==='accepted'){await client.query("UPDATE klik_marketplace_requests SET status='fulfilled',updated_at=now() WHERE id=$1",[req.params.requestId]);await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE request_id=$1 AND id<>$2 AND status='pending'",[req.params.requestId,req.params.offerId])}
+      await client.query('COMMIT');res.json({ok:true,message:status==='accepted'?'Proposition acceptée. Vous pouvez maintenant ouvrir le produit et passer commande.':'Proposition refusée.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
+  });
+  app.patch('/api/marketplace/requests/:id/status',auth,async(req,res)=>{
+    const status=String(req.body.status||'');
+    if(!['closed','open'].includes(status))return res.status(400).json({error:'Statut invalide.'});
+    try{const r=await pool.query("UPDATE klik_marketplace_requests SET status=$1,updated_at=now() WHERE id=$2 AND buyer_id=$3 AND (status='open' OR $1='open') RETURNING id,status",[status,req.params.id,req.session.userId]);if(!r.rowCount)return res.status(404).json({error:'Demande introuvable ou déjà traitée.'});res.json({request:r.rows[0]})}catch(e){res.status(500).json({error:'Modification de la demande impossible.'})}
+  });
+  app.get('/api/marketplace/listings/:id',async(req,res)=>{
+    try{const r=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.stock_quantity,l.location_label,l.country_code,l.country_name,l.region_label,l.category_attributes,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name FROM klik_marketplace_listings l JOIN klik_users u ON u.id=l.owner_id WHERE l.id=$1 AND l.status='approved' AND l.deleted_at IS NULL",[req.params.id]);if(!r.rowCount)return res.status(404).json({error:'Produit introuvable.'});res.set('Cache-Control','private, no-store');res.json({listing:r.rows[0]})}catch(e){res.status(500).json({error:'Chargement du produit impossible.'})}
   });
 
   app.get('/api/marketplace/favorites',auth,async(req,res)=>{res.set('Cache-Control','private, no-store');try{const r=await pool.query("SELECT l.id,l.owner_id AS seller_id,l.title,l.description,l.price,l.currency,l.category,l.item_condition,l.availability,l.stock_quantity,l.location_label,l.country_code,l.country_name,l.region_label,l.category_attributes,l.image_data,l.image_gallery,l.view_count,l.is_featured,l.featured_until,l.created_at,u.display_name AS seller_name FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id JOIN klik_users u ON u.id=l.owner_id WHERE f.user_id=$1 AND l.status='approved' AND l.deleted_at IS NULL ORDER BY f.created_at DESC",[req.session.userId]);res.json({listings:r.rows})}catch(e){res.status(500).json({error:'Chargement des favoris impossible.'})}});
@@ -616,6 +681,115 @@ async function migrateMarketplace(pool) {
       resolved_at timestamptz
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_reports_open_idx ON klik_marketplace_reports(listing_id,created_at DESC) WHERE resolved_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS klik_marketplace_requests (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      title text NOT NULL CHECK(length(title) BETWEEN 3 AND 120),
+      description text NOT NULL CHECK(length(description) BETWEEN 5 AND 1200),
+      category text NOT NULL CHECK(length(category) BETWEEN 1 AND 60),
+      condition_preference text CHECK(condition_preference IS NULL OR condition_preference IN ('new','like_new','good','fair')),
+      quantity integer NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 100),
+      budget_max numeric(14,2) CHECK(budget_max IS NULL OR budget_max>=0),
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
+      id bigserial PRIMARY KEY,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
+  `);
+}
+
+async function expireMarketplaceReservations(pool) {
+  const result = await pool.query(`
+    WITH expired AS (
+      UPDATE klik_marketplace_orders
+      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
+      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
+      RETURNING listing_id,quantity
+    ), totals AS (
+      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
+    ), restored AS (
+      UPDATE klik_marketplace_listings l
+      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
+          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
+          updated_at=now()
+      FROM totals t WHERE l.id=t.listing_id
+      RETURNING l.id
+    )
+    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
+           (SELECT count(*)::int FROM restored) AS restored_count
+  `);
+  return result.rows[0] || { expired_count: 0, restored_count: 0 };
+}
+
+module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
+),
+      country_code char(2) NOT NULL,
+      country_name text NOT NULL,
+      region_label text,
+      location_label text NOT NULL CHECK(length(location_label) BETWEEN 2 AND 120),
+      status text NOT NULL DEFAULT 'open' CHECK(status IN ('open','fulfilled','closed')),
+      expires_at timestamptz NOT NULL DEFAULT (now()+interval '30 days'),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_requests_open_idx ON klik_marketplace_requests(status,created_at DESC) WHERE status='open';
+    CREATE INDEX IF NOT EXISTS klik_marketplace_requests_buyer_idx ON klik_marketplace_requests(buyer_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_request_offers (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      request_id uuid NOT NULL REFERENCES klik_marketplace_requests(id) ON DELETE CASCADE,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE RESTRICT,
+      price numeric(14,2) NOT NULL CHECK(price>=0),
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
+      id bigserial PRIMARY KEY,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
+  `);
+}
+
+async function expireMarketplaceReservations(pool) {
+  const result = await pool.query(`
+    WITH expired AS (
+      UPDATE klik_marketplace_orders
+      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
+      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
+      RETURNING listing_id,quantity
+    ), totals AS (
+      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
+    ), restored AS (
+      UPDATE klik_marketplace_listings l
+      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
+          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
+          updated_at=now()
+      FROM totals t WHERE l.id=t.listing_id
+      RETURNING l.id
+    )
+    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
+           (SELECT count(*)::int FROM restored) AS restored_count
+  `);
+  return result.rows[0] || { expired_count: 0, restored_count: 0 };
+}
+
+module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
+),
+      message text NOT NULL CHECK(length(message) BETWEEN 5 AND 700),
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(request_id,seller_id)
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_seller_idx ON klik_marketplace_request_offers(seller_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_request_idx ON klik_marketplace_request_offers(request_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
       id bigserial PRIMARY KEY,
       listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
