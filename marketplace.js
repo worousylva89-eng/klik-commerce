@@ -44,7 +44,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     return image;
   }
 
-  function validImages(v){if(v===undefined||v===null)return null;if(!Array.isArray(v)||v.length>5)return undefined;const a=v.map(validImage);if(a.some(x=>x===undefined))return undefined;return a.filter(Boolean)}
+  function validImages(v){if(v===undefined||v===null)return null;if(!Array.isArray(v))return undefined;const a=v.map(validImage);if(a.some(x=>x===undefined))return undefined;return a.filter(Boolean)}
 
   app.get('/api/marketplace/listings', async (req, res) => {
     try {
@@ -79,15 +79,15 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   // Buyer demand board: buyers publish what they need; sellers reply with a real, available listing.
   app.get('/api/marketplace/requests', async (req,res)=>{
     try{
-      const r=await pool.query("SELECT r.id,r.title,r.description,r.image_data,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
+      const r=await pool.query("SELECT r.id,r.title,r.description,r.image_data,r.image_gallery,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
       res.set('Cache-Control','private, no-store');res.json({requests:r.rows});
     }catch(e){console.error('Marketplace requests:',e.message);res.status(500).json({error:'Demandes d’achat indisponibles.'})}
   });
   app.post('/api/marketplace/requests',auth,requestLimiter,async(req,res)=>{
-    const title=cleanText(req.body.title,120),description=cleanText(req.body.description,1200),image=validImage(req.body.image_data),category=cleanText(req.body.category,60),condition=cleanText(req.body.condition_preference,20),quantity=Number(req.body.quantity||1),budget=req.body.budget_max===''||req.body.budget_max===null||req.body.budget_max===undefined?null:Number(req.body.budget_max),currency=cleanText(req.body.currency||'XOF',3).toUpperCase(),countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100),location=cleanText(req.body.location_label,120);
-    if(image===undefined||title.length<3||description.length<5||!category||!Number.isInteger(quantity)||quantity<1||quantity>100||(budget!==null&&(!Number.isFinite(budget)||budget<0||budget>1e12))||! /^[A-Z]{3}$/.test(currency)||!/^[A-Z]{2}$/.test(countryCode)||!countryName||location.length<2||!['','new','like_new','good','fair'].includes(condition))return res.status(400).json({error:'Vérifiez le produit recherché, la catégorie, la quantité, le pays et la localisation.'});
+    const title=cleanText(req.body.title,120),description=cleanText(req.body.description,1200),image=validImage(req.body.image_data),images=validImages(req.body.images_data),category=cleanText(req.body.category,60),condition=cleanText(req.body.condition_preference,20),quantity=Number(req.body.quantity||1),budget=req.body.budget_max===''||req.body.budget_max===null||req.body.budget_max===undefined?null:Number(req.body.budget_max),currency=cleanText(req.body.currency||'XOF',3).toUpperCase(),countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100),location=cleanText(req.body.location_label,120);
+    if(image===undefined||images===undefined||title.length<3||description.length<5||!category||!Number.isInteger(quantity)||quantity<1||quantity>100||(budget!==null&&(!Number.isFinite(budget)||budget<0||budget>1e12))||! /^[A-Z]{3}$/.test(currency)||!/^[A-Z]{2}$/.test(countryCode)||!countryName||location.length<2||!['','new','like_new','good','fair'].includes(condition))return res.status(400).json({error:'Vérifiez le produit recherché, la catégorie, la quantité, le pays et la localisation.'});
     try{
-      const r=await pool.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,image_data,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()+interval '30 days') RETURNING id,title,status,created_at,expires_at",[req.session.userId,title,description,image,category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location]);
+      const r=await pool.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,image_data,image_gallery,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,expires_at) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,now()+interval '30 days') RETURNING id,title,status,created_at,expires_at",[req.session.userId,title,description,image||(images&&images[0])||null,JSON.stringify(images||(image?[image]:[])),category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location]);
       res.status(201).json({request:r.rows[0],message:'Votre demande est publiée. Les vendeurs peuvent maintenant vous proposer un produit correspondant.'});
     }catch(e){console.error('Marketplace request create:',e.message);res.status(500).json({error:'Publication de votre demande impossible.'})}
   });
@@ -702,7 +702,7 @@ async function migrateMarketplace(pool) {
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
-    ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS image_data text;
+    ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS image_data text;\n    ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
     CREATE INDEX IF NOT EXISTS klik_marketplace_requests_open_idx ON klik_marketplace_requests(status,created_at DESC) WHERE status='open';
     CREATE INDEX IF NOT EXISTS klik_marketplace_requests_buyer_idx ON klik_marketplace_requests(buyer_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_request_offers (
