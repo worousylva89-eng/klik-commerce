@@ -1,5 +1,5 @@
 const express = require('express');
-const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible } = require('./marketplace-validation');
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
@@ -25,16 +25,6 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
 
   function cleanText(value, max) {
     return String(value ?? '').trim().slice(0, max);
-  }
-
-  const CATEGORY_ATTRIBUTE_KEYS = new Set(['Marque','Modèle','Année','Kilométrage (km)','Carburant','Transmission','Type de bien','Nombre de pièces','Surface (m²)','Meublé','Marque / fabricant','Modèle / référence','Stockage','Capacité / stockage','Garantie','Taille','Taille / format','Couleur','Matière','Dimensions','État détaillé','Type de produit','Type de service','Type de prestation','Durée / délai','Zone desservie','Disponibilité','Délai','Format / modèle','Âge recommandé (si pertinent)','Autre précision']);
-  function validCategoryAttributes(value) {
-    if (value === undefined || value === null) return {};
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-    const entries = Object.entries(value); if (entries.length > 12) return null;
-    const clean = {};
-    for (const [key, raw] of entries) { if (!CATEGORY_ATTRIBUTE_KEYS.has(key) || typeof raw !== 'string' || raw.trim().length > 100) return null; if (raw.trim()) clean[key] = raw.trim(); }
-    return clean;
   }
 
   function validImage(value) {

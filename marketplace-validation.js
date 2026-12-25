@@ -14,6 +14,28 @@ function isValidDateOnly(value) {
   const date = new Date(String(value) + 'T00:00:00.000Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+
+const CATEGORY_ATTRIBUTE_KEYS = new Set([
+  'Marque','Modèle','Année','Kilométrage (km)','Carburant','Transmission','Type de bien','Nombre de pièces','Surface (m²)','Meublé',
+  'Marque / fabricant','Modèle / référence','Stockage','Capacité / stockage','Garantie','Taille','Taille / format','Couleur','Matière','Dimensions',
+  'État détaillé','Type de produit','Type de service','Type de prestation','Durée / délai','Zone desservie','Disponibilité','Délai','Format / modèle',
+  'Âge recommandé (si pertinent)','Autre précision',
+  'Type de réemploi','État de fonctionnement','Accessoires inclus','Raison du don ou de la vente',
+  'Type de réparation','Appareil ou équipement concerné','Garantie proposée'
+]);
+function validCategoryAttributes(value) {
+  if (value === undefined || value === null) return {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > 12) return null;
+  const clean = {};
+  for (const [key, raw] of entries) {
+    if (!CATEGORY_ATTRIBUTE_KEYS.has(key) || typeof raw !== 'string' || raw.trim().length > 100) return null;
+    if (raw.trim()) clean[key] = raw.trim();
+  }
+  return clean;
+}
+
 const CINETPAY_CURRENCIES_BY_COUNTRY = Object.freeze({
   BJ: 'XOF', CI: 'XOF', SN: 'XOF', ML: 'XOF', BF: 'XOF',
   TG: 'XOF', NE: 'XOF', CM: 'XAF', GN: 'GNF', CD: 'CDF'
@@ -23,4 +45,4 @@ function isCinetPayOrderEligible(sellerCountryCode, currency, enabled = true) {
   const expectedCurrency = CINETPAY_CURRENCIES_BY_COUNTRY[country];
   return enabled === true && Boolean(expectedCurrency) && String(currency || '').trim().toUpperCase() === expectedCurrency;
 }
-module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY };
+module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes };
