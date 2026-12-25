@@ -39,6 +39,8 @@ KLIK est une application web progressive (PWA) qui réunit une boutique en ligne
 - Les annonces acceptent les codes pays ISO à deux lettres disponibles dans le sélecteur international.
 - La devise du prix est sélectionnable parmi les devises reconnues par le navigateur (avec une liste de secours), et les montants sont affichés selon la langue/région du navigateur.
 - Les filtres de prix exigent une devise explicite : KLIK ne compare pas directement des montants exprimés dans des devises différentes.
+- Le pilote CinetPay en mode sandbox peut être configuré par pays pour dix marchés africains : Bénin, Côte d’Ivoire, Sénégal, Mali, Burkina Faso, Togo, Niger (XOF), Cameroun (XAF), Guinée (GNF) et RD Congo (CDF). Chaque pays nécessite ses propres identifiants de test stockés dans Render (`CINETPAY_API_KEY_XX` et `CINETPAY_API_PASSWORD_XX`). Les anciennes variables génériques restent acceptées pour le Bénin uniquement.
+- Cette intégration reste strictement en sandbox : aucune transaction réelle ni aucun reversement vendeur n'est activé. L'activation pays par pays exige des identifiants sandbox valides et des tests du fournisseur.
 - Les annonces restent consultables internationalement ; le pays, la région, la ville et la devise sont renseignés par le vendeur.
 - Le transport transfrontalier, les douanes, les taxes locales, les paiements internationaux, les remboursements et les reversements ne sont pas automatiquement pris en charge. Les parties doivent convenir des modalités tant que les intégrations locales ne sont pas disponibles.
 - La disponibilité de chaque devise, les règles de vente et les moyens de paiement doivent être validés pays par pays avant toute commercialisation à grande échelle.

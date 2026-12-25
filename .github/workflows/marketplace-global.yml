@@ -69,13 +69,13 @@ jobs:
           server = Path("server.js").read_text(encoding="utf-8")
           provider = Path("cinetpay.js").read_text(encoding="utf-8")
           checks = {
-              "checkout uses the official server SDK": "getCinetPayClient().payment.initialize" in market,
+              "checkout uses the official server SDK": "getCinetPayClient(paymentConfig.countryCode).payment.initialize" in market,
               "webhook notification token is checked": "verifyNotifyTokenHash(payment.notify_token_hash,notifyToken)" in market,
               "provider status is queried before marking paid": "payment.getStatus(payment.merchant_transaction_id" in market,
               "seller cannot fulfill unpaid online orders": "La commande CinetPay doit être payée et confirmée" in market,
               "production mode and keys are refused": "environment !== 'sandbox'" in provider and "sk_test_" in provider,
               "webhook Origin bypass is route-specific": "req.path==='/marketplace/payments/cinetpay/webhook'" in server,
-              "only Benin XOF sandbox pilot is enabled": "countryCode !== 'BJ'" in provider and "new Set(['XOF'])" in market,
+              "CinetPay sandbox uses explicit supported country/currency mapping": "CINETPAY_COUNTRY_CURRENCIES" in provider and "provider_country_code" in market,
               "orders reserve stock atomically": "FOR UPDATE\",[req.params.id]" in market and "stock_quantity=stock_quantity-$1" in market,
               "seller stock edits cannot overwrite active reservations": "Le stock ne peut pas être modifié" in market and "stock_reserved=true" in market,
               "cancelled orders restore stock": "stock_quantity=LEAST(10000,stock_quantity+$1)" in market,

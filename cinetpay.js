@@ -2,45 +2,52 @@
 
 const crypto = require('crypto');
 
-function getCinetPayConfig(env = process.env) {
-  const environment = String(env.CINETPAY_ENV || 'sandbox').trim().toLowerCase();
-  const countryCode = String(env.CINETPAY_COUNTRY_CODE || 'BJ').trim().toUpperCase();
-  const apiKey = String(env.CINETPAY_API_KEY || '').trim();
-  const apiPassword = String(env.CINETPAY_API_PASSWORD || '').trim();
+const CINETPAY_COUNTRY_CURRENCIES = Object.freeze({
+  BJ: 'XOF', CI: 'XOF', SN: 'XOF', ML: 'XOF', BF: 'XOF',
+  TG: 'XOF', NE: 'XOF', CM: 'XAF', GN: 'GNF', CD: 'CDF'
+});
 
-  if (environment !== 'sandbox') {
-    return { enabled: false, environment: 'sandbox', countryCode, reason: 'Seul le mode sandbox est autorisé pour cette version.' };
-  }
-  if (countryCode !== 'BJ') {
-    return { enabled: false, environment: 'sandbox', countryCode, reason: 'Le pilote CinetPay actuel est limité au compte marchand du Bénin (BJ).' };
-  }
-  if (!apiKey || !apiPassword) {
-    return { enabled: false, environment: 'sandbox', countryCode, reason: 'Les identifiants de test CinetPay ne sont pas configurés.' };
-  }
-  if (!apiKey.startsWith('sk_test_')) {
-    return { enabled: false, environment: 'sandbox', countryCode, reason: 'Une clé CinetPay de test sk_test_ est obligatoire.' };
-  }
-  return { enabled: true, environment: 'sandbox', countryCode };
+function getCinetPayCurrency(countryCode) {
+  return CINETPAY_COUNTRY_CURRENCIES[String(countryCode || '').trim().toUpperCase()] || null;
 }
 
-let clientInstance = null;
-function getCinetPayClient() {
-  const config = getCinetPayConfig();
+function getCinetPayConfig(countryCode, env = process.env) {
+  const requestedCountry = String(countryCode || env.CINETPAY_COUNTRY_CODE || 'BJ').trim().toUpperCase();
+  const environment = String(env.CINETPAY_ENV || 'sandbox').trim().toLowerCase();
+  const currency = getCinetPayCurrency(requestedCountry);
+  const apiKey = String(env['CINETPAY_API_KEY_' + requestedCountry] || (requestedCountry === 'BJ' ? env.CINETPAY_API_KEY : '') || '').trim();
+  const apiPassword = String(env['CINETPAY_API_PASSWORD_' + requestedCountry] || (requestedCountry === 'BJ' ? env.CINETPAY_API_PASSWORD : '') || '').trim();
+
+  if (environment !== 'sandbox') {
+    return { enabled: false, environment: 'sandbox', countryCode: requestedCountry, currency, reason: 'Seul le mode sandbox est autorisé pour cette version.' };
+  }
+  if (!currency) {
+    return { enabled: false, environment: 'sandbox', countryCode: requestedCountry, currency: null, reason: 'Le pays ne fait pas partie des dix pays CinetPay intégrés dans ce pilote.' };
+  }
+  if (!apiKey || !apiPassword) {
+    return { enabled: false, environment: 'sandbox', countryCode: requestedCountry, currency, reason: 'Les identifiants de test CinetPay de ce pays ne sont pas configurés.' };
+  }
+  if (!apiKey.startsWith('sk_test_')) {
+    return { enabled: false, environment: 'sandbox', countryCode: requestedCountry, currency, reason: 'Une clé CinetPay de test sk_test_ est obligatoire.' };
+  }
+  return { enabled: true, environment: 'sandbox', countryCode: requestedCountry, currency };
+}
+
+const clientsByCountry = new Map();
+function getCinetPayClient(countryCode) {
+  const config = getCinetPayConfig(countryCode);
   if (!config.enabled) throw new Error(config.reason);
-  if (!clientInstance) {
+  if (!clientsByCountry.has(config.countryCode)) {
     const { CinetPayClient } = require('cinetpay-js');
-    clientInstance = new CinetPayClient({
-      credentials: {
-        [config.countryCode]: {
-          apiKey: process.env.CINETPAY_API_KEY.trim(),
-          apiPassword: process.env.CINETPAY_API_PASSWORD.trim()
-        }
-      },
+    const apiKey = String(process.env['CINETPAY_API_KEY_' + config.countryCode] || (config.countryCode === 'BJ' ? process.env.CINETPAY_API_KEY : '') || '').trim();
+    const apiPassword = String(process.env['CINETPAY_API_PASSWORD_' + config.countryCode] || (config.countryCode === 'BJ' ? process.env.CINETPAY_API_PASSWORD : '') || '').trim();
+    clientsByCountry.set(config.countryCode, new CinetPayClient({
+      credentials: { [config.countryCode]: { apiKey, apiPassword } },
       baseUrl: 'https://api.cinetpay.net',
       timeout: 12000
-    });
+    }));
   }
-  return clientInstance;
+  return clientsByCountry.get(config.countryCode);
 }
 
 function hashNotifyToken(token) {
@@ -82,6 +89,8 @@ function splitBuyerName(value) {
 }
 
 module.exports = {
+  CINETPAY_COUNTRY_CURRENCIES,
+  getCinetPayCurrency,
   getCinetPayConfig,
   getCinetPayClient,
   hashNotifyToken,

@@ -78,9 +78,9 @@ input:focus,textarea:focus,select:focus{outline:3px solid #8e70e955;border-color
 <div id="modalRoot"></div>
 <script src="/language.js"></script>
 <script>
-const $=id=>document.getElementById(id);let currentUser=null,view='all',lastListings=[],editingId=null,ownedListings=[],cinetPayEnabled=false;
+const $=id=>document.getElementById(id);let currentUser=null,view='all',lastListings=[],editingId=null,ownedListings=[],cinetPayEnabledCountries=new Map();
 function say(message){$('notice').textContent=message;$('notice').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
-async function loadPaymentConfig(){try{const d=await api('/marketplace/payments/config');cinetPayEnabled=!!d.enabled;$('paymentModeNote').textContent=d.enabled?'CinetPay est disponible en mode SANDBOX uniquement : utilisez les moyens de test du fournisseur. Aucun argent réel ne sera encaissé et les reversements aux vendeurs ne sont pas activés.':'Paiement en ligne indisponible pour le moment. Les autres modes de paiement restent disponibles.'}catch{cinetPayEnabled=false;$('paymentModeNote').textContent='Paiement en ligne indisponible pour le moment.'}}
+async function loadPaymentConfig(){try{const d=await api('/marketplace/payments/config');cinetPayEnabledCountries=new Map((d.countries||[]).filter(x=>x.enabled===true).map(x=>[x.countryCode,x.currency]));$('paymentModeNote').textContent=cinetPayEnabledCountries.size?'CinetPay est disponible en mode SANDBOX pour les pays configurés : '+[...cinetPayEnabledCountries.keys()].join(', ')+'. Aucun argent réel ne sera encaissé et les reversements aux vendeurs ne sont pas activés.':'Paiement en ligne indisponible pour le moment. Les autres modes de paiement restent disponibles.'}catch{cinetPayEnabledCountries=new Map();$('paymentModeNote').textContent='Paiement en ligne indisponible pour le moment.'}}
 async function api(path,options={}){const response=await fetch('/api'+path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Error(data.error||'Erreur serveur');return data}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const uiLocale=(navigator.languages&&navigator.languages[0])||navigator.language||'en-US';function money(n,c){try{return new Intl.NumberFormat(uiLocale,{style:'currency',currency:String(c||'XOF').toUpperCase(),maximumFractionDigits:2}).format(Number(n)||0)}catch{return new Intl.NumberFormat(uiLocale).format(Number(n)||0)+' '+c}}function firstImage(x){return (Array.isArray(x.image_gallery)&&x.image_gallery[0])||x.image_data||null}function galleryHtml(x){const imgs=Array.isArray(x.image_gallery)&&x.image_gallery.length?x.image_gallery:(x.image_data?[x.image_data]:[]);return imgs.length?'<div class="gallery-strip">'+imgs.map(src=>'<img src="'+src+'" alt="'+esc(x.title)+'">').join('')+'</div>':''}
@@ -110,7 +110,7 @@ async function createMarketplaceOrder(id){
  const destination_country_name=countryNames.of(destination_country_code)||destination_country_code;
  const delivery_area=delivery_method==='delivery'?prompt('Ville / région de livraison (sans adresse détaillée) :',''):'';
  if(delivery_method==='delivery'&&!delivery_area?.trim())return;
- const canUseCinetPay=cinetPayEnabled&&item?.country_code==='BJ'&&item?.currency==='XOF';
+ const canUseCinetPay=cinetPayEnabledCountries.get(item?.country_code)===item?.currency;
  const paymentChoices='Mode de paiement :\\n1 = Espèces au retrait\\n2 = Espèces à la livraison\\n3 = Mobile Money convenu avec le vendeur\\n4 = Virement convenu avec le vendeur'+(canUseCinetPay?'\\n5 = CinetPay (paiement en ligne sandbox)':'');
  const pc=prompt(paymentChoices,'1');
  const methods={1:'cash_pickup',2:'cash_delivery',3:'mobile_money_agreed',4:'bank_transfer_agreed',...(canUseCinetPay?{5:'cinetpay'}:{})};if(!methods[pc])return;

@@ -30,11 +30,15 @@ test('delivery dates must be real ISO calendar dates', () => {
 });
 
 
-test('CinetPay order eligibility is restricted to enabled Benin XOF pilot', () => {
+test('CinetPay order eligibility matches supported seller country and currency', () => {
   const { isCinetPayOrderEligible } = require('../marketplace-validation');
   assert.equal(isCinetPayOrderEligible('BJ', 'XOF', true), true);
-  assert.equal(isCinetPayOrderEligible('bj', 'xof', true), true);
+  assert.equal(isCinetPayOrderEligible('ci', 'xof', true), true);
+  assert.equal(isCinetPayOrderEligible('CM', 'XAF', true), true);
+  assert.equal(isCinetPayOrderEligible('GN', 'GNF', true), true);
+  assert.equal(isCinetPayOrderEligible('CD', 'CDF', true), true);
   assert.equal(isCinetPayOrderEligible('BJ', 'EUR', true), false);
+  assert.equal(isCinetPayOrderEligible('CM', 'XOF', true), false);
   assert.equal(isCinetPayOrderEligible('FR', 'XOF', true), false);
   assert.equal(isCinetPayOrderEligible('BJ', 'XOF', false), false);
   assert.equal(isCinetPayOrderEligible('NG', 'NGN', true), false);
