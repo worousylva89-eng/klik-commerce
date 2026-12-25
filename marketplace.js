@@ -122,6 +122,22 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   });
   // Repair appointments: only the buyer of an accepted service quote can request a slot.
   const appointmentLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
+  app.get('/api/marketplace/appointments/availability/mine',auth,async(req,res)=>{
+    try{
+      const [calendar,hours]=await Promise.all([pool.query("SELECT time_zone FROM klik_marketplace_service_calendar WHERE seller_id=$1",[req.session.userId]),pool.query("SELECT weekday,to_char(start_time,'HH24:MI') AS start_time,to_char(end_time,'HH24:MI') AS end_time FROM klik_marketplace_service_hours WHERE seller_id=$1 ORDER BY weekday",[req.session.userId])]);
+      res.set('Cache-Control','private, no-store');res.json({time_zone:calendar.rows[0]?.time_zone||'Africa/Porto-Novo',hours:hours.rows});
+    }catch(e){console.error('Marketplace service hours:',e.message);res.status(500).json({error:'Chargement des horaires impossible.'})}
+  });
+  app.put('/api/marketplace/appointments/availability/mine',auth,async(req,res)=>{
+    const zone=cleanText(req.body.time_zone,80),hours=req.body.hours;
+    if(!Array.isArray(hours)||hours.length!==7||new Set(hours.map(x=>Number(x.weekday))).size!==7||hours.some(x=>!Number.isInteger(Number(x.weekday))||Number(x.weekday)<1||Number(x.weekday)>7))return res.status(400).json({error:'Les sept jours de la semaine doivent être renseignés.'});
+    try{new Intl.DateTimeFormat('en',{timeZone:zone}).format(new Date())}catch{return res.status(400).json({error:'Fuseau horaire invalide. Exemple : Africa/Porto-Novo.'})}
+    const normalized=[];
+    for(const x of hours){const day=Number(x.weekday),start=String(x.start_time||''),end=String(x.end_time||''),enabled=x.enabled===true;if(enabled&&(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(start)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(end)||start>=end))return res.status(400).json({error:'Pour chaque jour actif, choisissez une heure de début et une heure de fin cohérentes.'});if(enabled)normalized.push({day,start,end})}
+    const client=await pool.connect();
+    try{await client.query('BEGIN');await client.query("INSERT INTO klik_marketplace_service_calendar(seller_id,time_zone,updated_at) VALUES($1,$2,now()) ON CONFLICT(seller_id) DO UPDATE SET time_zone=EXCLUDED.time_zone,updated_at=now()",[req.session.userId,zone]);await client.query('DELETE FROM klik_marketplace_service_hours WHERE seller_id=$1',[req.session.userId]);for(const x of normalized)await client.query("INSERT INTO klik_marketplace_service_hours(seller_id,weekday,start_time,end_time) VALUES($1,$2,$3::time,$4::time)",[req.session.userId,x.day,x.start,x.end]);await client.query('COMMIT');res.json({ok:true,message:'Vos disponibilités ont été enregistrées.',active_days:normalized.length,time_zone:zone})}
+    catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace save service hours:',e.message);res.status(500).json({error:'Enregistrement des horaires impossible.'})}finally{client.release()}
+  });
   app.get('/api/marketplace/appointments/mine',auth,async(req,res)=>{
     try{
       const r=await pool.query("SELECT a.id,a.offer_id,a.request_id,a.buyer_id,a.seller_id,a.scheduled_at,a.location_label,a.buyer_note,a.status,a.created_at,a.updated_at,r.title AS request_title,o.price,o.currency,l.title AS service_title,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_appointments a JOIN klik_marketplace_requests r ON r.id=a.request_id JOIN klik_marketplace_request_offers o ON o.id=a.offer_id JOIN klik_marketplace_listings l ON l.id=o.listing_id JOIN klik_users bu ON bu.id=a.buyer_id JOIN klik_users su ON su.id=a.seller_id WHERE a.buyer_id=$1 OR a.seller_id=$1 ORDER BY a.scheduled_at ASC LIMIT 100",[req.session.userId]);
@@ -140,7 +156,16 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       const x=row.rows[0];
       if(x.status!=='accepted'||x.request_status!=='fulfilled'){await client.query('ROLLBACK');return res.status(409).json({error:'Acceptez d’abord le devis du prestataire.'})}
       if(x.item_condition!=='service'&&!/réparation|entretien|service/i.test(x.category||'')){await client.query('ROLLBACK');return res.status(400).json({error:'Cette proposition ne correspond pas à une prestation de service.'})}
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[x.seller_id]);
+      const calendar=await client.query("SELECT c.time_zone,h.weekday,to_char(h.start_time,'HH24:MI') AS start_time,to_char(h.end_time,'HH24:MI') AS end_time FROM klik_marketplace_service_calendar c JOIN klik_marketplace_service_hours h ON h.seller_id=c.seller_id WHERE c.seller_id=$1",[x.seller_id]);
+      if(!calendar.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'Ce prestataire doit d’abord définir ses horaires de disponibilité.'})}
+      const timeZone=calendar.rows[0].time_zone,localParts=new Intl.DateTimeFormat('en-US',{timeZone,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(scheduledAt);
+      const part=k=>localParts.find(p=>p.type===k)?.value,dayMap={Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6,Sun:7},weekday=dayMap[part('weekday')],localTime=part('hour')+':'+part('minute'),dayHours=calendar.rows.find(v=>Number(v.weekday)===weekday);
+      if(!dayHours||localTime<dayHours.start_time||localTime>=dayHours.end_time){await client.query('ROLLBACK');return res.status(409).json({error:'Le créneau choisi est en dehors des horaires de disponibilité du prestataire.'})}
+      if(Number(part('minute'))%15!==0){await client.query('ROLLBACK');return res.status(400).json({error:'Choisissez un créneau sur un quart d’heure.'})}
       const existing=await client.query("SELECT id,status FROM klik_marketplace_appointments WHERE offer_id=$1 FOR UPDATE",[x.id]);
+      const conflict=await client.query("SELECT id FROM klik_marketplace_appointments WHERE seller_id=$1 AND status IN ('requested','confirmed') AND scheduled_at < $2::timestamptz + interval '60 minutes' AND scheduled_at + interval '60 minutes' > $2::timestamptz AND ($3::uuid IS NULL OR id<>$3) LIMIT 1",[x.seller_id,scheduledAt.toISOString(),existing.rows[0]?.id||null]);
+      if(conflict.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'Ce prestataire a déjà un rendez-vous à cette heure. Choisissez un autre créneau.'})}
       if(existing.rowCount&&existing.rows[0].status!=='cancelled'&&existing.rows[0].status!=='declined'){await client.query('ROLLBACK');return res.status(409).json({error:'Un rendez-vous existe déjà pour ce devis.'})}
       const appointment=existing.rowCount
         ? await client.query("UPDATE klik_marketplace_appointments SET scheduled_at=$1,location_label=$2,buyer_note=$3,status='requested',updated_at=now() WHERE id=$4 RETURNING id,status,scheduled_at",[scheduledAt.toISOString(),location,note,existing.rows[0].id])
@@ -768,6 +793,8 @@ async function migrateMarketplace(pool) {
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_seller_idx ON klik_marketplace_request_offers(seller_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_request_idx ON klik_marketplace_request_offers(request_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
     CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       offer_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_request_offers(id) ON DELETE CASCADE,
