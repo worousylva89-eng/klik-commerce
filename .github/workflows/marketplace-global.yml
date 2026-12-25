@@ -79,6 +79,7 @@ jobs:
               "orders reserve stock atomically": "FOR UPDATE\",[req.params.id]" in market and "stock_quantity=stock_quantity-$1" in market,
               "cancelled orders restore stock": "stock_quantity=LEAST(10000,stock_quantity+$1)" in market,
               "tracking links require HTTPS validation": "isSafeTrackingUrl(trackingUrl)" in market,
+              "pending reservations expire and release stock": "reservation_expires_at" in market and "expireMarketplaceReservations" in market,
           }
           for label, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + label)
