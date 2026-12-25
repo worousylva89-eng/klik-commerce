@@ -681,7 +681,6 @@ async function migrateMarketplace(pool) {
       resolved_at timestamptz
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_reports_open_idx ON klik_marketplace_reports(listing_id,created_at DESC) WHERE resolved_at IS NULL;
-
     CREATE TABLE IF NOT EXISTS klik_marketplace_requests (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
