@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { getCinetPayConfig, CINETPAY_COUNTRY_CURRENCIES } = require('../cinetpay');
+const { CINETPAY_CURRENCIES_BY_COUNTRY } = require('../marketplace-validation');
 
 test('CinetPay stays disabled when test credentials are absent', () => {
   const config = getCinetPayConfig('BJ', {});
@@ -36,6 +37,7 @@ test('CinetPay rejects production mode, unsupported countries and non-test keys'
 });
 
 test('CinetPay supports only the documented ten-country sandbox currency map', () => {
+  assert.deepEqual(CINETPAY_COUNTRY_CURRENCIES, CINETPAY_CURRENCIES_BY_COUNTRY);
   assert.deepEqual(CINETPAY_COUNTRY_CURRENCIES, {
     BJ: 'XOF', CI: 'XOF', SN: 'XOF', ML: 'XOF', BF: 'XOF',
     TG: 'XOF', NE: 'XOF', CM: 'XAF', GN: 'GNF', CD: 'CDF'
