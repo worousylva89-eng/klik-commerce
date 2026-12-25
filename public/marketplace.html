@@ -108,6 +108,20 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 .order-actions button{flex:1 1 145px}
 @media(max-width:520px){.order-card{padding:12px!important}.order-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.order-total{font-size:16px}.order-actions button{flex:1 1 100%}}
 
+
+.checkout-modal{max-width:560px}
+.checkout-modal h2{margin:8px 0 4px;color:#34236e}
+.checkout-product{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding:13px;margin:12px 0;border-radius:14px;background:linear-gradient(110deg,#f1ecff,#e7f8f5)}
+.checkout-product strong{overflow-wrap:anywhere}
+.checkout-product span{font-weight:850;color:#176d62}
+.checkout-product small{grid-column:1/-1;color:#66758b}
+.checkout-total{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-top:1px solid #e8e3f2;border-bottom:1px solid #e8e3f2}
+.checkout-total strong{font-size:20px;color:#176d62}
+.checkout-modal .field{margin:12px 0}
+.checkout-modal .field small{font-size:11px;color:#68738a}
+.checkout-modal .actions button{flex:1 1 160px}
+@media(max-width:520px){.checkout-modal{padding:14px}.checkout-product{grid-template-columns:1fr}.checkout-product small{grid-column:auto}}
+
 </style></head><body>
 <header><a href="/">← KLIK · Votre commerce, plus simple</a><strong>🛍️ Marketplace</strong></header>
 <main class="wrap">
@@ -177,20 +191,40 @@ function closeModal(){$('modalRoot').innerHTML=''}
 
 async function createMarketplaceOrder(id){
  if(!currentUser){say('Connectez-vous pour envoyer une demande d’achat.');return}
- const item=lastListings.find(x=>x.id===id);const available=Number(item?.stock_quantity||0);const quantity=Number(prompt('Quantité souhaitée (1 à '+Math.min(20,available)+')','1'));if(!Number.isInteger(quantity)||quantity<1||quantity>20||quantity>available)return say('Quantité supérieure au stock disponible.');
- const dc=prompt('Mode de remise :\\n1 = Retrait convenu\\n2 = Livraison à convenir','1');if(!['1','2'].includes(dc))return;
- const delivery_method=dc==='2'?'delivery':'pickup';
- const destination_country_code=delivery_method==='delivery'?String(prompt('Code pays de destination (ISO 2 lettres, ex. BJ, FR, US) :',item?.country_code||'BJ')||'').trim().toUpperCase():(item?.country_code||'');
- if(delivery_method==='delivery'&&!COUNTRY_CODES.includes(destination_country_code))return say('Code pays invalide. Utilisez un code ISO à deux lettres.');
- const destination_country_name=countryNames.of(destination_country_code)||destination_country_code;
- const delivery_area=delivery_method==='delivery'?prompt('Ville / région de livraison (sans adresse détaillée) :',''):'';
- if(delivery_method==='delivery'&&!delivery_area?.trim())return;
- const canUseCinetPay=cinetPayEnabledCountries.get(item?.country_code)===item?.currency;
- const paymentChoices='Mode de paiement :\\n1 = Espèces au retrait\\n2 = Espèces à la livraison\\n3 = Mobile Money convenu avec le vendeur\\n4 = Virement convenu avec le vendeur'+(canUseCinetPay?'\\n5 = CinetPay (paiement en ligne sandbox)':'');
- const pc=prompt(paymentChoices,'1');
- const methods={1:'cash_pickup',2:'cash_delivery',3:'mobile_money_agreed',4:'bank_transfer_agreed',...(canUseCinetPay?{5:'cinetpay'}:{})};if(!methods[pc])return;
- const note=prompt('Message facultatif au vendeur :','')||'';
- try{const d=await api('/marketplace/listings/'+id+'/orders',{method:'POST',body:JSON.stringify({quantity,delivery_method,delivery_area,destination_country_code,destination_country_name,payment_method:methods[pc],note})});say(d.message+' Référence : '+d.order.id);await loadMarketplaceOrders()}catch(e){say(e.message)}
+ const item=lastListings.find(x=>x.id===id);if(!item)return;
+ const available=Math.max(0,Number(item.stock_quantity)||0);
+ if(available<1)return say('Ce produit n’est plus disponible.');
+ const cinetPayAllowed=cinetPayEnabledCountries.get(item.country_code)===item.currency;
+ const countryOptions=COUNTRY_CODES.map(code=>'<option value="'+code+'" '+(code===(item.country_code||'BJ')?'selected':'')+'>'+esc(countryNames.of(code)||code)+'</option>').join('');
+ const paymentOptions=(method)=>[
+  ...(method==='pickup'?[['cash_pickup','Espèces au retrait']]:[['cash_delivery','Espèces à la livraison']]),
+  ['mobile_money_agreed','Mobile Money convenu avec le vendeur'],
+  ['bank_transfer_agreed','Virement convenu avec le vendeur'],
+  ...(cinetPayAllowed?[['cinetpay','CinetPay · paiement en ligne de test']]:[])
+ ].map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');
+ $('modalRoot').innerHTML='<div class="modalbg" id="checkoutBg"><form class="modal checkout-modal" id="checkoutForm"><div class="topline"><div><span class="pill">ACHAT SÉCURISÉ PAR ÉTAPES</span><h2>Commander ce produit</h2></div><button type="button" class="secondary" id="closeCheckout">Fermer ✕</button></div><div class="checkout-product"><strong>'+esc(item.title)+'</strong><span>'+money(item.price,item.currency)+'</span><small>'+available+' unité(s) disponibles · Vendeur : '+esc(item.seller_name||'Vendeur KLIK')+'</small></div><div class="field"><label for="checkoutQuantity">Quantité souhaitée</label><input id="checkoutQuantity" type="number" min="1" max="'+Math.min(20,available)+'" value="1" required><small>Maximum '+Math.min(20,available)+' unité(s) pour cette commande.</small></div><div class="field"><label for="checkoutDelivery">Mode de remise</label><select id="checkoutDelivery"><option value="pickup">Retrait convenu avec le vendeur</option><option value="delivery">Livraison à organiser</option></select></div><div id="checkoutDestination" class="hidden"><div class="field"><label for="checkoutCountry">Pays de destination</label><select id="checkoutCountry" required>'+countryOptions+'</select></div><div class="field"><label for="checkoutArea">Ville ou région</label><input id="checkoutArea" maxlength="120" placeholder="Ex. Cotonou, Littoral"></div></div><div class="field"><label for="checkoutPayment">Mode de paiement</label><select id="checkoutPayment">'+paymentOptions('pickup')+'</select><small>Pour Mobile Money et virement convenus, vous réglerez directement selon l’accord avec le vendeur. KLIK ne confirme pas ces paiements.</small></div><div class="field"><label for="checkoutNote">Message au vendeur (facultatif)</label><textarea id="checkoutNote" maxlength="500" placeholder="Précisez une préférence utile pour la remise…"></textarea></div><div class="checkout-total"><span>Total estimé</span><strong id="checkoutTotal">'+money(item.price,item.currency)+'</strong></div><p class="muted">Votre demande réserve le stock temporairement. Le vendeur doit encore accepter la commande.</p><div class="actions"><button type="submit" id="checkoutSubmit">Envoyer la demande</button><button type="button" class="secondary" id="checkoutCancel">Retour</button></div></form></div>';
+ const form=$('checkoutForm'),delivery=$('checkoutDelivery'),destination=$('checkoutDestination'),payment=$('checkoutPayment'),quantity=$('checkoutQuantity');
+ const updateTotal=()=>{$('checkoutTotal').textContent=money(Number(item.price)*Math.max(1,Number(quantity.value)||1),item.currency)};
+ const updateDelivery=()=>{const isDelivery=delivery.value==='delivery';destination.classList.toggle('hidden',!isDelivery);$('checkoutArea').required=isDelivery;payment.innerHTML=paymentOptions(isDelivery?'delivery':'pickup')};
+ delivery.addEventListener('change',updateDelivery);quantity.addEventListener('input',updateTotal);
+ $('closeCheckout').onclick=closeModal;$('checkoutCancel').onclick=closeModal;
+ $('checkoutBg').addEventListener('click',e=>{if(e.target.id==='checkoutBg')closeModal()});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const qty=Number(quantity.value),isDelivery=delivery.value==='delivery';
+  if(!Number.isInteger(qty)||qty<1||qty>Math.min(20,available)){say('Vérifiez la quantité disponible.');return}
+  const country=isDelivery?$('checkoutCountry').value:(item.country_code||'');
+  const area=isDelivery?$('checkoutArea').value.trim():'';
+  if(isDelivery&&(!COUNTRY_CODES.includes(country)||!area)){say('Choisissez le pays et indiquez la ville ou la région.');return}
+  const submit=$('checkoutSubmit');submit.disabled=true;submit.textContent='Envoi en cours…';
+  try{const d=await api('/marketplace/listings/'+id+'/orders',{method:'POST',body:JSON.stringify({quantity:qty,delivery_method:delivery.value,delivery_area:area,destination_country_code:country,destination_country_name:country?(countryNames.of(country)||country):'',payment_method:payment.value,note:$('checkoutNote').value.trim()})});closeModal();say(d.message+' Référence : '+d.order.id);await loadMarketplaceOrders()}
+  catch(err){say(err.message);submit.disabled=false;submit.textContent='Envoyer la demande'}
+ });
+}
+function openMarketplaceTrackingForm(orderId){
+ const escv=v=>esc(v||'');
+ $('modalRoot').innerHTML='<div class="modalbg" id="trackingBg"><form class="modal checkout-modal" id="trackingForm"><div class="topline"><div><span class="pill">SUIVI DE LIVRAISON</span><h2>Informations d’expédition</h2></div><button type="button" class="secondary" id="closeTracking">Fermer ✕</button></div><p class="muted">Renseignez uniquement les informations déjà confirmées par votre transporteur.</p><div class="field"><label for="trackingCarrier">Transporteur</label><input id="trackingCarrier" maxlength="100" placeholder="Nom du transporteur" required></div><div class="field"><label for="trackingNumber">Numéro de suivi</label><input id="trackingNumber" maxlength="160" placeholder="Référence fournie par le transporteur" required></div><div class="field"><label for="trackingUrl">Lien HTTPS de suivi (facultatif)</label><input id="trackingUrl" type="url" maxlength="500" placeholder="https://…"></div><div class="field"><label for="trackingDate">Date estimée (facultatif)</label><input id="trackingDate" type="date"></div><div class="actions"><button type="submit" id="trackingSubmit">Enregistrer le suivi</button><button type="button" class="secondary" id="trackingCancel">Annuler</button></div></form></div>';
+ const close=()=>closeModal();$('closeTracking').onclick=close;$('trackingCancel').onclick=close;$('trackingBg').addEventListener('click',e=>{if(e.target.id==='trackingBg')close()});
+ $('trackingForm').addEventListener('submit',async e=>{e.preventDefault();const submit=$('trackingSubmit');submit.disabled=true;submit.textContent='Enregistrement…';try{const d=await api('/marketplace/orders/'+encodeURIComponent(orderId)+'/tracking',{method:'PATCH',body:JSON.stringify({tracking_carrier:$('trackingCarrier').value.trim(),tracking_number:$('trackingNumber').value.trim(),tracking_url:$('trackingUrl').value.trim(),estimated_delivery:$('trackingDate').value})});close();say(d.message||'Informations de suivi enregistrées.');await loadMarketplaceOrders()}catch(err){say(err.message);submit.disabled=false;submit.textContent='Enregistrer le suivi'}});
 }
 function orderActions(o){
  const labels={pending:'En attente de votre réponse',accepted:'Commande acceptée',preparing:'Préparation en cours',ready:'Prête pour remise',shipped:'Expédiée',delivered:'Livrée',completed:'Vente terminée',cancelled:'Commande annulée'},paymentLabels={unpaid:'À régler selon l’accord',pending:'En attente de confirmation',paid:'Paiement confirmé',failed:'Paiement échoué'};
@@ -199,7 +233,7 @@ function orderActions(o){
  const next=seller?({pending:['accepted','cancelled'],accepted:['preparing','ready','cancelled'],preparing:['ready','cancelled'],ready:(o.delivery_method==='delivery'?['shipped','delivered','cancelled']:['delivered','cancelled']),shipped:['delivered']}[o.status]||[]):[];
  const actionNames={accepted:'Accepter la commande',preparing:'Commencer la préparation',ready:'Confirmer que la commande est prête',shipped:'Confirmer l’expédition',delivered:'Confirmer la remise / livraison',cancelled:seller?'Refuser / annuler':'Annuler ma demande'};
  let buttons=seller?next.map(status=>'<button class="'+(status==='cancelled'?'danger':'secondary')+'" data-order-status="'+esc(o.id)+'" data-next="'+status+'">'+actionNames[status]+'</button>').join(''):'';
- if(!seller&&o.status==='delivered')buttons='<button data-order-status="'+esc(o.id)+'" data-next="completed">Confirmer la réception</button><button class="secondary" data-review="'+esc(o.id)+'">Donner un avis</button>';
+ if(!seller&&o.status==='delivered')buttons='<button data-order-status="'+esc(o.id)+'" data-next="completed">Confirmer la réception</button>';
  if(!seller&&o.status==='pending')buttons='<button class="danger" data-order-status="'+esc(o.id)+'" data-next="cancelled">Annuler ma demande</button>';
  if(o.status==='completed'&&!seller)buttons='<button class="secondary" data-review="'+esc(o.id)+'">Donner un avis</button>';
  if(!seller&&o.payment_method==='cinetpay'&&o.status==='accepted'&&o.payment_status!=='paid')buttons+='<button data-pay-order="'+esc(o.id)+'">Payer avec CinetPay (test)</button>';
@@ -233,8 +267,8 @@ function beginEdit(id){const x=ownedListings.find(v=>v.id===id);if(!x)return;edi
 document.addEventListener('click',async e=>{
  const ob=e.target.closest('[data-order]');if(ob){await createMarketplaceOrder(ob.dataset.order);return}
  const pay=e.target.closest('[data-pay-order]');if(pay){await payMarketplaceOrder(pay.dataset.payOrder);return}
- const sb=e.target.closest('[data-order-status]');if(sb){const tracking_note=prompt('Information de suivi facultative :','')||'';try{await api('/marketplace/orders/'+sb.dataset.orderStatus,{method:'PATCH',body:JSON.stringify({status:sb.dataset.next,tracking_note})});say('Suivi mis à jour.');await loadMarketplaceOrders()}catch(err){say(err.message)}return}
- const track=e.target.closest('[data-tracking]');if(track){const tracking_carrier=prompt('Nom du transporteur :','')||'';if(!tracking_carrier)return;const tracking_number=prompt('Numéro de suivi :','')||'';if(!tracking_number)return;const tracking_url=prompt('Lien HTTPS de suivi (facultatif) :','')||'';const estimated_delivery=prompt('Date estimée AAAA-MM-JJ (facultatif) :','')||'';try{const d=await api('/marketplace/orders/'+track.dataset.tracking+'/tracking',{method:'PATCH',body:JSON.stringify({tracking_carrier,tracking_number,tracking_url,estimated_delivery})});say(d.message);await loadMarketplaceOrders()}catch(err){say(err.message)}return}
+ const sb=e.target.closest('[data-order-status]');if(sb){const next=sb.dataset.next;const labels={accepted:'Accepter cette commande ?',preparing:'Confirmer le début de la préparation ?',ready:'Confirmer que la commande est prête ?',shipped:'Confirmer l’expédition ?',delivered:'Confirmer la remise ou livraison ?',completed:'Confirmer que vous avez bien reçu la commande ?',cancelled:'Refuser ou annuler cette commande ?'};if(!confirm((labels[next]||'Confirmer cette action')+' Cette étape mettra à jour le suivi de la transaction.'))return;try{await api('/marketplace/orders/'+sb.dataset.orderStatus,{method:'PATCH',body:JSON.stringify({status:next})});say('Commande mise à jour.');await loadMarketplaceOrders()}catch(err){say(err.message)}return}
+ const track=e.target.closest('[data-tracking]');if(track){openMarketplaceTrackingForm(track.dataset.tracking);return}
  const rb=e.target.closest('[data-review]');if(rb){const rating=Number(prompt('Votre note de 1 à 5 étoiles :','5'));if(!Number.isInteger(rating)||rating<1||rating>5)return;const comment=prompt('Commentaire facultatif :','')||'';try{const d=await api('/marketplace/orders/'+rb.dataset.review+'/review',{method:'POST',body:JSON.stringify({rating,comment})});say(d.message);await loadMarketplaceOrders()}catch(err){say(err.message)}return}
  const edit=e.target.closest('[data-edit]');if(edit){beginEdit(edit.dataset.edit);return}const del=e.target.closest('[data-delete]');if(del){if(!confirm('Supprimer cette annonce ?'))return;try{await api('/marketplace/listings/'+del.dataset.delete,{method:'DELETE',body:'{}'});say('Annonce supprimée.');await loadMine();await loadPublic()}catch(err){say(err.message)}}});
 document.addEventListener('change',async e=>{const el=e.target.closest('[data-availability]');if(!el)return;try{await api('/marketplace/listings/'+el.dataset.availability+'/availability',{method:'PATCH',body:JSON.stringify({availability:el.value})});say('Disponibilité mise à jour.')}catch(err){say(err.message)}});
