@@ -26,6 +26,12 @@
     #sellerCockpit .sc-check.done{background:#e8f8f1;border-color:#bce8d2;color:#176b49}
     #sellerCockpit .sc-revenue{font-size:12px;color:#51466e}
     #sellerCockpit .sc-empty{padding:11px;border-radius:12px;background:#fff;color:#68738a;font-size:13px}
+    #sellerCockpit .sc-stock-alert{margin-top:12px;padding:12px;border:1px solid #f0dfb7;border-radius:13px;background:#fffaf0}
+    #sellerCockpit .sc-stock-alert>strong{display:block;color:#77531b;margin-bottom:7px;font-size:13px}
+    #sellerCockpit .sc-stock-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid #f1e8d4;font-size:12px}
+    #sellerCockpit .sc-stock-row span{flex:1;min-width:100px;overflow-wrap:anywhere}
+    #sellerCockpit .sc-stock-row b{color:#77531b;white-space:nowrap}
+    #sellerCockpit .sc-stock-row button{padding:6px 9px;font-size:11px}
     @media(max-width:650px){#sellerCockpit{padding:12px}#sellerCockpit .sc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#sellerCockpit .sc-stat b{font-size:21px}}
   `;
   document.head.append(style);
@@ -58,6 +64,8 @@
     const published=mine.filter(x=>x.status==='approved' && x.availability!=='sold').length;
     const waiting=mine.filter(x=>['pending','needs_changes'].includes(x.status)).length;
     const pending=sales.filter(x=>x.status==='pending').length;
+    const lowStock=mine.filter(x=>x.status==='approved' && x.availability==='available' && Number(x.stock_quantity)>0 && Number(x.stock_quantity)<=3);
+    const outOfStock=mine.filter(x=>x.status==='approved' && (Number(x.stock_quantity)<=0 || x.availability==='sold'));
     const processing=sales.filter(x=>['accepted','preparing','ready','shipped','delivered'].includes(x.status)).length;
     const completed=sales.filter(x=>x.status==='completed');
     const totals=new Map();
@@ -76,6 +84,8 @@
         <div class="sc-stat"><b>${waiting}</b><span>Annonces à suivre</span></div>
         <div class="sc-stat"><b>${pending}</b><span>Commandes à traiter</span></div>
         <div class="sc-stat"><b>${processing}</b><span>Ventes en cours</span></div>
+        <div class="sc-stat"><b>${lowStock.length}</b><span>Stocks faibles</span></div>
+        <div class="sc-stat"><b>${outOfStock.length}</b><span>Produits épuisés</span></div>
       </div>
       <div class="sc-bottom">
         <div><strong>Ventes confirmées</strong><p class="sc-revenue">${esc(revenue)}</p></div>
@@ -86,6 +96,8 @@
         </div>
       </div>
       ${pending?'<p class="sc-empty">Vous avez '+pending+' commande(s) en attente. Ouvrez « Gérer mes commandes » pour les accepter ou les refuser rapidement.</p>':''}
+      ${lowStock.length?'<div class="sc-stock-alert"><strong>À réapprovisionner</strong><div>'+lowStock.slice(0,5).map(x=>'<div class="sc-stock-row"><span>'+esc(x.title)+'</span><b>'+Number(x.stock_quantity)+' restant(s)</b><button type="button" data-sc-edit="'+esc(x.id)+'">Mettre à jour</button></div>').join('')+'</div></div>':''}
+      ${outOfStock.length?'<p class="sc-empty">'+outOfStock.length+' produit(s) épuisé(s) ou marqué(s) comme vendu(s). Modifiez leur stock pour reprendre les ventes si nécessaire.</p>':''}
     `;
     const button=$('scOpenOrders');
     if(button) button.addEventListener('click',()=>{
@@ -120,6 +132,8 @@
     window.loadMarketplaceOrders=async function(...args){const result=await original.apply(this,args);await refresh();return result;};
   }
   document.addEventListener('click',event=>{
+    const edit=event.target.closest('[data-sc-edit]');
+    if(edit){if(typeof window.beginEdit==='function')window.beginEdit(edit.dataset.scEdit);else if(typeof beginEdit==='function')beginEdit(edit.dataset.scEdit);return;}
     if(event.target.closest('[data-market-tab="sell"]')) refresh();
     if(event.target.closest('[data-market-tab="account"]')) refresh();
   });
