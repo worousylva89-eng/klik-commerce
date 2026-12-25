@@ -169,6 +169,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     const image = validImage(req.body.image_data),images=validImages(req.body.images_data);
     const categoryAttributes=validCategoryAttributes(req.body.category_attributes);
     if(categoryAttributes===null)return res.status(400).json({error:'Les caractéristiques de cette annonce sont invalides.'});
+    if (category === 'Dons gratuits' && price !== 0) return res.status(400).json({ error: 'Une annonce dans « Dons gratuits » doit avoir un prix de 0.' });
     if (!title || title.length < 3 || !description || !category || !location || !/^[A-Z]{2}$/.test(countryCode) || !countryName ||
         !Number.isFinite(price) || price < 0 || price > 1e12 || stockQuantity === null ||
         !/^[A-Z]{3}$/.test(currency) || !['new','like_new','good','fair','service'].includes(condition) ||
@@ -219,6 +220,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     const image = validImage(req.body.image_data),images=validImages(req.body.images_data);
     const categoryAttributes=validCategoryAttributes(req.body.category_attributes);
     if(categoryAttributes===null)return res.status(400).json({error:'Les caractéristiques de cette annonce sont invalides.'});
+    if (category === 'Dons gratuits' && price !== 0) return res.status(400).json({ error: 'Une annonce dans « Dons gratuits » doit avoir un prix de 0.' });
     if (!title || title.length < 3 || !description || !category || !location || !/^[A-Z]{2}$/.test(countryCode) || !countryName ||
         !Number.isFinite(price) || price < 0 || price > 1e12 || stockQuantity === null ||
         !/^[A-Z]{3}$/.test(currency) || !['new','like_new','good','fair','service'].includes(condition) ||
