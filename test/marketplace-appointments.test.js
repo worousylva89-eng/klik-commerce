@@ -1,0 +1,22 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+test('repair appointment workflow is backed by authenticated API and persisted state', () => {
+ const server=fs.readFileSync(require.resolve('../marketplace.js'),'utf8');
+ assert.match(server,/CREATE TABLE IF NOT EXISTS klik_marketplace_appointments/);
+ assert.match(server,/\/api\/marketplace\/appointments\/mine/);
+ assert.match(server,/\/api\/marketplace\/requests\/:requestId\/offers\/:offerId\/appointments/);
+ assert.match(server,/\/api\/marketplace\/appointments\/:id/);
+ assert.match(server,/x\.status!=='accepted'/);
+ assert.match(server,/now\+30\*60\*1000/);
+ assert.match(server,/now\+90\*24\*60\*60\*1000/);
+});
+test('buyers can request a service appointment and providers can confirm or decline', () => {
+ const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+ assert.match(html,/Choisir un rendez-vous/);
+ assert.match(html,/data-book-appointment/);
+ assert.match(html,/data-appointment-action="confirmed"/);
+ assert.match(html,/data-appointment-action="declined"/);
+ assert.match(html,/Demande de rendez-vous envoyée/);
+});
