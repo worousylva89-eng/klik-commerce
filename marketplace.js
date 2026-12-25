@@ -25,7 +25,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
     return String(value ?? '').trim().slice(0, max);
   }
 
-  const CATEGORY_ATTRIBUTE_KEYS = new Set(['Marque','Modèle','Année','Kilométrage (km)','Carburant','Transmission','Type de bien','Nombre de pièces','Surface (m²)','Meublé','Marque / fabricant','Modèle / référence','Stockage','Garantie','Taille','Couleur','Matière','État détaillé','Type de produit','Type de service','Disponibilité','Délai','Autre précision']);
+  const CATEGORY_ATTRIBUTE_KEYS = new Set(['Marque','Modèle','Année','Kilométrage (km)','Carburant','Transmission','Type de bien','Nombre de pièces','Surface (m²)','Meublé','Marque / fabricant','Modèle / référence','Stockage','Capacité / stockage','Garantie','Taille','Taille / format','Couleur','Matière','Dimensions','État détaillé','Type de produit','Type de service','Type de prestation','Durée / délai','Zone desservie','Disponibilité','Délai','Format / modèle','Âge recommandé (si pertinent)','Autre précision']);
   function validCategoryAttributes(value) {
     if (value === undefined || value === null) return {};
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -116,7 +116,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
       }
       const result = await pool.query(
-        "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,category_attributes,image_data,image_gallery,category_attributes,stock_quantity,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16,'pending') RETURNING id,title,status,created_at",
+        "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,category_attributes,stock_quantity,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[])), JSON.stringify(categoryAttributes), stockQuantity]
       );
       res.status(201).json({ listing: result.rows[0], message: 'Annonce envoyée à l’administration. Elle sera visible après approbation.' });
@@ -168,7 +168,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
         return res.status(409).json({error:'Le stock ne peut pas être modifié tant qu’une commande réserve des unités. Attendez sa clôture ou son annulation.'});
       }
       const result = await client.query(
-        "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,country_code=$8,country_name=$9,region_label=$10,image_data=COALESCE($11,image_data),image_gallery=CASE WHEN $12::jsonb IS NULL THEN image_gallery ELSE $12::jsonb END,category_attributes=$13::jsonb,stock_quantity=$14,availability=CASE WHEN $13=0 AND availability='available' THEN 'reserved' ELSE availability END,status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$14 AND owner_id=$15 AND deleted_at IS NULL RETURNING id,status",
+        "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,country_code=$8,country_name=$9,region_label=$10,image_data=COALESCE($11,image_data),image_gallery=CASE WHEN $12::jsonb IS NULL THEN image_gallery ELSE $12::jsonb END,category_attributes=$13::jsonb,stock_quantity=$14,availability=CASE WHEN $14=0 AND availability='available' THEN 'reserved' ELSE availability END,status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$15 AND owner_id=$16 AND deleted_at IS NULL RETURNING id,status",
         [title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, images===null?null:JSON.stringify(images), JSON.stringify(categoryAttributes), stockQuantity, req.params.id, req.session.userId]
       );
       await client.query('COMMIT');
