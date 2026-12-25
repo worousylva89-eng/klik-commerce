@@ -116,7 +116,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
         if (!shop.rowCount) return res.status(403).json({ error: 'Cette boutique ne vous appartient pas.' });
       }
       const result = await pool.query(
-        "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,category_attributes,stock_quantity,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16,'pending') RETURNING id,title,status,created_at",
+        "INSERT INTO klik_marketplace_listings(owner_id,shop_id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,category_attributes,image_data,image_gallery,category_attributes,stock_quantity,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16,'pending') RETURNING id,title,status,created_at",
         [req.session.userId, shopId, title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, JSON.stringify(images || (image?[image]:[])), JSON.stringify(categoryAttributes), stockQuantity]
       );
       res.status(201).json({ listing: result.rows[0], message: 'Annonce envoyée à l’administration. Elle sera visible après approbation.' });
@@ -130,7 +130,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
     res.set('Cache-Control','private, no-store');
     try {
       const result = await pool.query(
-        "SELECT id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,image_data,image_gallery,shop_id,availability,stock_quantity,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
+        "SELECT id,title,description,price,currency,category,item_condition,location_label,country_code,country_name,region_label,category_attributes,image_data,image_gallery,shop_id,availability,stock_quantity,status,moderation_note,created_at,updated_at FROM klik_marketplace_listings WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
         [req.session.userId]
       );
       res.json({ listings: result.rows });
