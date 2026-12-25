@@ -14,4 +14,7 @@ function isValidDateOnly(value) {
   const date = new Date(String(value) + 'T00:00:00.000Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
-module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly };
+function isCinetPayOrderEligible(sellerCountryCode, currency, enabled = true) {
+  return enabled === true && String(sellerCountryCode || '').trim().toUpperCase() === 'BJ' && String(currency || '').trim().toUpperCase() === 'XOF';
+}
+module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible };
