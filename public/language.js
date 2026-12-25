@@ -374,30 +374,38 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 let translationQueued=false;
 const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
-function inferDeviceTarget(){
- // KLIK s'ouvre toujours en français lors de la première utilisation.
- // Une langue choisie manuellement par l'utilisateur reste prioritaire aux ouvertures suivantes.
- const savedChoice=(()=>{try{return localStorage.getItem('klik-language-choice')}catch{return null}})();
- if(savedChoice==='manual')return saved();
+function savedManualChoice(){
+ try{return localStorage.getItem('klik-language-choice')==='manual'?saved():null}catch{return null}
+}
+async function initialLanguage(){
+ // Français par défaut ; un choix manuel sur cet appareil reste prioritaire.
+ const manual=savedManualChoice();
+ if(manual)return manual;
+ // Si l'utilisateur est connecté sur un autre appareil, réutiliser sa préférence de compte.
+ try{
+  const response=await fetch('/api/preferences/language',{credentials:'same-origin',cache:'no-store'});
+  if(response.ok){
+   const data=await response.json();
+   if(typeof data.language==='string'&&/^[a-z]{3}$/i.test(data.language)){
+    const code=data.language.toLowerCase();
+    if(catalogue.some(item=>item[0]===code))return code;
+   }
+  }
+ }catch{}
  return 'fra';
 }
-fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
+fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(async data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- // Respecter un choix manuel mémorisé ; sinon suivre la langue du navigateur/appareil.
- const iso=inferDeviceTarget();
+ const iso=await initialLanguage();
  const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
  if(selected){
   activeCode=selected[0];
-  localStorage.setItem(KEY,activeCode);
-  if(localStorage.getItem('klik-language-choice')!=='manual')localStorage.setItem('klik-language-choice','auto');
- }
- if(selected){
-  activeCode=selected[0];
+  try{localStorage.setItem(KEY,activeCode)}catch{}
   launcher.textContent='🌐 '+selected[1];
   document.documentElement.lang=GOOGLE_CODE[selected[0]]||selected[0];
   document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';
   applyTranslation();
  }
- status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues au catalogue · langue détectée depuis les préférences de votre appareil. Vous pouvez choisir manuellement une autre langue.';
+ status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues au catalogue · français par défaut, avec synchronisation de votre préférence de compte si vous êtes connecté. Votre choix manuel sur cet appareil reste prioritaire.';
 }).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();

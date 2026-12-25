@@ -2,11 +2,11 @@
 
 const crypto = require('crypto');
 
-function getCinetPayConfig() {
-  const environment = String(process.env.CINETPAY_ENV || 'sandbox').trim().toLowerCase();
-  const countryCode = String(process.env.CINETPAY_COUNTRY_CODE || 'BJ').trim().toUpperCase();
-  const apiKey = String(process.env.CINETPAY_API_KEY || '').trim();
-  const apiPassword = String(process.env.CINETPAY_API_PASSWORD || '').trim();
+function getCinetPayConfig(env = process.env) {
+  const environment = String(env.CINETPAY_ENV || 'sandbox').trim().toLowerCase();
+  const countryCode = String(env.CINETPAY_COUNTRY_CODE || 'BJ').trim().toUpperCase();
+  const apiKey = String(env.CINETPAY_API_KEY || '').trim();
+  const apiPassword = String(env.CINETPAY_API_PASSWORD || '').trim();
 
   if (environment !== 'sandbox') {
     return { enabled: false, environment: 'sandbox', countryCode, reason: 'Seul le mode sandbox est autorisé pour cette version.' };
