@@ -78,6 +78,13 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 @media(min-width:760px){#listings{grid-template-columns:repeat(3,minmax(0,1fr))}.market-nav{border-radius:0 0 18px 18px}}
 @media(max-width:650px){header{position:sticky;top:0}.market-nav{top:58px;padding:9px 10px}.market-nav .nav-sell{margin-left:0}.wrap{padding:10px 10px calc(90px + env(safe-area-inset-bottom,0px))}.intro{padding:22px 18px}.intro h1{font-size:27px}#listings{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.listing.card{padding:8px}.listing.card img{height:145px}.listing h3{font-size:14px}.listing .price{font-size:17px}.listing .card-actions button{font-size:12px;padding:8px 7px}.listing-step{grid-template-columns:1fr;padding:11px}.listing-step .field.full{grid-column:auto}.market-nav{position:sticky}.wizard-controls button{flex:1}}
 
+
+.category-specs{padding:13px;border:1px solid #dcd2f6;border-radius:15px;background:linear-gradient(135deg,#f8f5ff,#effbfa)}
+.category-specs>div:first-child strong{color:#443080}
+.category-spec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.category-spec-grid .field{margin:3px 0}
+.category-specs small{display:block;margin-top:5px}
+@media(max-width:650px){.category-spec-grid{grid-template-columns:1fr}}
 </style></head><body>
 <header><a href="/">← KLIK · Votre commerce, plus simple</a><strong>🛍️ Marketplace</strong></header>
 <main class="wrap">
@@ -187,9 +194,9 @@ async function loadAdmin(){const status=$('adminStatus').value,d=await api('/adm
 $('filters').onsubmit=e=>{e.preventDefault();view='all';loadPublic()};$('resetFilters').onclick=()=>{$('filters').reset();view='all';loadPublic()};$('allTab').onclick=()=>{view='all';loadPublic()};$('favoritesTab').onclick=()=>{view='favorites';loadFavorites()};$('refreshBtn').onclick=()=>view==='favorites'?loadFavorites():loadPublic();
 $('loginBtn').onclick=async()=>{try{await api('/auth/login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});$('password').value='';say('Connexion réussie.');await refreshMe();if(view==='favorites')loadFavorites()}catch(e){say(e.message)}};
 $('logoutBtn').onclick=async()=>{try{await api('/auth/logout',{method:'POST',body:'{}'});await refreshMe();say('Déconnexion effectuée.')}catch(e){say(e.message)}};
-$('listingForm').onsubmit=async e=>{e.preventDefault();const button=$('submitBtn');button.disabled=true;try{const files=[...$('photo').files];if(files.length>5)throw Error('Vous pouvez joindre 5 photos maximum.');const images_data=files.length?await Promise.all(files.map(prepareImage)):null;const image_data=images_data?.[0]||null;const body={title:$('title').value,description:$('description').value,category:$('categoryCreate').value,item_condition:$('conditionCreate').value,price:$('price').value,currency:$('currency').value.trim().toUpperCase(),stock_quantity:Number($('stockQuantity').value),location_label:$('location').value,country_code:$('countryCreate').value,country_name:countryNames.of($('countryCreate').value)||$('countryCreate').value,region_label:$('regionCreate').value,image_data,images_data,shop_id:$('shopChoice').value||null};const d=editingId?await api('/marketplace/listings/'+editingId,{method:'PUT',body:JSON.stringify(body)}):await api('/marketplace/listings',{method:'POST',body:JSON.stringify(body)});editingId=null;$('submitBtn').textContent='Envoyer pour validation';say(d.message);$('listingForm').reset();$('currency').value='XOF';$('stockQuantity').value='1';await loadMine()}catch(e){say(e.message)}finally{button.disabled=false}};
+$('listingForm').onsubmit=async e=>{e.preventDefault();const button=$('submitBtn');button.disabled=true;try{const files=[...$('photo').files];if(files.length>5)throw Error('Vous pouvez joindre 5 photos maximum.');const images_data=files.length?await Promise.all(files.map(prepareImage)):null;const image_data=images_data?.[0]||null;const description=$('description').value.trim()+collectCategoryDetails();if(description.length>2000)throw Error('Les détails dépassent la limite de 2 000 caractères. Raccourcissez la description.');const body={title:$('title').value,description,category:$('categoryCreate').value,item_condition:$('conditionCreate').value,price:$('price').value,currency:$('currency').value.trim().toUpperCase(),stock_quantity:Number($('stockQuantity').value),location_label:$('location').value,country_code:$('countryCreate').value,country_name:countryNames.of($('countryCreate').value)||$('countryCreate').value,region_label:$('regionCreate').value,image_data,images_data,shop_id:$('shopChoice').value||null};const d=editingId?await api('/marketplace/listings/'+editingId,{method:'PUT',body:JSON.stringify(body)}):await api('/marketplace/listings',{method:'POST',body:JSON.stringify(body)});editingId=null;$('submitBtn').textContent='Envoyer pour validation';say(d.message);$('listingForm').reset();resetCategoryDetails();$('currency').value='XOF';$('stockQuantity').value='1';await loadMine()}catch(e){say(e.message)}finally{button.disabled=false}};
 $('adminStatus').onchange=()=>loadAdmin().catch(e=>say(e.message));
-function beginEdit(id){const x=ownedListings.find(v=>v.id===id);if(!x)return;editingId=id;$('title').value=x.title;$('description').value=x.description;$('categoryCreate').value=x.category;$('conditionCreate').value=x.item_condition;$('price').value=x.price;$('currency').value=x.currency;if(!$('currency').value){const option=document.createElement('option');option.value=x.currency;option.textContent=x.currency;$('currency').append(option);$('currency').value=x.currency;}$('location').value=x.location_label;$('countryCreate').value=x.country_code||'BJ';$('regionCreate').value=x.region_label||'';$('shopChoice').value=x.shop_id||'';$('stockQuantity').value=x.stock_quantity||1;$('submitBtn').textContent='Enregistrer et renvoyer pour validation';$('listingForm').scrollIntoView({behavior:'smooth',block:'start'});say('Toute modification sera soumise à une nouvelle validation.')}
+function beginEdit(id){const x=ownedListings.find(v=>v.id===id);if(!x)return;editingId=id;$('title').value=x.title;$('description').value=x.description.split('\\n\\nCaractéristiques de l’annonce\\n')[0];$('categoryCreate').value=x.category;$('conditionCreate').value=x.item_condition;$('price').value=x.price;$('currency').value=x.currency;if(!$('currency').value){const option=document.createElement('option');option.value=x.currency;option.textContent=x.currency;$('currency').append(option);$('currency').value=x.currency;}$('location').value=x.location_label;$('countryCreate').value=x.country_code||'BJ';$('regionCreate').value=x.region_label||'';$('shopChoice').value=x.shop_id||'';$('stockQuantity').value=x.stock_quantity||1;$('submitBtn').textContent='Enregistrer et renvoyer pour validation';$('listingForm').scrollIntoView({behavior:'smooth',block:'start'});say('Toute modification sera soumise à une nouvelle validation.')}
 document.addEventListener('click',async e=>{
  const ob=e.target.closest('[data-order]');if(ob){await createMarketplaceOrder(ob.dataset.order);return}
  const pay=e.target.closest('[data-pay-order]');if(pay){await payMarketplaceOrder(pay.dataset.payOrder);return}
@@ -203,6 +210,35 @@ document.addEventListener('click',async e=>{const open=e.target.closest('[data-o
 const MARKET_CATEGORIES=[
 "Véhicules","Locations","Ventes immobilières","Pièces auto","Vélos","Électronique","Électronique et ordinateurs","Téléphones mobiles","Électroménager","Meubles","Maison","Pour la maison","Jardin","Outils","Mode et accessoires","Vêtements et chaussures pour femmes","Vêtements et chaussures pour hommes","Sacs et bagages","Santé et beauté","Sports et activités extérieures","Instruments de musique","Jeux vidéo","Jouets et jeux","Livres, films et musique","Antiquités et objets de collection","Artisanat d’art","Produits pour animaux","Puériculture et enfants","Vide-grenier","Alimentation","Services","Divers","Autres"
 ];
+const MARKET_CATEGORY_FIELDS=[
+ {match:/Véhicules|Pièces auto|Vélos/i,title:"Détails du véhicule",fields:[["Marque","text"],["Modèle","text"],["Année","number"],["Kilométrage (km)","number"],["Carburant","select","Essence|Diesel|Hybride|Électrique|Autre"],["Transmission","select","Manuelle|Automatique|Autre"]]},
+ {match:/Immobili|Locations/i,title:"Détails du logement",fields:[["Type de bien","select","Appartement|Maison|Terrain|Bureau|Local commercial|Autre"],["Nombre de pièces","number"],["Surface (m²)","number"],["Meublé","select","Oui|Non"]]},
+ {match:/Électronique|Téléphones|ordinateurs|Électroménager/i,title:"Caractéristiques techniques",fields:[["Marque","text"],["Modèle","text"],["Capacité / stockage","text"],["Garantie","text"]]},
+ {match:/Vêtements|Mode|Sacs et bagages|Santé et beauté/i,title:"Détails de l’article",fields:[["Taille / format","text"],["Couleur","text"],["Marque","text"],["Matière","text"]]},
+ {match:/Maison|Meubles|Jardin|Outils|Artisanat/i,title:"Caractéristiques",fields:[["Matière","text"],["Dimensions","text"],["Couleur","text"],["Marque","text"]]},
+ {match:/Services/i,title:"Informations sur le service",fields:[["Type de prestation","text"],["Durée / délai","text"],["Zone desservie","text"],["Disponibilité","text"]]},
+ {match:/Alimentation|Produits pour animaux|Puériculture|Jouets|Jeux vidéo|Livres|Instruments|Sports/i,title:"Informations complémentaires",fields:[["Marque / fabricant","text"],["Format / modèle","text"],["Âge recommandé (si pertinent)","text"]]}
+];
+function setupCategoryDetails(){
+ const category=$('categoryCreate');if(!category)return;
+ const host=document.createElement('div');host.id='categorySpecs';host.className='category-specs field full';
+ host.innerHTML='<div><strong id="categorySpecsTitle">Précisez votre annonce</strong><p class="muted">Ces détails sont facultatifs et aideront les acheteurs à mieux comprendre votre offre.</p></div><div id="categorySpecsFields" class="category-spec-grid"></div><small class="muted">Les caractéristiques renseignées seront ajoutées clairement à la description de l’annonce.</small>';
+ const categoryField=category.closest('.field');categoryField.after(host);
+ function render(){
+  const group=MARKET_CATEGORY_FIELDS.find(x=>x.match.test(category.value));
+  $('categorySpecsTitle').textContent=group?.title||'Informations complémentaires';
+  $('categorySpecsFields').innerHTML=(group?.fields||[["Marque / référence","text"],["Détails utiles","text"]]).map(([label,type,options],i)=>{
+   const id='categorySpec'+i,control=type==='select'?'<select id="'+id+'" data-category-spec="'+esc(label)+'"><option value="">Choisir</option>'+options.split('|').map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>':'<input id="'+id+'" data-category-spec="'+esc(label)+'" type="'+type+'" '+(type==='number'?'min="0" step="any"':'')+' maxlength="100" placeholder="Facultatif">';
+   return '<label class="field">'+esc(label)+control+'</label>';
+  }).join('');
+ }
+ category.addEventListener('change',render);render();
+}
+function collectCategoryDetails(){
+ const rows=[...document.querySelectorAll('[data-category-spec]')].map(el=>[el.dataset.categorySpec,el.value.trim()]).filter(x=>x[1]);
+ return rows.length?'\n\nCaractéristiques de l’annonce\n'+rows.map(([k,v])=>k+': '+v).join('\n'):'';
+}
+function resetCategoryDetails(){document.querySelectorAll('[data-category-spec]').forEach(el=>el.value='')}
 function populateMarketCategories(){
  const make=(select,first)=>{if(!select)return;const chosen=select.value;select.innerHTML='<option value="">'+first+'</option>'+MARKET_CATEGORIES.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');if(chosen)select.value=chosen};
  make($('category'),'Toutes les catégories');make($('categoryCreate'),'Choisir une catégorie');
@@ -243,6 +279,6 @@ function setupMarketplaceShell(){
  form.addEventListener('submit',()=>{if(active!==2){active=2;update()}});
 }
 
-populateMarketCategories();setupMarketplaceShell();
+populateMarketCategories();setupCategoryDetails();setupMarketplaceShell();
 loadPaymentConfig();refreshMe();loadPublic();
 </script></body></html>
