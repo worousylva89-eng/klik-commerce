@@ -143,17 +143,27 @@ function registerMarketplace(app, { pool, auth, rate }) {
         !Number.isFinite(price) || price < 0 || price > 1e12 || stockQuantity === null ||
         !/^[A-Z]{3}$/.test(currency) || !['new','like_new','good','fair','service'].includes(condition) ||
         image === undefined || images === undefined) return res.status(400).json({ error: 'Données de l’annonce invalides.' });
+    const client=await pool.connect();
     try {
-      const result = await pool.query(
+      await client.query('BEGIN');
+      const current=await client.query("SELECT id,stock_quantity FROM klik_marketplace_listings WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL FOR UPDATE",[req.params.id,req.session.userId]);
+      if(!current.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Annonce introuvable.'});}
+      const reservations=await client.query("SELECT COALESCE(sum(quantity),0)::int AS quantity FROM klik_marketplace_orders WHERE listing_id=$1 AND stock_reserved=true AND status NOT IN ('cancelled','completed')",[req.params.id]);
+      if(Number(reservations.rows[0].quantity)>0&&stockQuantity!==Number(current.rows[0].stock_quantity)){
+        await client.query('ROLLBACK');
+        return res.status(409).json({error:'Le stock ne peut pas être modifié tant qu’une commande réserve des unités. Attendez sa clôture ou son annulation.'});
+      }
+      const result = await client.query(
         "UPDATE klik_marketplace_listings SET title=$1,description=$2,price=$3,currency=$4,category=$5,item_condition=$6,location_label=$7,country_code=$8,country_name=$9,region_label=$10,image_data=COALESCE($11,image_data),image_gallery=CASE WHEN $12::jsonb IS NULL THEN image_gallery ELSE $12::jsonb END,stock_quantity=$13,availability=CASE WHEN $13=0 AND availability='available' THEN 'reserved' ELSE availability END,status='pending',moderation_note=NULL,approved_at=NULL,updated_at=now() WHERE id=$14 AND owner_id=$15 AND deleted_at IS NULL RETURNING id,status",
         [title, description, price, currency, category, condition, location, countryCode, countryName, region||null, image || (images&&images[0]) || null, images===null?null:JSON.stringify(images), stockQuantity, req.params.id, req.session.userId]
       );
-      if (!result.rowCount) return res.status(404).json({ error: 'Annonce introuvable.' });
+      await client.query('COMMIT');
       res.json({ listing: result.rows[0], message: 'Modification envoyée pour une nouvelle vérification.' });
     } catch (error) {
+      try{await client.query('ROLLBACK')}catch{}
       console.error('Marketplace listing update:', error.message);
       res.status(500).json({ error: 'Modification impossible.' });
-    }
+    } finally { client.release(); }
   });
 
   app.delete('/api/marketplace/listings/:id', auth, async (req, res) => {
