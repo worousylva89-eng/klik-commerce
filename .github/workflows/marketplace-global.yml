@@ -33,6 +33,8 @@ jobs:
           node-version: '22'
       - name: Install server dependencies
         run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Run automated regression tests
+        run: npm test
       - name: Check server and client JavaScript
         run: |
           node --check marketplace.js
