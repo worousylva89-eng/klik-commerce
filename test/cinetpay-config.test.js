@@ -13,16 +13,16 @@ test('CinetPay stays disabled when test credentials are absent', () => {
   assert.equal(Object.hasOwn(config, 'apiPassword'), false);
 });
 
-test('CinetPay enables only with sandbox, Benin and a test API key', () => {
+test('CinetPay enables a country only with sandbox credentials and its test key', () => {
   const config = getCinetPayConfig('bj', {
     CINETPAY_ENV: 'sandbox',
     CINETPAY_API_KEY_BJ: 'sk_test_example',
     CINETPAY_API_PASSWORD_BJ: 'test-password'
   });
-  assert.deepEqual(config, { enabled: true, environment: 'sandbox', countryCode: 'BJ' });
+  assert.deepEqual(config, { enabled: true, environment: 'sandbox', countryCode: 'BJ', currency: 'XOF' });
 });
 
-test('CinetPay rejects production mode, non-Benin accounts and non-test keys', () => {
+test('CinetPay rejects production mode, unsupported countries and non-test keys', () => {
   const base = {
     CINETPAY_ENV: 'sandbox',
     CINETPAY_COUNTRY_CODE: 'BJ',
