@@ -197,7 +197,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if(item.owner_id===req.session.userId){await client.query('ROLLBACK');return res.status(400).json({error:'Vous ne pouvez pas commander votre propre annonce.'});}
       if(item.availability!=='available'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette annonce n’est pas disponible.'});}
       if(!Number.isInteger(Number(item.stock_quantity))||quantity>Number(item.stock_quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'Stock insuffisant. Quantité disponible : '+Number(item.stock_quantity||0)+'.'});}
-      const r=await client.query("INSERT INTO klik_marketplace_orders(listing_id,buyer_id,seller_id,title_snapshot,unit_price,quantity,currency,delivery_method,delivery_area,destination_country_code,destination_country_name,payment_method,buyer_note,reservation_expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()+interval '48 hours') RETURNING id,status,created_at,total,currency",[item.id,req.session.userId,item.owner_id,item.title,item.price,quantity,item.currency,delivery,area||null,delivery==='delivery'?destinationCountry:item.country_code,delivery==='delivery'?destinationName:item.country_name,payment,note||null]);
+      const r=await client.query("INSERT INTO klik_marketplace_orders(listing_id,buyer_id,seller_id,title_snapshot,unit_price,quantity,currency,delivery_method,delivery_area,destination_country_code,destination_country_name,payment_method,buyer_note,reservation_expires_at,stock_reserved) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()+interval '48 hours',true) RETURNING id,status,created_at,total,currency",[item.id,req.session.userId,item.owner_id,item.title,item.price,quantity,item.currency,delivery,area||null,delivery==='delivery'?destinationCountry:item.country_code,delivery==='delivery'?destinationName:item.country_name,payment,note||null]);
       await client.query("UPDATE klik_marketplace_listings SET stock_quantity=stock_quantity-$1,availability=CASE WHEN stock_quantity-$1=0 THEN 'reserved' ELSE availability END,updated_at=now() WHERE id=$2",[quantity,item.id]);
       await client.query('COMMIT');
       res.status(201).json({order:r.rows[0],message:'Demande envoyée au vendeur. Le stock est réservé pendant le traitement de la demande. Aucun paiement n’a été prélevé.'});
@@ -385,9 +385,9 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if(buyer&&!((status==='completed'&&o.status==='delivered')||(status==='cancelled'&&o.status==='pending'))){await client.query('ROLLBACK');return res.status(400).json({error:'Cette action acheteur n’est pas autorisée à ce stade.'})}
       const allowed={pending:['accepted','cancelled'],accepted:['preparing','ready','cancelled'],preparing:['ready','cancelled'],ready:['shipped','delivered','cancelled'],shipped:['delivered'],delivered:['completed'],completed:[],cancelled:[]};
       if(!(allowed[o.status]||[]).includes(status)){await client.query('ROLLBACK');return res.status(409).json({error:'Transition de suivi non autorisée.'})}
-      if(status==='cancelled')await client.query("UPDATE klik_marketplace_listings SET stock_quantity=LEAST(10000,stock_quantity+$1),availability=CASE WHEN availability='sold' THEN 'sold' WHEN stock_quantity+$1>0 THEN 'available' ELSE 'reserved' END,updated_at=now() WHERE id=$2",[o.quantity,o.listing_id]);
-      if(status==='completed')await client.query("UPDATE klik_marketplace_listings SET availability=CASE WHEN stock_quantity=0 THEN 'sold' ELSE availability END,updated_at=now() WHERE id=$1",[o.listing_id]);
-      const u=await client.query('UPDATE klik_marketplace_orders SET status=$1,tracking_note=COALESCE($2,tracking_note),reservation_expires_at=CASE WHEN $1=\'pending\' THEN reservation_expires_at ELSE NULL END,updated_at=now(),completed_at=CASE WHEN $1=\'completed\' THEN now() ELSE completed_at END WHERE id=$3 RETURNING *',[status,note||null,o.id]);
+      if(status==='cancelled'&&o.stock_reserved)await client.query("UPDATE klik_marketplace_listings SET stock_quantity=LEAST(10000,stock_quantity+$1),availability=CASE WHEN availability='sold' THEN 'sold' WHEN stock_quantity+$1>0 THEN 'available' ELSE 'reserved' END,updated_at=now() WHERE id=$2",[o.quantity,o.listing_id]);
+      if(status==='completed'&&o.stock_reserved)await client.query("UPDATE klik_marketplace_listings SET availability=CASE WHEN stock_quantity=0 THEN 'sold' ELSE availability END,updated_at=now() WHERE id=$1",[o.listing_id]);
+      const u=await client.query('UPDATE klik_marketplace_orders SET status=$1,tracking_note=COALESCE($2,tracking_note),reservation_expires_at=CASE WHEN $1=\'pending\' THEN reservation_expires_at ELSE NULL END,stock_reserved=CASE WHEN $1 IN (\'cancelled\',\'completed\') THEN false ELSE stock_reserved END,updated_at=now(),completed_at=CASE WHEN $1=\'completed\' THEN now() ELSE completed_at END WHERE id=$3 RETURNING *',[status,note||null,o.id]);
       await client.query('COMMIT');res.json({order:u.rows[0]});
     }catch(e){await client.query('ROLLBACK');console.error('Marketplace order update:',e.message);res.status(500).json({error:'Mise à jour de la demande impossible.'})}
     finally{client.release()}
@@ -534,7 +534,7 @@ async function migrateMarketplace(pool) {
     ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS destination_country_code char(2);
     ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS destination_country_name text;
     ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS reservation_expires_at timestamptz;
-    UPDATE klik_marketplace_orders SET reservation_expires_at=created_at+interval '48 hours' WHERE status='pending' AND reservation_expires_at IS NULL;
+    ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS stock_reserved boolean NOT NULL DEFAULT false;
     ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS tracking_carrier text;
     ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS tracking_number text;
     ALTER TABLE klik_marketplace_orders ADD COLUMN IF NOT EXISTS tracking_url text;
@@ -600,8 +600,8 @@ async function expireMarketplaceReservations(pool) {
   const result = await pool.query(`
     WITH expired AS (
       UPDATE klik_marketplace_orders
-      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,updated_at=now()
-      WHERE status='pending' AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
+      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
+      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
       RETURNING listing_id,quantity
     ), totals AS (
       SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
