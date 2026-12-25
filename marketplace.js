@@ -120,6 +120,62 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       await client.query('COMMIT');if(status==='accepted'&&notifyUser)await notifyUser(r.rows[0].seller_id,'KLIK · Proposition acceptée','Votre proposition pour « '+r.rows[0].request_title+' » a été acceptée.','/marketplace','klik-marketplace-offer-'+req.params.offerId);res.json({ok:true,message:status==='accepted'?'Proposition acceptée. Vous pouvez maintenant ouvrir le produit et passer commande.':'Proposition refusée.'});
     }catch(e){try{await client.query('ROLLBACK')}catch{}res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
   });
+  // Repair appointments: only the buyer of an accepted service quote can request a slot.
+  const appointmentLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
+  app.get('/api/marketplace/appointments/mine',auth,async(req,res)=>{
+    try{
+      const r=await pool.query("SELECT a.id,a.offer_id,a.request_id,a.buyer_id,a.seller_id,a.scheduled_at,a.location_label,a.buyer_note,a.status,a.created_at,a.updated_at,r.title AS request_title,o.price,o.currency,l.title AS service_title,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_appointments a JOIN klik_marketplace_requests r ON r.id=a.request_id JOIN klik_marketplace_request_offers o ON o.id=a.offer_id JOIN klik_marketplace_listings l ON l.id=o.listing_id JOIN klik_users bu ON bu.id=a.buyer_id JOIN klik_users su ON su.id=a.seller_id WHERE a.buyer_id=$1 OR a.seller_id=$1 ORDER BY a.scheduled_at ASC LIMIT 100",[req.session.userId]);
+      res.set('Cache-Control','private, no-store');res.json({appointments:r.rows});
+    }catch(e){console.error('Marketplace appointments:',e.message);res.status(500).json({error:'Chargement des rendez-vous impossible.'})}
+  });
+  app.post('/api/marketplace/requests/:requestId/offers/:offerId/appointments',auth,appointmentLimiter,async(req,res)=>{
+    const scheduledAt=new Date(req.body.scheduled_at),location=cleanText(req.body.location_label,180),note=cleanText(req.body.buyer_note,500);
+    const now=Date.now();
+    if(!Number.isFinite(scheduledAt.getTime())||scheduledAt.getTime()<now+30*60*1000||scheduledAt.getTime()>now+90*24*60*60*1000||location.length<2)return res.status(400).json({error:'Choisissez un créneau dans au moins 30 minutes et dans les 90 prochains jours, puis indiquez le lieu.'});
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const row=await client.query("SELECT o.id,o.status,o.seller_id,o.listing_id,r.id AS request_id,r.buyer_id,r.status AS request_status,l.item_condition,l.category FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r",[req.params.offerId,req.params.requestId]);
+      if(!row.rowCount||row.rows[0].buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
+      const x=row.rows[0];
+      if(x.status!=='accepted'||x.request_status!=='fulfilled'){await client.query('ROLLBACK');return res.status(409).json({error:'Acceptez d’abord le devis du prestataire.'})}
+      if(x.item_condition!=='service'&&!/réparation|entretien|service/i.test(x.category||'')){await client.query('ROLLBACK');return res.status(400).json({error:'Cette proposition ne correspond pas à une prestation de service.'})}
+      const existing=await client.query("SELECT id,status FROM klik_marketplace_appointments WHERE offer_id=$1 FOR UPDATE",[x.id]);
+      if(existing.rowCount&&existing.rows[0].status!=='cancelled'&&existing.rows[0].status!=='declined'){await client.query('ROLLBACK');return res.status(409).json({error:'Un rendez-vous existe déjà pour ce devis.'})}
+      const appointment=existing.rowCount
+        ? await client.query("UPDATE klik_marketplace_appointments SET scheduled_at=$1,location_label=$2,buyer_note=$3,status='requested',updated_at=now() WHERE id=$4 RETURNING id,status,scheduled_at",[scheduledAt.toISOString(),location,note,existing.rows[0].id])
+        : await client.query("INSERT INTO klik_marketplace_appointments(offer_id,request_id,buyer_id,seller_id,scheduled_at,location_label,buyer_note) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,status,scheduled_at",[x.id,x.request_id,req.session.userId,x.seller_id,scheduledAt.toISOString(),location,note]);
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_appointment','Nouvelle demande de rendez-vous',$3,'/marketplace')",[x.seller_id,req.session.userId,'Un client propose un rendez-vous pour une prestation. Consultez vos demandes Marketplace.']);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(x.seller_id,'KLIK · Demande de rendez-vous','Un client souhaite réserver un créneau pour votre prestation.','/marketplace','klik-appointment-'+appointment.rows[0].id);
+      res.status(201).json({appointment:appointment.rows[0],message:'Demande de rendez-vous envoyée. Le prestataire doit encore la confirmer.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace appointment create:',e.message);res.status(500).json({error:'Création du rendez-vous impossible.'})}finally{client.release()}
+  });
+  app.patch('/api/marketplace/appointments/:id',auth,async(req,res)=>{
+    const status=String(req.body.status||'');
+    if(!['confirmed','declined','cancelled','completed'].includes(status))return res.status(400).json({error:'Action de rendez-vous invalide.'});
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const a=await client.query('SELECT id,buyer_id,seller_id,status,scheduled_at FROM klik_marketplace_appointments WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!a.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Rendez-vous introuvable.'})}
+      const x=a.rows[0],isBuyer=x.buyer_id===req.session.userId,isSeller=x.seller_id===req.session.userId;
+      if(!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(404).json({error:'Rendez-vous introuvable.'})}
+      if((status==='confirmed'||status==='declined'||status==='completed')&&!isSeller){await client.query('ROLLBACK');return res.status(403).json({error:'Seul le prestataire peut effectuer cette action.'})}
+      if(status==='cancelled'&&!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(403).json({error:'Action non autorisée.'})}
+      if((status==='confirmed'||status==='declined')&&x.status!=='requested'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande a déjà reçu une réponse.'})}
+      if(status==='completed'&&x.status!=='confirmed'){await client.query('ROLLBACK');return res.status(409).json({error:'Seul un rendez-vous confirmé peut être terminé.'})}
+      if(status==='cancelled'&&!['requested','confirmed'].includes(x.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Ce rendez-vous ne peut plus être annulé.'})}
+      await client.query('UPDATE klik_marketplace_appointments SET status=$1,updated_at=now() WHERE id=$2',[status,x.id]);
+      const recipient=isBuyer?x.seller_id:x.buyer_id;
+      const title=status==='confirmed'?'Rendez-vous confirmé':status==='declined'?'Rendez-vous refusé':status==='completed'?'Prestation terminée':'Rendez-vous annulé';
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_appointment',$3,$4,'/marketplace')",[recipient,req.session.userId,title,'Le statut de votre rendez-vous KLIK a été mis à jour.']);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(recipient,'KLIK · '+title,'Le statut de votre rendez-vous KLIK a été mis à jour.','/marketplace','klik-appointment-'+x.id);
+      res.json({ok:true,status,message:title+'.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace appointment update:',e.message);res.status(500).json({error:'Mise à jour du rendez-vous impossible.'})}finally{client.release()}
+  });
+
   app.patch('/api/marketplace/requests/:id/status',auth,async(req,res)=>{
     const status=String(req.body.status||'');
     if(!['closed','open'].includes(status))return res.status(400).json({error:'Statut invalide.'});
@@ -712,6 +768,22 @@ async function migrateMarketplace(pool) {
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_seller_idx ON klik_marketplace_request_offers(seller_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_request_idx ON klik_marketplace_request_offers(request_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      offer_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_request_offers(id) ON DELETE CASCADE,
+      request_id uuid NOT NULL REFERENCES klik_marketplace_requests(id) ON DELETE CASCADE,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      scheduled_at timestamptz NOT NULL,
+      location_label text NOT NULL CHECK(length(location_label) BETWEEN 2 AND 180),
+      buyer_note text NOT NULL DEFAULT '' CHECK(length(buyer_note)<=500),
+      status text NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','confirmed','declined','cancelled','completed')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(buyer_id<>seller_id)
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_buyer_idx ON klik_marketplace_appointments(buyer_id,scheduled_at);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_seller_idx ON klik_marketplace_appointments(seller_id,scheduled_at,status);
     CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
       id bigserial PRIMARY KEY,
       listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
