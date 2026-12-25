@@ -71,6 +71,7 @@ test('circular-economy listing attributes are accepted and sanitized', () => {
   assert.deepEqual(validCategoryAttributes({'Type de réemploi': '  Don  '}), {'Type de réemploi': 'Don'});
   assert.equal(validCategoryAttributes({'Champ inconnu': 'valeur'}), null);
   assert.equal(validCategoryAttributes({'Type de réemploi': 'x'.repeat(101)}), null);
-  const tooMany = Object.fromEntries(Array.from({length: 13}, (_, i) => [i === 0 ? 'Type de réemploi' : 'Autre précision' + i, 'x']));
+  const allowedKeys = ['Marque','Modèle','Année','Kilométrage (km)','Carburant','Transmission','Type de bien','Nombre de pièces','Surface (m²)','Meublé','Marque / fabricant','Modèle / référence','Stockage'];
+  const tooMany = Object.fromEntries(allowedKeys.map(key => [key, 'x']));
   assert.equal(validCategoryAttributes(tooMany), null);
 });
