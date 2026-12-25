@@ -79,7 +79,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   // Buyer demand board: buyers publish what they need; sellers reply with a real, available listing.
   app.get('/api/marketplace/requests', async (req,res)=>{
     try{
-      const r=await pool.query("SELECT r.id,r.buyer_id,r.title,r.description,r.image_data,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
+      const r=await pool.query("SELECT r.id,r.title,r.description,r.image_data,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
       res.set('Cache-Control','private, no-store');res.json({requests:r.rows});
     }catch(e){console.error('Marketplace requests:',e.message);res.status(500).json({error:'Demandes d’achat indisponibles.'})}
   });
