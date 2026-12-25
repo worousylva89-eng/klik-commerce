@@ -99,7 +99,7 @@
   let refreshInFlight=false;
   async function refresh() {
     if(refreshInFlight) return;
-    if(!window.currentUser && typeof currentUser==='undefined') return;
+    if(typeof currentUser!=='undefined' && !currentUser) { const root=ensurePanel(); if(root) root.innerHTML='<div class="sc-empty">Connectez-vous pour accéder à votre espace vendeur et suivre vos ventes.</div>'; return; }
     refreshInFlight=true;
     try {
       const [mine,orders]=await Promise.all([api('/marketplace/mine'),api('/marketplace/orders')]);
