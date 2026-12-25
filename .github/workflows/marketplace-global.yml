@@ -93,6 +93,7 @@ jobs:
           from pathlib import Path
           import re
           source = Path("marketplace.js").read_text(encoding="utf-8")
+          validation = Path("marketplace-validation.js").read_text(encoding="utf-8")
           ui = Path("public/marketplace.html").read_text(encoding="utf-8")
           insert = re.search(r"INSERT INTO klik_marketplace_listings\((.*?)\) VALUES\((.*?)\)", source, re.S)
           if not insert:
@@ -107,7 +108,7 @@ jobs:
           if "CASE WHEN $14=0 AND availability='available'" not in source:
               raise SystemExit("FAIL: Marketplace stock-zero update references the wrong parameter")
           required_ui_keys = ["Capacité / stockage", "Taille / format", "Dimensions", "Type de prestation", "Durée / délai", "Zone desservie", "Format / modèle", "Âge recommandé (si pertinent)"]
-          allowlist = re.search(r"CATEGORY_ATTRIBUTE_KEYS = new Set\(\[(.*?)\]\);", source, re.S)
+          allowlist = re.search(r"CATEGORY_ATTRIBUTE_KEYS = new Set\(\[(.*?)\]\);", validation, re.S)
           if not allowlist:
               raise SystemExit("FAIL: Marketplace category attribute allowlist not found")
           missing = [key for key in required_ui_keys if repr(key) not in allowlist.group(1)]
