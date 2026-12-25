@@ -87,6 +87,36 @@ jobs:
           if not all(checks.values()):
               raise SystemExit(1)
           PY
+      - name: Check Marketplace listing persistence mappings
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("marketplace.js").read_text(encoding="utf-8")
+          ui = Path("public/marketplace.html").read_text(encoding="utf-8")
+          insert = re.search(r"INSERT INTO klik_marketplace_listings\\((.*?)\\) VALUES\\((.*?)\\)", source, re.S)
+          if not insert:
+              raise SystemExit("FAIL: Marketplace listing INSERT not found")
+          columns = [item.strip() for item in insert.group(1).split(",")]
+          if len(columns) != len(set(columns)):
+              raise SystemExit("FAIL: Marketplace listing INSERT contains duplicate columns")
+          if columns.count("image_data") != 1 or columns.count("image_gallery") != 1 or columns.count("category_attributes") != 1 or columns.count("stock_quantity") != 1:
+              raise SystemExit("FAIL: Marketplace listing INSERT is missing or duplicating a persisted field")
+          if not re.search(r"category_attributes=\\$13::jsonb,stock_quantity=\\$14.*?WHERE id=\\$15 AND owner_id=\\$16", source, re.S):
+              raise SystemExit("FAIL: Marketplace listing UPDATE placeholders do not match the values array")
+          if "CASE WHEN $14=0 AND availability='available'" not in source:
+              raise SystemExit("FAIL: Marketplace stock-zero update references the wrong parameter")
+          required_ui_keys = ["Capacité / stockage", "Taille / format", "Dimensions", "Type de prestation", "Durée / délai", "Zone desservie", "Format / modèle", "Âge recommandé (si pertinent)"]
+          allowlist = re.search(r"CATEGORY_ATTRIBUTE_KEYS = new Set\\(\\[(.*?)\\]\\);", source, re.S)
+          if not allowlist:
+              raise SystemExit("FAIL: Marketplace category attribute allowlist not found")
+          missing = [key for key in required_ui_keys if repr(key) not in allowlist.group(1)]
+          if missing:
+              raise SystemExit("FAIL: Category attribute allowlist missing UI fields: " + ", ".join(missing))
+          print("PASS: listing INSERT columns are unique and complete")
+          print("PASS: listing UPDATE placeholders match the values array")
+          print("PASS: category-specific UI fields are accepted by the server")
+          PY
       - name: Run CinetPay sandbox safety tests
         run: npm test
       - name: Check Marketplace inline JavaScript
