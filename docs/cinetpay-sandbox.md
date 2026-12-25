@@ -44,3 +44,10 @@ Sans ces identifiants, l'API renvoie un état « paiement en ligne indisponible 
 - Les clés de production sont explicitement refusées.
 
 Références fournisseur : SDK JavaScript officiel CinetPay et documentation API Direct. Vérifier les opérateurs, limites, devises et conditions contractuelles dans le compte marchand avant chaque élargissement de pays.
+
+## Stock et suivi de livraison Marketplace
+- Chaque annonce dispose d'un stock entier (1 à 10 000 unités).
+- Une demande d'achat verrouille la ligne d'annonce dans PostgreSQL, vérifie le stock, puis réserve la quantité dans la même transaction. Les demandes en attente expirent automatiquement après 48 heures sans réponse du vendeur; le stock est alors restitué.
+- L'annulation par l'acheteur ou le vendeur restitue le stock. Une commande terminée marque l'annonce comme vendue lorsque le stock restant est nul.
+- Le vendeur peut enregistrer un transporteur, un numéro de suivi, un lien HTTPS et une date estimée. L'acheteur voit ces informations dans sa commande.
+- Ce suivi est manuel : KLIK ne calcule pas encore de tarifs, n'achète pas d'étiquettes et ne reçoit pas automatiquement les événements du transporteur. Les intégrations API nécessitent des comptes et contrats propres à chaque opérateur/pays.

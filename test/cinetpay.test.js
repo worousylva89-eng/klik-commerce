@@ -75,3 +75,21 @@ test('buyer name must contain first and last names', () => {
   assert.equal(splitBuyerName('Sylva'), null);
   assert.equal(splitBuyerName('A B'), null);
 });
+
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly } = require('../marketplace-validation');
+test('Marketplace stock quantities are bounded positive integers', () => {
+  assert.equal(parseStockQuantity(undefined), 1); assert.equal(parseStockQuantity('4'), 4);
+  assert.equal(parseStockQuantity(0), null); assert.equal(parseStockQuantity(-1), null);
+  assert.equal(parseStockQuantity(1.5), null); assert.equal(parseStockQuantity(10001), null);
+});
+test('Marketplace tracking links must be HTTPS and contain no embedded credentials', () => {
+  assert.equal(isSafeTrackingUrl('https://carrier.example/track/123'), true); assert.equal(isSafeTrackingUrl(''), true);
+  assert.equal(isSafeTrackingUrl('http://carrier.example/track/123'), false);
+  assert.equal(isSafeTrackingUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeTrackingUrl('https://user:pass@carrier.example/track'), false);
+});
+test('Marketplace estimated delivery accepts real ISO calendar dates only', () => {
+  assert.equal(isValidDateOnly('2027-01-05'), true); assert.equal(isValidDateOnly('2027-02-29'), false);
+  assert.equal(isValidDateOnly('2027-13-01'), false); assert.equal(isValidDateOnly('05/01/2027'), false);
+  assert.equal(isValidDateOnly(''), true);
+});
