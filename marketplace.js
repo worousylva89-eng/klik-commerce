@@ -1,6 +1,6 @@
 const express = require('express');
 const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible } = require('./marketplace-validation');
-const { getCinetPayConfig, getCinetPayClient, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
+const { getCinetPayConfig, getCinetPayClient, getCinetPayCurrency, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -197,14 +197,14 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const delivery=String(req.body.delivery_method||'pickup'),payment=String(req.body.payment_method||'cash_pickup');
     const area=cleanText(req.body.delivery_area,160),destinationCountry=cleanText(req.body.destination_country_code,2).toUpperCase(),destinationName=cleanText(req.body.destination_country_name,100),note=cleanText(req.body.note,500),quantity=Number(req.body.quantity||1);
     if(!['pickup','delivery'].includes(delivery)||!['cash_pickup','cash_delivery','mobile_money_agreed','bank_transfer_agreed','cinetpay'].includes(payment)||!Number.isInteger(quantity)||quantity<1||quantity>20||(delivery==='delivery'&&(!area||!/^[A-Z]{2}$/.test(destinationCountry)||!destinationName)))return res.status(400).json({error:'Vérifiez la quantité, le mode de remise, le lieu et le mode de paiement.'});
-    if(payment==='cinetpay'&&!getCinetPayConfig().enabled)return res.status(503).json({error:'Le paiement CinetPay en mode test n’est pas encore configuré.'});
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
       const l=await client.query("SELECT id,owner_id,title,price,currency,availability,stock_quantity,country_code,country_name FROM klik_marketplace_listings WHERE id=$1 AND status='approved' AND deleted_at IS NULL FOR UPDATE",[req.params.id]);
       if(!l.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Annonce introuvable.'});}
       const item=l.rows[0];
-      if(payment==='cinetpay'&&!isCinetPayOrderEligible(item.country_code,item.currency,getCinetPayConfig().enabled)){await client.query('ROLLBACK');return res.status(400).json({error:'Le paiement CinetPay sandbox est réservé aux annonces du Bénin en XOF. Choisissez un autre mode de paiement.'});}
+      const sellerCinetPayConfig=payment==='cinetpay'?getCinetPayConfig(item.country_code):null;
+      if(payment==='cinetpay'&&!isCinetPayOrderEligible(item.country_code,item.currency,sellerCinetPayConfig.enabled)){await client.query('ROLLBACK');return res.status(400).json({error:'Le paiement CinetPay sandbox n’est pas configuré pour le pays et la devise de ce vendeur. Choisissez un autre mode de paiement.'});}
       if(item.owner_id===req.session.userId){await client.query('ROLLBACK');return res.status(400).json({error:'Vous ne pouvez pas commander votre propre annonce.'});}
       if(item.availability!=='available'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette annonce n’est pas disponible.'});}
       if(!Number.isInteger(Number(item.stock_quantity))||quantity>Number(item.stock_quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'Stock insuffisant. Quantité disponible : '+Number(item.stock_quantity||0)+'.'});}
@@ -217,18 +217,22 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
 
   const cinetpayWebhookLimiter = rate({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
-  const cinetpayCurrencies = new Set(['XOF']);
+  const cinetpayCurrencies = new Set(Object.values(CINETPAY_COUNTRY_CURRENCIES));
 
   app.get('/api/marketplace/payments/config', (req,res)=>{
-    const config=getCinetPayConfig();
+    const countries=Object.entries(CINETPAY_COUNTRY_CURRENCIES).map(([countryCode,currency])=>{
+      const config=getCinetPayConfig(countryCode);
+      return {countryCode,currency,enabled:config.enabled};
+    });
+    const enabled=countries.filter(item=>item.enabled);
     res.set('Cache-Control','no-store');
-    res.json({enabled:config.enabled,environment:'sandbox',countryCode:config.countryCode||'BJ',currencies:[...cinetpayCurrencies],message:config.enabled?'Paiement de démonstration uniquement. Aucun argent réel ne sera encaissé.':'Le paiement en ligne est momentanément indisponible.'});
+    res.json({enabled:enabled.length>0,environment:'sandbox',countries,currencies:[...cinetpayCurrencies],message:enabled.length?'Paiement de démonstration uniquement. Aucun argent réel ne sera encaissé.':'Paiement en ligne indisponible : configurez les identifiants sandbox des pays concernés.'});
   });
 
   async function syncCinetPayPayment(payment, expectedTransactionId) {
-    const config=getCinetPayConfig();
-    if(!config.enabled)throw new Error('CinetPay sandbox is not configured');
-    const status=await getCinetPayClient().payment.getStatus(payment.merchant_transaction_id,config.countryCode);
+    const config=getCinetPayConfig(payment.provider_country_code || 'BJ');
+    if(!config.enabled)throw new Error('CinetPay sandbox is not configured for payment country');
+    const status=await getCinetPayClient(config.countryCode).payment.getStatus(payment.merchant_transaction_id,config.countryCode);
     if(!status||status.merchantTransactionId!==payment.merchant_transaction_id||!status.transactionId||status.transactionId!==payment.transaction_id||(expectedTransactionId&&status.transactionId!==expectedTransactionId)) {
       throw new Error('CinetPay canonical transaction identifiers do not match');
     }
@@ -271,10 +275,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
   });
 
   app.post('/api/marketplace/orders/:id/pay',auth,rate({windowMs:15*60*1000,limit:6,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{
-    const config=getCinetPayConfig();
-    if(!config.enabled)return res.status(503).json({error:'Le paiement CinetPay sandbox n’est pas configuré. Aucun paiement n’a été lancé.'});
     const db=await pool.connect();
-    let paymentRecord=null,order=null,appUrl='';
+    let paymentRecord=null,order=null,appUrl='',paymentConfig=null;
     try{
       await db.query('BEGIN');
       const found=await db.query("SELECT o.*,u.email AS buyer_email,u.display_name AS buyer_name,l.country_code AS seller_country_code FROM klik_marketplace_orders o JOIN klik_users u ON u.id=o.buyer_id JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 FOR UPDATE OF o",[req.params.id]);
@@ -282,6 +284,8 @@ function registerMarketplace(app, { pool, auth, rate }) {
       order=found.rows[0];
       if(order.buyer_id!==req.session.userId){await db.query('ROLLBACK');return res.status(403).json({error:'Seul l’acheteur peut payer cette commande.'});}
       if(order.payment_method!=='cinetpay'){await db.query('ROLLBACK');return res.status(409).json({error:'Cette commande ne prévoit pas un paiement CinetPay.'});}
+      paymentConfig=getCinetPayConfig(order.seller_country_code);
+      if(!paymentConfig.enabled){await db.query('ROLLBACK');return res.status(503).json({error:'Le paiement CinetPay sandbox n’est pas configuré pour le pays du vendeur. Aucun paiement n’a été lancé.'});}
       if(order.status!=='accepted'){await db.query('ROLLBACK');return res.status(409).json({error:'Le vendeur doit accepter la demande avant le paiement.'});}
       if(order.payment_status==='paid'){await db.query('COMMIT');return res.json({paid:true,message:'Cette commande est déjà marquée comme payée.'});}
       const active=await db.query("SELECT status,payment_url FROM klik_marketplace_payments WHERE order_id=$1 AND status IN ('initializing','initiated','unknown') ORDER BY created_at DESC LIMIT 1",[order.id]);
@@ -291,9 +295,9 @@ function registerMarketplace(app, { pool, auth, rate }) {
         if(existing.status==='initiated'&&isCinetPayPaymentUrl(existing.payment_url))return res.json({paymentUrl:existing.payment_url,reused:true});
         return res.status(409).json({error:'Un paiement est déjà en cours de vérification. Actualisez le statut avant toute nouvelle tentative.'});
       }
-      if(order.seller_country_code!==config.countryCode){await db.query('ROLLBACK');return res.status(400).json({error:'Le pilote CinetPay est limité aux annonces de vendeurs du Bénin.'});}
+      if(order.seller_country_code!==paymentConfig.countryCode){await db.query('ROLLBACK');return res.status(400).json({error:'Pays du compte marchand CinetPay incompatible avec cette annonce.'});}
       const amount=Number(order.total),currency=String(order.currency||'').toUpperCase();
-      if(!Number.isSafeInteger(amount)||amount<100||amount>2500000||!cinetpayCurrencies.has(currency)){await db.query('ROLLBACK');return res.status(400).json({error:'Montant ou devise non pris en charge par le pilote CinetPay (100 à 2 500 000 unités, montant entier).'});}
+      if(!Number.isSafeInteger(amount)||amount<100||amount>2500000||currency!==paymentConfig.currency||!cinetpayCurrencies.has(currency)){await db.query('ROLLBACK');return res.status(400).json({error:'Montant ou devise non pris en charge pour le pays du vendeur (100 à 2 500 000 unités, montant entier).'});}
       const names=splitBuyerName(order.buyer_name);
       if(!names||!/^\S+@\S+\.\S+$/.test(String(order.buyer_email||''))){await db.query('ROLLBACK');return res.status(400).json({error:'Votre compte KLIK doit contenir votre prénom, nom et une adresse email valide avant le paiement.'});}
       const rawUrl=String(process.env.PUBLIC_APP_URL||process.env.RENDER_EXTERNAL_URL||'').trim();
@@ -301,7 +305,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if(!parsedUrl||parsedUrl.protocol!=='https:'){await db.query('ROLLBACK');return res.status(503).json({error:'Adresse HTTPS publique du site non configurée pour les notifications de paiement.'});}
       appUrl=parsedUrl.origin;
       const merchantId=makeMerchantTransactionId();
-      const inserted=await db.query("INSERT INTO klik_marketplace_payments(order_id,buyer_id,seller_id,provider,merchant_transaction_id,amount,currency,status) VALUES($1,$2,$3,'cinetpay',$4,$5,$6,'initializing') RETURNING *",[order.id,order.buyer_id,order.seller_id,merchantId,amount,currency]);
+      const inserted=await db.query("INSERT INTO klik_marketplace_payments(order_id,buyer_id,seller_id,provider,merchant_transaction_id,amount,currency,provider_country_code,status) VALUES($1,$2,$3,'cinetpay',$4,$5,$6,$7,'initializing') RETURNING *",[order.id,order.buyer_id,order.seller_id,merchantId,amount,currency,paymentConfig.countryCode]);
       paymentRecord=inserted.rows[0];
       await db.query("UPDATE klik_marketplace_orders SET payment_status='pending',updated_at=now() WHERE id=$1",[order.id]);
       await db.query('COMMIT');
@@ -313,7 +317,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
 
     try{
       const names=splitBuyerName(order.buyer_name);
-      const initialized=await getCinetPayClient().payment.initialize({
+      const initialized=await getCinetPayClient(paymentConfig.countryCode).payment.initialize({
         currency:paymentRecord.currency,
         merchantTransactionId:paymentRecord.merchant_transaction_id,
         amount:Number(paymentRecord.amount),
@@ -568,12 +572,14 @@ async function migrateMarketplace(pool) {
       notify_token_hash char(64),
       amount numeric(14,2) NOT NULL CHECK(amount>=100 AND amount<=2500000),
       currency char(3) NOT NULL CHECK(length(currency)=3),
+      provider_country_code char(2) NOT NULL DEFAULT 'BJ',
       status text NOT NULL CHECK(status IN ('initializing','initiated','succeeded','failed','unknown')),
       payment_url text,
       processed_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE klik_marketplace_payments ADD COLUMN IF NOT EXISTS provider_country_code char(2) NOT NULL DEFAULT 'BJ';
     CREATE INDEX IF NOT EXISTS klik_marketplace_payments_order_idx ON klik_marketplace_payments(order_id,created_at DESC);
     CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_payments_one_active_idx ON klik_marketplace_payments(order_id) WHERE status IN ('initializing','initiated','unknown');
     CREATE TABLE IF NOT EXISTS klik_marketplace_reviews (
