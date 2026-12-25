@@ -690,43 +690,7 @@ async function migrateMarketplace(pool) {
       condition_preference text CHECK(condition_preference IS NULL OR condition_preference IN ('new','like_new','good','fair')),
       quantity integer NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 100),
       budget_max numeric(14,2) CHECK(budget_max IS NULL OR budget_max>=0),
-      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
-      id bigserial PRIMARY KEY,
-      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
-      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
-      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
-      note text,
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
-  `);
-}
-
-async function expireMarketplaceReservations(pool) {
-  const result = await pool.query(`
-    WITH expired AS (
-      UPDATE klik_marketplace_orders
-      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
-      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
-      RETURNING listing_id,quantity
-    ), totals AS (
-      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
-    ), restored AS (
-      UPDATE klik_marketplace_listings l
-      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
-          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
-          updated_at=now()
-      FROM totals t WHERE l.id=t.listing_id
-      RETURNING l.id
-    )
-    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
-           (SELECT count(*)::int FROM restored) AS restored_count
-  `);
-  return result.rows[0] || { expired_count: 0, restored_count: 0 };
-}
-
-module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
-),
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
       country_code char(2) NOT NULL,
       country_name text NOT NULL,
       region_label text,
@@ -744,43 +708,7 @@ module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceRes
       seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
       listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE RESTRICT,
       price numeric(14,2) NOT NULL CHECK(price>=0),
-      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
-      id bigserial PRIMARY KEY,
-      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
-      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
-      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
-      note text,
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
-  `);
-}
-
-async function expireMarketplaceReservations(pool) {
-  const result = await pool.query(`
-    WITH expired AS (
-      UPDATE klik_marketplace_orders
-      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
-      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
-      RETURNING listing_id,quantity
-    ), totals AS (
-      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
-    ), restored AS (
-      UPDATE klik_marketplace_listings l
-      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
-          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
-          updated_at=now()
-      FROM totals t WHERE l.id=t.listing_id
-      RETURNING l.id
-    )
-    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
-           (SELECT count(*)::int FROM restored) AS restored_count
-  `);
-  return result.rows[0] || { expired_count: 0, restored_count: 0 };
-}
-
-module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
-),
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
       message text NOT NULL CHECK(length(message) BETWEEN 5 AND 700),
       status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected')),
       created_at timestamptz NOT NULL DEFAULT now(),
