@@ -13,7 +13,7 @@
   const style = document.createElement('style');
   style.textContent = `
     #sellerCockpit{margin:14px 0 18px;padding:16px;border:1px solid #ded5f6;border-radius:19px;background:linear-gradient(135deg,#f6f1ff,#fff 55%,#eafaf7)}
-    #sellerCockpit .sc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+    #sellerCockpit .sc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}\n    #sellerCockpit .sc-head-actions{display:flex;gap:8px;flex-wrap:wrap}\n    #sellerCockpit .sc-head-actions button{font-size:12px}
     #sellerCockpit h3{margin:0 0 4px;color:#34236e;font-size:19px}
     #sellerCockpit p{margin:4px 0;color:#68738a;font-size:13px}
     #sellerCockpit .sc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
@@ -77,7 +77,7 @@
     root.innerHTML=`
       <div class="sc-head">
         <div><h3>Votre tableau de bord vendeur</h3><p>Suivez vos annonces, traitez les commandes et développez vos ventes depuis KLIK.</p></div>
-        <button type="button" id="scOpenOrders" class="secondary">Gérer mes commandes →</button>
+        <div class="sc-head-actions"><button type="button" id="scAddProduct">＋ Ajouter un produit</button><button type="button" id="scOpenOrders" class="secondary">Gérer mes commandes →</button></div>
       </div>
       <div class="sc-grid">
         <div class="sc-stat"><b>${published}</b><span>Annonces publiées</span></div>
@@ -99,6 +99,8 @@
       ${lowStock.length?'<div class="sc-stock-alert"><strong>À réapprovisionner</strong><div>'+lowStock.slice(0,5).map(x=>'<div class="sc-stock-row"><span>'+esc(x.title)+'</span><b>'+Number(x.stock_quantity)+' restant(s)</b><button type="button" data-sc-edit="'+esc(x.id)+'">Mettre à jour</button></div>').join('')+'</div></div>':''}
       ${outOfStock.length?'<p class="sc-empty">'+outOfStock.length+' produit(s) épuisé(s) ou marqué(s) comme vendu(s). Modifiez leur stock pour reprendre les ventes si nécessaire.</p>':''}
     `;
+    const add=$('scAddProduct');
+    if(add) add.addEventListener('click',()=>{const form=$('listingForm');if(form)form.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>{const title=$('title');if(title)title.focus({preventScroll:true})},350)});
     const button=$('scOpenOrders');
     if(button) button.addEventListener('click',()=>{
       const tab=document.querySelector('[data-market-tab="account"]');
