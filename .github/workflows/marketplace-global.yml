@@ -69,7 +69,7 @@ jobs:
           server = Path("server.js").read_text(encoding="utf-8")
           provider = Path("cinetpay.js").read_text(encoding="utf-8")
           checks = {
-              "checkout uses the official server SDK": "getCinetPayClient().payment.initialize" in market,
+              "checkout uses the official server SDK": "getCinetPayClient(paymentConfig.countryCode).payment.initialize" in market,
               "webhook notification token is checked": "verifyNotifyTokenHash(payment.notify_token_hash,notifyToken)" in market,
               "provider status is queried before marking paid": "payment.getStatus(payment.merchant_transaction_id" in market,
               "seller cannot fulfill unpaid online orders": "La commande CinetPay doit être payée et confirmée" in market,
