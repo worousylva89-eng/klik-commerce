@@ -43,3 +43,34 @@ test('CinetPay order eligibility matches supported seller country and currency',
   assert.equal(isCinetPayOrderEligible('BJ', 'XOF', false), false);
   assert.equal(isCinetPayOrderEligible('NG', 'NGN', true), false);
 });
+
+test('circular-economy listing attributes are accepted and sanitized', () => {
+  const { validCategoryAttributes } = require('../marketplace-validation');
+  assert.deepEqual(validCategoryAttributes({
+    'Type de réemploi': 'Occasion',
+    'État de fonctionnement': 'Fonctionne parfaitement',
+    'Accessoires inclus': 'Chargeur',
+    'Raison du don ou de la vente': 'Je ne l’utilise plus'
+  }), {
+    'Type de réemploi': 'Occasion',
+    'État de fonctionnement': 'Fonctionne parfaitement',
+    'Accessoires inclus': 'Chargeur',
+    'Raison du don ou de la vente': 'Je ne l’utilise plus'
+  });
+  assert.deepEqual(validCategoryAttributes({
+    'Type de réparation': 'Écran',
+    'Appareil ou équipement concerné': 'Téléphone',
+    'Zone desservie': 'Cotonou',
+    'Garantie proposée': '30 jours'
+  }), {
+    'Type de réparation': 'Écran',
+    'Appareil ou équipement concerné': 'Téléphone',
+    'Zone desservie': 'Cotonou',
+    'Garantie proposée': '30 jours'
+  });
+  assert.deepEqual(validCategoryAttributes({'Type de réemploi': '  Don  '}), {'Type de réemploi': 'Don'});
+  assert.equal(validCategoryAttributes({'Champ inconnu': 'valeur'}), null);
+  assert.equal(validCategoryAttributes({'Type de réemploi': 'x'.repeat(101)}), null);
+  const tooMany = Object.fromEntries(Array.from({length: 13}, (_, i) => [i === 0 ? 'Type de réemploi' : 'Autre précision' + i, 'x']));
+  assert.equal(validCategoryAttributes(tooMany), null);
+});
