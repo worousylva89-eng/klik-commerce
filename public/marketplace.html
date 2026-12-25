@@ -351,7 +351,7 @@ function renderServiceAvailability(data){
 async function saveServiceAvailability(){
  const button=$('saveServiceHours');button.disabled=true;
  try{
-  const hours=Array.from({length:7},(_,i)=>({weekday:i+1,enabled:$('[data-service-day="'+(i+1)+'"]').checked,start_time:$('[data-service-start="'+(i+1)+'"]').value,end_time:$('[data-service-end="'+(i+1)+'"]').value}));
+  const hours=Array.from({length:7},(_,i)=>({weekday:i+1,enabled:document.querySelector('[data-service-day="'+(i+1)+'"]').checked,start_time:document.querySelector('[data-service-start="'+(i+1)+'"]').value,end_time:document.querySelector('[data-service-end="'+(i+1)+'"]').value}));
   const d=await api('/marketplace/appointments/availability/mine',{method:'PUT',body:JSON.stringify({time_zone:$('serviceTimeZone').value.trim(),hours})});
   say(d.message);$('serviceHoursHint').textContent='Horaires enregistrés · '+d.active_days+' jour(s) actif(s) · '+d.time_zone;
  }catch(e){say(e.message)}finally{button.disabled=false}
