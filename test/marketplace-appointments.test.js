@@ -16,7 +16,8 @@ test('buyers can request a service appointment and providers can confirm or decl
  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
  assert.match(html,/Choisir un rendez-vous/);
  assert.match(html,/data-book-appointment/);
- assert.match(html,/data-appointment-action="confirmed"/);
- assert.match(html,/data-appointment-action="declined"/);
- assert.match(html,/Demande de rendez-vous envoyée/);
+ assert.match(html,/data-appointment-action/);
+ assert.match(html,/a\.status==='requested'/);
+ assert.match(html,/a\.status==='confirmed'/);
+ assert.match(server,/Demande de rendez-vous envoyée/);
 });
