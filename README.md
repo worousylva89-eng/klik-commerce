@@ -35,6 +35,14 @@ KLIK est une application web progressive (PWA) qui réunit une boutique en ligne
 - Cache des fichiers de l'interface pour faciliter le rechargement.
 - Notifications push lorsque le navigateur et les autorisations le permettent.
 
+## Marketplace international — portée actuelle
+- Les annonces acceptent les codes pays ISO à deux lettres disponibles dans le sélecteur international.
+- La devise du prix est sélectionnable parmi les devises reconnues par le navigateur (avec une liste de secours), et les montants sont affichés selon la langue/région du navigateur.
+- Les filtres de prix exigent une devise explicite : KLIK ne compare pas directement des montants exprimés dans des devises différentes.
+- Les annonces restent consultables internationalement ; le pays, la région, la ville et la devise sont renseignés par le vendeur.
+- Le transport transfrontalier, les douanes, les taxes locales, les paiements internationaux, les remboursements et les reversements ne sont pas automatiquement pris en charge. Les parties doivent convenir des modalités tant que les intégrations locales ne sont pas disponibles.
+- La disponibilité de chaque devise, les règles de vente et les moyens de paiement doivent être validés pays par pays avant toute commercialisation à grande échelle.
+
 ## Contacts et WhatsApp : limites importantes
 - La recherche de numéro intégrée à KLIK vérifie uniquement si le numéro correspond à un compte KLIK découvrable.
 - KLIK ne peut pas interroger librement WhatsApp pour confirmer qu'un numéro y est inscrit, ni récupérer automatiquement sa photo WhatsApp.
