@@ -211,6 +211,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
  <div class="section"><div class="topline"><h3>Besoins publiés par les clients</h3><span class="muted">Répondez aux recherches de produits ou proposez vos prestations de réparation.</span></div><div class="request-discovery-tools"><div class="field"><label for="requestSearch">Rechercher un besoin</label><input id="requestSearch" type="search" placeholder="Ex. réparation écran, téléphone, robe…"></div><div class="field"><label for="requestCategoryFilter">Catégorie</label><input id="requestCategoryFilter" type="search" placeholder="Toutes les catégories"></div><div class="field"><label for="requestCountryFilter">Pays</label><select id="requestCountryFilter"><option value="">Tous les pays</option></select></div><button type="button" class="secondary" id="clearRequestFilters">Effacer les filtres</button></div><p class="muted" id="requestResultsCount" aria-live="polite"></p><div id="requestFeed" class="grid"><div class="empty">Chargement des demandes…</div></div></div>
  <div id="myRequestsWrap" class="section hidden"><h3>Mes demandes et propositions reçues</h3><div id="myRequests"></div></div>
  <div id="mySellerOffersWrap" class="section hidden"><h3>Mes propositions envoyées</h3><div id="mySellerOffers"></div></div>
+ <div id="serviceAvailabilityPanel" class="section hidden"><h3>Horaires de mes prestations</h3><p class="muted">Définissez vos heures locales de travail. KLIK empêchera les rendez-vous qui se chevauchent. Chaque rendez-vous dure 60 minutes.</p><div class="field"><label for="serviceTimeZone">Fuseau horaire (IANA)</label><input id="serviceTimeZone" value="Africa/Porto-Novo" maxlength="80" placeholder="Africa/Porto-Novo"></div><div id="serviceHoursRows"></div><div class="actions"><button type="button" id="saveServiceHours">Enregistrer mes disponibilités</button></div><p class="muted" id="serviceHoursHint">Activez les jours où vous recevez des clients et indiquez vos heures de début et de fin.</p></div>
 </section>
 <section id="adminPanel" class="panel section hidden"><div class="topline"><h2>Administration · Modération</h2><select id="adminStatus" style="max-width:190px"><option value="pending">En attente</option><option value="approved">Approuvées</option><option value="needs_changes">À corriger</option><option value="rejected">Refusées</option><option value="suspended">Suspendues</option></select></div><div id="adminQueue" class="grid"></div></section>
 </main>
@@ -327,10 +328,13 @@ async function loadRequestFeed(){
 async function loadMyRequests(){
  if(!currentUser)return;
  try{
-  const [d,ad]=await Promise.all([api('/marketplace/requests/mine'),api('/marketplace/appointments/mine')]);
+  const [d,ad,availability]=await Promise.all([api('/marketplace/requests/mine'),api('/marketplace/appointments/mine'),api('/marketplace/appointments/availability/mine')]);
   const mine=$('myRequests'),offers=$('mySellerOffers'),mineWrap=$('myRequestsWrap'),offersWrap=$('mySellerOffersWrap');
   const requests=d.requests||[],sent=d.offers||[],appointments=ad.appointments||[];
   const byOffer=new Map(appointments.map(a=>[a.offer_id,a]));
+  const serviceProvider=ownedListings.some(x=>x.item_condition==='service'||/réparation|entretien|service/i.test(x.category||''));
+  $('serviceAvailabilityPanel').classList.toggle('hidden',!serviceProvider);
+  if(serviceProvider)renderServiceAvailability(availability);
   const appointmentHtml=(a,role)=>'<div class="request-offer"><b>Rendez-vous · '+esc(new Date(a.scheduled_at).toLocaleString())+'</b><p>'+esc(a.location_label)+'</p><span class="pill">'+({requested:'En attente de confirmation',confirmed:'Confirmé',declined:'Refusé',cancelled:'Annulé',completed:'Terminé'}[a.status]||a.status)+'</span><div class="request-offer-actions">'+(role==='seller'&&a.status==='requested'?'<button type="button" data-appointment-action="confirmed" data-appointment-id="'+esc(a.id)+'">Confirmer</button><button type="button" class="secondary" data-appointment-action="declined" data-appointment-id="'+esc(a.id)+'">Refuser</button>':'')+(role==='seller'&&a.status==='confirmed'?'<button type="button" data-appointment-action="completed" data-appointment-id="'+esc(a.id)+'">Marquer comme terminé</button>':'')+((role==='buyer'||role==='seller')&&['requested','confirmed'].includes(a.status)?'<button type="button" class="secondary" data-appointment-action="cancelled" data-appointment-id="'+esc(a.id)+'">Annuler</button>':'')+'</div></div>';
   mineWrap.classList.toggle('hidden',!requests.length);
   mine.innerHTML=requests.map(r=>'<article class="request-card">'+requestGalleryHtml(r)+'<div class="topline"><h3>'+esc(r.title)+'</h3><span class="pill">'+(r.status==='open'?'Ouverte':r.status==='fulfilled'?'Proposition acceptée':'Clôturée')+'</span></div><p>'+esc(r.description)+'</p><p class="muted">Quantité : '+Number(r.quantity)+' · '+esc(r.location_label)+' · '+esc(r.country_name)+'</p>'+((r.offers||[]).map(o=>{const a=byOffer.get(o.id);return '<div class="request-offer"><b>Proposition de '+esc(o.seller_name)+'</b><p><b>'+esc(o.listing_title)+'</b> · '+money(o.price,o.currency)+'</p><p data-user-content="true">'+esc(o.message)+'</p><span class="pill">'+(o.status==='pending'?'En attente de votre décision':o.status==='accepted'?'Acceptée':'Refusée')+'</span><div class="request-offer-actions">'+(o.status==='pending'&&r.status==='open'?'<button type="button" data-request-offer-action="accepted" data-request-id="'+esc(r.id)+'" data-offer-id="'+esc(o.id)+'">Accepter la proposition</button><button type="button" class="secondary" data-request-offer-action="rejected" data-request-id="'+esc(r.id)+'" data-offer-id="'+esc(o.id)+'">Refuser</button>':'')+(o.status==='accepted'&&(!a||['cancelled','declined'].includes(a.status))?'<button type="button" data-book-appointment="'+esc(r.id)+'" data-book-offer="'+esc(o.id)+'">'+(a?'Choisir un autre créneau':'Choisir un rendez-vous')+'</button><button type="button" class="secondary" data-request-open="'+esc(o.listing_id)+'">Voir la prestation</button>':'')+'</div>'+(a?appointmentHtml(a,'buyer'):'')+'</div>'}).join('')||'<p class="muted">Aucune proposition reçue pour le moment.</p>')+(r.status==='open'?'<button type="button" class="secondary" data-close-request="'+esc(r.id)+'">Clôturer cette demande</button>':'')+'</article>').join('')||'<p class="muted">Vous n’avez pas encore publié de demande d’achat.</p>';
@@ -338,6 +342,21 @@ async function loadMyRequests(){
   offers.innerHTML=sent.map(o=>{const a=byOffer.get(o.id);return '<article class="request-card"><b>'+esc(o.request_title)+'</b><p>Votre proposition : '+esc(o.listing_title)+' · '+money(o.price,o.currency)+'</p><p data-user-content="true">'+esc(o.message)+'</p><span class="pill">'+(o.status==='pending'?'En attente de l’acheteur':o.status==='accepted'?'Acceptée':'Refusée')+'</span>'+(a?appointmentHtml(a,'seller'):'')+'</article>'}).join('')||'';
  }catch(e){$('myRequests').textContent=e.message}
 }
+function renderServiceAvailability(data){
+ const days=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'],byDay=new Map((data.hours||[]).map(x=>[Number(x.weekday),x]));
+ $('serviceTimeZone').value=data.time_zone||'Africa/Porto-Novo';
+ $('serviceHoursRows').innerHTML=days.map((day,i)=>{const x=byDay.get(i+1);return '<div class="row" style="align-items:center;margin:8px 0"><label style="display:flex;align-items:center;gap:8px;min-width:105px"><input type="checkbox" data-service-day="'+(i+1)+'" style="width:auto" '+(x?'checked':'')+'> '+day+'</label><input aria-label="Début '+day+'" type="time" data-service-start="'+(i+1)+'" value="'+(x?.start_time||'09:00')+'"><input aria-label="Fin '+day+'" type="time" data-service-end="'+(i+1)+'" value="'+(x?.end_time||'18:00')+'"></div>'}).join('');
+ $('serviceHoursHint').textContent=(data.hours||[]).length?'Vos horaires sont enregistrés. Les rendez-vous proposés seront contrôlés selon ce fuseau horaire.':'Aucun jour actif : vos clients ne pourront pas encore demander de rendez-vous.';
+}
+async function saveServiceAvailability(){
+ const button=$('saveServiceHours');button.disabled=true;
+ try{
+  const hours=Array.from({length:7},(_,i)=>({weekday:i+1,enabled:$('[data-service-day="'+(i+1)+'"]').checked,start_time:$('[data-service-start="'+(i+1)+'"]').value,end_time:$('[data-service-end="'+(i+1)+'"]').value}));
+  const d=await api('/marketplace/appointments/availability/mine',{method:'PUT',body:JSON.stringify({time_zone:$('serviceTimeZone').value.trim(),hours})});
+  say(d.message);$('serviceHoursHint').textContent='Horaires enregistrés · '+d.active_days+' jour(s) actif(s) · '+d.time_zone;
+ }catch(e){say(e.message)}finally{button.disabled=false}
+}
+
 function openAppointmentForm(requestId,offerId){
  const min=new Date(Date.now()+30*60000),max=new Date(Date.now()+90*86400000);
  const localValue=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,16)};
@@ -388,6 +407,7 @@ function setupRequestBoard(){
 document.addEventListener('click',async e=>{
  const offer=e.target.closest('[data-offer-request]');if(offer){openRequestOfferForm(offer.dataset.offerRequest);return}
  const decision=e.target.closest('[data-request-offer-action]');if(decision){try{const d=await api('/marketplace/requests/'+decision.dataset.requestId+'/offers/'+decision.dataset.offerId,{method:'PATCH',body:JSON.stringify({status:decision.dataset.requestOfferAction})});say(d.message);await loadMyRequests()}catch(err){say(err.message)}return}
+ if(e.target.closest('#saveServiceHours')){await saveServiceAvailability();return}
  const book=e.target.closest('[data-book-appointment]');if(book){openAppointmentForm(book.dataset.bookAppointment,book.dataset.bookOffer);return}
  const ap=e.target.closest('[data-appointment-action]');if(ap){try{const d=await api('/marketplace/appointments/'+encodeURIComponent(ap.dataset.appointmentId),{method:'PATCH',body:JSON.stringify({status:ap.dataset.appointmentAction})});say(d.message);await loadMyRequests()}catch(err){say(err.message)}return}
  const close=e.target.closest('[data-close-request]');if(close){try{await api('/marketplace/requests/'+close.dataset.closeRequest+'/status',{method:'PATCH',body:JSON.stringify({status:'closed'})});say('Votre demande a été clôturée.');await loadMyRequests();await loadRequestFeed()}catch(err){say(err.message)}return}
