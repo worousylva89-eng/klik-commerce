@@ -366,7 +366,7 @@ function zonedInputToIso(value,timeZone){
  if(!match)throw Error('Choisissez une date et une heure valides.');
  const [,yy,mm,dd,hh,mi]=match.map((x,i)=>i?Number(x):x),desired=Date.UTC(yy,mm-1,dd,hh,mi);
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(desired)),v=k=>Number(parts.find(x=>x.type===k)?.value);
- const represented=Date.UTC(v('year'),v('month')-1,v('day'),v('hour'),v('minute)),instant=new Date(desired-(represented-desired));
+ const represented=Date.UTC(v('year'),v('month')-1,v('day'),v('hour'),v('minute')),instant=new Date(desired-(represented-desired));
  if(zonedInputValue(instant,timeZone)!==value)throw Error('Cette heure locale n’existe pas dans le fuseau choisi. Essayez un autre créneau.');
  return instant.toISOString();
 }
