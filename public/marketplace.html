@@ -38,12 +38,53 @@ input:focus,textarea:focus,select:focus{outline:3px solid #8e70e955;border-color
 
 
 #klikLanguageLauncher{background:linear-gradient(110deg,#653bd0,#08a6a0)!important;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)!important;box-shadow:0 7px 22px #49328b55!important}
+
+/* KLIK Marketplace 2.0 — app-like navigation and guided selling */
+:root{--klik-violet:#6338c9;--klik-teal:#079b98;--klik-ink:#211b3d;--klik-soft:#f5f2ff}
+body{background:#f7f8fc;color:var(--klik-ink)}
+header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,calc((100% - 1180px)/2));backdrop-filter:blur(14px)}
+.wrap{padding-top:12px}
+.market-nav{position:sticky;top:64px;z-index:14;display:flex;gap:8px;align-items:center;overflow-x:auto;padding:10px max(14px,calc((100% - 1180px)/2));background:#ffffffed;border-bottom:1px solid #e8e4f4;backdrop-filter:blur(14px);scrollbar-width:none}
+.market-nav::-webkit-scrollbar{display:none}
+.market-nav button{white-space:nowrap;border-radius:999px;padding:10px 16px;background:#f0edfa;color:#49347f;box-shadow:none}
+.market-nav button.active{background:linear-gradient(110deg,#6338c9,#079b98);color:#fff;box-shadow:0 5px 15px #6338c933}
+.market-nav .nav-sell{margin-left:auto;background:linear-gradient(110deg,#6338c9,#079b98);color:#fff}
+#browsePanel,#listingsPanel,#sellerPanel,#accountPanel{scroll-margin-top:135px}
+#browsePanel{margin-top:14px}
+#filters{padding:4px}
+#listings{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.listing.card{padding:10px;border-radius:18px;overflow:hidden}
+.listing.card img{height:clamp(150px,30vw,230px);border-radius:13px;object-fit:cover}
+.listing h3{line-height:1.3}
+.listing .card-actions{flex-wrap:wrap}
+.listing .card-actions button{min-width:0}
+#sellerPanel,#accountPanel{padding:18px;border-radius:22px}
+#listingForm{display:grid;gap:10px}
+.listing-step{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:14px;background:#faf9ff;border:1px solid #ebe5fb;border-radius:17px}
+.listing-step .field{min-width:0;margin:4px 0}
+.listing-step .field.full{grid-column:1/-1}
+.wizard-progress{display:flex;gap:7px;margin:8px 0 14px}
+.wizard-progress span{height:6px;flex:1;border-radius:99px;background:#e6e1f0}
+.wizard-progress span.active{background:linear-gradient(90deg,#6338c9,#08a6a0)}
+.wizard-controls{display:flex;gap:9px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.wizard-controls button{min-width:110px}
+.listing-preview{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;padding:12px;border:1px dashed #b9a9e7;border-radius:15px;background:#fff}
+.listing-preview img{width:76px;height:76px;object-fit:cover;border-radius:11px;background:#f0edf8}
+.listing-preview strong{display:block;overflow-wrap:anywhere}
+.listing-preview small{color:#68738a}
+#mine,#marketOrders{background:#fff;border:1px solid #ebe5fb;border-radius:16px;padding:14px;margin:12px 0}
+#accountPanel h2{margin-top:0}
+.market-empty-note{padding:20px;border:1px dashed #d6cbed;border-radius:15px;background:#fff;color:#6c6481}
+@media(min-width:760px){#listings{grid-template-columns:repeat(3,minmax(0,1fr))}.market-nav{border-radius:0 0 18px 18px}}
+@media(max-width:650px){header{position:sticky;top:0}.market-nav{top:58px;padding:9px 10px}.market-nav .nav-sell{margin-left:0}.wrap{padding:10px 10px calc(90px + env(safe-area-inset-bottom,0px))}.intro{padding:22px 18px}.intro h1{font-size:27px}#listings{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.listing.card{padding:8px}.listing.card img{height:145px}.listing h3{font-size:14px}.listing .price{font-size:17px}.listing .card-actions button{font-size:12px;padding:8px 7px}.listing-step{grid-template-columns:1fr;padding:11px}.listing-step .field.full{grid-column:auto}.market-nav{position:sticky}.wizard-controls button{flex:1}}
+
 </style></head><body>
 <header><a href="/">← KLIK · Votre commerce, plus simple</a><strong>🛍️ Marketplace</strong></header>
 <main class="wrap">
 <section class="intro"><h1>Acheter et vendre avec KLIK</h1><div class="muted">Des articles et services proposés par les boutiques et les particuliers, dans les pays du monde entier. Recherchez par pays et contactez directement les vendeurs.</div></section>
+<nav class="market-nav" aria-label="Navigation Marketplace"><button type="button" class="active" data-market-tab="browse">⌂ Explorer</button><button type="button" data-market-tab="sell" class="nav-sell">＋ Vendre</button><button type="button" data-market-tab="account">▤ Mes ventes & achats</button><button type="button" data-market-tab="favorites">♡ Favoris</button></nav>
 <div id="notice" class="notice hidden" role="status"></div>
-<section class="panel section"><div class="topline"><h2>Explorer les annonces</h2><div class="actions"><button id="allTab" class="secondary">Toutes les annonces</button><button id="favoritesTab" class="secondary">♡ Mes favoris</button></div></div>
+<section id="browsePanel" class="panel section"><div class="topline"><h2>Explorer les annonces</h2><div class="actions"><button id="allTab" class="secondary">Toutes les annonces</button><button id="favoritesTab" class="secondary">♡ Mes favoris</button></div></div>
 <form id="filters" class="filters">
 <input class="wide" id="q" type="search" placeholder="Que recherchez-vous ? (ex. téléphone, canapé…)">
 <select id="category"><option value="">Toutes les catégories</option><option>Électronique</option><option>Mode et accessoires</option><option>Maison</option><option>Véhicules</option><option>Immobilier</option><option>Alimentation</option><option>Services</option><option>Autres</option></select>
@@ -57,14 +98,14 @@ input:focus,textarea:focus,select:focus{outline:3px solid #8e70e955;border-color
 <p class="muted" style="grid-column:1/-1">Pour filtrer par prix minimum ou maximum, indiquez aussi la devise. Sans devise choisie, le tri des prix regroupe les annonces par devise pour éviter les comparaisons trompeuses.</p>
 <button type="submit">Rechercher</button><button type="button" id="resetFilters" class="secondary">Réinitialiser</button>
 </form></section>
-<section class="section"><div class="topline"><h2 id="resultsTitle">Annonces disponibles</h2><button id="refreshBtn" class="secondary">Actualiser</button></div><div id="listings" class="grid"><div class="empty">Chargement des annonces…</div></div></section>
-<section class="panel section"><div class="topline"><h2>Publier une annonce</h2><span class="pill">Validation obligatoire</span></div><p class="muted">Chaque annonce est vérifiée par l’administration avant sa publication. Les vendeurs KLIK peuvent publier au nom de leur boutique ou à titre personnel.</p>
+<section id="listingsPanel" class="section"><div class="topline"><h2 id="resultsTitle">Annonces disponibles</h2><button id="refreshBtn" class="secondary">Actualiser</button></div><div id="listings" class="grid"><div class="empty">Chargement des annonces…</div></div></section>
+<section id="sellerPanel" class="panel section"><div class="topline"><h2>Votre espace vendeur</h2><span class="pill">Validation obligatoire</span></div><p class="muted">Chaque annonce est vérifiée par l’administration avant sa publication. Les vendeurs KLIK peuvent publier au nom de leur boutique ou à titre personnel.</p>
 <div id="loginBox"><div class="row"><div class="field"><label for="identifier">Email ou téléphone KLIK</label><input id="identifier" autocomplete="username"></div><div class="field"><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password"></div></div><button id="loginBtn">Se connecter</button><p class="muted">Vous devez avoir un compte KLIK pour publier et enregistrer vos favoris.</p></div>
 <form id="listingForm" class="hidden">
 <div class="field"><label for="shopChoice">Publier en tant que</label><select id="shopChoice"><option value="">Annonce personnelle</option></select></div>
 <div class="field"><label for="title">Titre de l’annonce</label><input id="title" maxlength="120" required minlength="3" placeholder="Ex. Téléphone Samsung Galaxy"></div>
 <div class="field"><label for="description">Description détaillée</label><textarea id="description" maxlength="2000" required placeholder="Décrivez l’article, ses caractéristiques et les conditions de vente."></textarea></div>
-<div class="row"><div class="field"><label for="categoryCreate">Catégorie</label><select id="categoryCreate"><option>Électronique</option><option>Mode et accessoires</option><option>Maison</option><option>Véhicules</option><option>Immobilier</option><option>Alimentation</option><option>Services</option><option>Autres</option></select></div><div class="field"><label for="conditionCreate">État</label><select id="conditionCreate"><option value="new">Neuf</option><option value="like_new">Comme neuf</option><option value="good">Bon état</option><option value="fair">État correct</option><option value="service">Service</option></select></div></div>
+<div class="row"><div class="field"><label for="categoryCreate">Catégorie</label><select id="categoryCreate" required><option>Électronique</option><option>Mode et accessoires</option><option>Maison</option><option>Véhicules</option><option>Immobilier</option><option>Alimentation</option><option>Services</option><option>Autres</option></select></div><div class="field"><label for="conditionCreate">État</label><select id="conditionCreate"><option value="new">Neuf</option><option value="like_new">Comme neuf</option><option value="good">Bon état</option><option value="fair">État correct</option><option value="service">Service</option></select></div></div>
 <div class="row"><div class="field"><label for="price">Prix</label><input id="price" type="number" min="0" step="0.01" required></div><div class="field"><label for="currency">Devise (code ISO)</label><select id="currency" required aria-label="Devise du prix"><option value="XOF">XOF — Franc CFA BCEAO</option></select></div></div>
 <div class="field"><label for="stockQuantity">Quantité disponible (1 à 10 000)</label><input id="stockQuantity" type="number" min="1" max="10000" step="1" value="1" required></div>
 <div class="field"><label for="countryCreate">Pays de l’annonce</label><select id="countryCreate" required></select></div>
@@ -72,7 +113,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid #8e70e955;border-color
 <div class="field"><label for="location">Ville / quartier</label><input id="location" maxlength="120" required placeholder="Ex. Cotonou, Akpakpa"></div>
 <div class="field"><label for="photo">Photos (jusqu’à 5 images, 5 Mo maximum par fichier)</label><input id="photo" type="file" multiple accept="image/jpeg,image/png,image/webp"></div>
 <button type="submit" id="submitBtn">Envoyer pour validation</button><button type="button" class="secondary" id="logoutBtn">Déconnexion</button></form>
-<div id="mine" class="muted"></div><p id="paymentModeNote" class="muted"></p><div id="marketOrders" class="section"></div></section>
+<p id="paymentModeNote" class="muted"></p></section>
+<section id="accountPanel" class="panel section hidden"><div class="topline"><h2>Mon activité Marketplace</h2><span class="pill">Ventes · Achats · Suivi</span></div><div id="mine" class="muted"></div><div id="marketOrders" class="section"></div></section>
 <section id="adminPanel" class="panel section hidden"><div class="topline"><h2>Administration · Modération</h2><select id="adminStatus" style="max-width:190px"><option value="pending">En attente</option><option value="approved">Approuvées</option><option value="needs_changes">À corriger</option><option value="rejected">Refusées</option><option value="suspended">Suspendues</option></select></div><div id="adminQueue" class="grid"></div></section>
 </main>
 <div id="modalRoot"></div>
@@ -157,5 +199,50 @@ document.addEventListener('click',async e=>{
  const edit=e.target.closest('[data-edit]');if(edit){beginEdit(edit.dataset.edit);return}const del=e.target.closest('[data-delete]');if(del){if(!confirm('Supprimer cette annonce ?'))return;try{await api('/marketplace/listings/'+del.dataset.delete,{method:'DELETE',body:'{}'});say('Annonce supprimée.');await loadMine();await loadPublic()}catch(err){say(err.message)}}});
 document.addEventListener('change',async e=>{const el=e.target.closest('[data-availability]');if(!el)return;try{await api('/marketplace/listings/'+el.dataset.availability+'/availability',{method:'PATCH',body:JSON.stringify({availability:el.value})});say('Disponibilité mise à jour.')}catch(err){say(err.message)}});
 document.addEventListener('click',async e=>{const open=e.target.closest('[data-open]');if(open){openListing(open.dataset.open);return}const favorite=e.target.closest('[data-favorite]');if(favorite){await toggleFavorite(favorite.dataset.favorite);return}const seller=e.target.closest('[data-seller]');if(seller){openSeller(seller.dataset.seller);return}const contact=e.target.closest('[data-contact]');if(contact){if(!currentUser){say('Connectez-vous à KLIK pour contacter ce vendeur.');return}try{const result=await api('/marketplace/listings/'+contact.dataset.contact+'/contact',{method:'POST',body:'{}'});say(result.message)}catch(err){say(err.message)}return}const report=e.target.closest('[data-report]');if(report){const reason=prompt('Pourquoi signalez-vous cette annonce ?');if(reason){try{await api('/marketplace/listings/'+report.dataset.report+'/report',{method:'POST',body:JSON.stringify({reason})});say('Signalement transmis à l’administration.')}catch(err){say(err.message)}}return}const feature=e.target.closest('[data-feature]');if(feature){const enabled=feature.dataset.enabled==='true';const days=enabled?Number(prompt('Durée de mise en avant (1 à 30 jours) :','7')):0;if(enabled&&(!Number.isInteger(days)||days<1||days>30))return;say('Enregistrement de la mise en avant…');try{await api('/admin/marketplace/listings/'+feature.dataset.feature+'/feature',{method:'PATCH',body:JSON.stringify({enabled,days})});say(enabled?'Annonce mise en avant.':'Mise en avant retirée.');await loadAdmin();await loadPublic()}catch(err){say(err.message)}return}const mod=e.target.closest('[data-moderate]');if(mod){const id=mod.dataset.id,status=mod.dataset.moderate,note=$('note-'+id).value;try{await api('/admin/marketplace/listings/'+id+'/moderate',{method:'PATCH',body:JSON.stringify({status,note})});say('Décision enregistrée.');await loadAdmin();await loadPublic()}catch(err){say(err.message)}}});
+
+const MARKET_CATEGORIES=[
+"Véhicules","Locations","Ventes immobilières","Pièces auto","Vélos","Électronique","Électronique et ordinateurs","Téléphones mobiles","Électroménager","Meubles","Maison","Pour la maison","Jardin","Outils","Mode et accessoires","Vêtements et chaussures pour femmes","Vêtements et chaussures pour hommes","Sacs et bagages","Santé et beauté","Sports et activités extérieures","Instruments de musique","Jeux vidéo","Jouets et jeux","Livres, films et musique","Antiquités et objets de collection","Artisanat d’art","Produits pour animaux","Puériculture et enfants","Vide-grenier","Alimentation","Services","Divers","Autres"
+];
+function populateMarketCategories(){
+ const make=(select,first)=>{if(!select)return;const chosen=select.value;select.innerHTML='<option value="">'+first+'</option>'+MARKET_CATEGORIES.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');if(chosen)select.value=chosen};
+ make($('category'),'Toutes les catégories');make($('categoryCreate'),'Choisir une catégorie');
+}
+function setupMarketplaceShell(){
+ const browse=$('browsePanel'),listings=$('listingsPanel'),seller=$('sellerPanel'),account=$('accountPanel'),mine=$('mine'),orders=$('marketOrders');
+ if(!browse||!seller||!account)return;
+ if(mine)account.append(mine);if(orders)account.append(orders);
+ const tabs=[...document.querySelectorAll('[data-market-tab]')];
+ function show(name){
+  const isBrowse=name==='browse'||name==='favorites';
+  browse.classList.toggle('hidden',!isBrowse);listings.classList.toggle('hidden',!isBrowse);
+  seller.classList.toggle('hidden',name!=='sell');account.classList.toggle('hidden',name!=='account');
+  tabs.forEach(t=>t.classList.toggle('active',t.dataset.marketTab===name));
+  if(name==='favorites'){view='favorites';loadFavorites()}
+  if(name==='browse'){view='all';loadPublic()}
+  if(name==='account'&&!currentUser)say('Connectez-vous depuis « Vendre » pour accéder à vos ventes et achats.');
+  window.scrollTo({top:0,behavior:'smooth'});
+ }
+ tabs.forEach(t=>t.addEventListener('click',()=>show(t.dataset.marketTab)));
+ window.klikMarketplaceTab=show;
+ const form=$('listingForm');if(!form)return;
+ const ids=[['shopChoice','title','categoryCreate','conditionCreate'],['description','price','currency','stockQuantity'],['countryCreate','regionCreate','location','photo']];
+ const progress=document.createElement('div');progress.className='wizard-progress';progress.setAttribute('aria-label','Étapes de création');progress.innerHTML='<span class="active"></span><span></span><span></span>';
+ const steps=ids.map((group,i)=>{const box=document.createElement('div');box.className='listing-step';box.dataset.step=String(i);group.forEach(id=>{const field=$(id)?.closest('.field');if(field){if(['description','photo'].includes(id))field.classList.add('full');box.append(field)}});return box});
+ form.insertBefore(progress,form.firstChild);steps.forEach((s,i)=>{const heading=document.createElement('div');heading.className='field full';heading.innerHTML='<strong>'+['Les informations essentielles','Décrivez votre offre et son prix','Où trouver votre annonce ?'][i]+'</strong><span class="muted">'+['Présentez clairement ce que vous proposez.','Donnez les détails utiles et fixez un prix transparent.','Ajoutez les photos et la localisation pour inspirer confiance.'][i]+'</span>';s.prepend(heading);form.insertBefore(s,$('submitBtn'))});
+ const preview=document.createElement('div');preview.className='listing-preview';preview.innerHTML='<img id="listingPreviewImage" alt="Aperçu de votre annonce"><div><small>APERÇU DE VOTRE ANNONCE</small><strong id="listingPreviewTitle">Votre titre apparaîtra ici</strong><span id="listingPreviewMeta" class="muted">Prix · catégorie · ville</span></div>';
+ steps[2].append(preview);
+ const controls=document.createElement('div');controls.className='wizard-controls';controls.innerHTML='<button type="button" class="secondary" id="wizardBack">← Retour</button><span class="muted" id="wizardLabel">Étape 1 sur 3</span><button type="button" id="wizardNext">Continuer →</button>';
+ form.insertBefore(controls,$('submitBtn'));
+ let active=0;
+ function update(){steps.forEach((s,i)=>s.classList.toggle('hidden',i!==active));[...progress.children].forEach((p,i)=>p.classList.toggle('active',i<=active));$('wizardLabel').textContent='Étape '+(active+1)+' sur 3';$('wizardBack').disabled=active===0;$('wizardNext').classList.toggle('hidden',active===2);$('submitBtn').classList.toggle('hidden',active!==2);$('wizardNext').textContent=active===1?'Continuer vers les photos →':'Continuer →';}
+ $('wizardBack').onclick=()=>{if(active>0){active--;update()}};
+ $('wizardNext').onclick=()=>{const required=[...steps[active].querySelectorAll('[required]')];for(const input of required){if(!input.checkValidity()){input.reportValidity();return}}if(active<2){active++;update()}};
+ const updatePreview=()=>{$('listingPreviewTitle').textContent=$('title').value.trim()||'Votre titre apparaîtra ici';const price=$('price').value?money($('price').value,$('currency').value):'Prix à définir';$('listingPreviewMeta').textContent=[price,$('categoryCreate').value,$('location').value].filter(Boolean).join(' · ')||'Prix · catégorie · ville';const file=$('photo').files?.[0];if(file){const url=URL.createObjectURL(file);const img=$('listingPreviewImage');if(img.dataset.objectUrl)URL.revokeObjectURL(img.dataset.objectUrl);img.src=url;img.dataset.objectUrl=url}};
+ ['title','price','currency','categoryCreate','location','photo'].forEach(id=>$(id)?.addEventListener('input',updatePreview));
+ $('photo').addEventListener('change',updatePreview);updatePreview();update();
+ form.addEventListener('submit',()=>{if(active!==2){active=2;update()}});
+}
+
+populateMarketCategories();setupMarketplaceShell();
 loadPaymentConfig();refreshMe();loadPublic();
 </script></body></html>
