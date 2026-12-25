@@ -33,13 +33,13 @@ test('CinetPay remains disabled when test credentials are absent', () => {
   });
 });
 
-test('only a Benin sandbox account can enable the pilot', () => {
+test('legacy generic credentials can enable only the Benin sandbox account', () => {
   withEnv({ CINETPAY_API_KEY: 'sk_test_example', CINETPAY_API_PASSWORD: 'sandbox-password', CINETPAY_ENV: 'sandbox', CINETPAY_COUNTRY_CODE: 'BJ' }, () => {
-    assert.deepEqual(getCinetPayConfig(), { enabled: true, environment: 'sandbox', countryCode: 'BJ' });
+    assert.deepEqual(getCinetPayConfig(), { enabled: true, environment: 'sandbox', countryCode: 'BJ', currency: 'XOF' });
   });
 });
 
-test('production keys and non-Benin merchant accounts are rejected', () => {
+test('production keys and unsupported legacy non-Benin credentials are rejected', () => {
   withEnv({ CINETPAY_API_KEY: 'sk_live_example', CINETPAY_API_PASSWORD: 'secret', CINETPAY_ENV: 'production', CINETPAY_COUNTRY_CODE: 'BJ' }, () => {
     assert.equal(getCinetPayConfig().enabled, false);
   });
