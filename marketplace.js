@@ -804,7 +804,6 @@ async function migrateMarketplace(pool) {
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_request_idx ON klik_marketplace_request_offers(request_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
-    ALTER TABLE klik_marketplace_appointments ADD COLUMN IF NOT EXISTS time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo';
     CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       offer_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_request_offers(id) ON DELETE CASCADE,
@@ -812,6 +811,7 @@ async function migrateMarketplace(pool) {
       buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
       seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
       scheduled_at timestamptz NOT NULL,
+      time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',
       location_label text NOT NULL CHECK(length(location_label) BETWEEN 2 AND 180),
       buyer_note text NOT NULL DEFAULT '' CHECK(length(buyer_note)<=500),
       status text NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','confirmed','declined','cancelled','completed')),
@@ -819,6 +819,7 @@ async function migrateMarketplace(pool) {
       updated_at timestamptz NOT NULL DEFAULT now(),
       CHECK(buyer_id<>seller_id)
     );
+    ALTER TABLE klik_marketplace_appointments ADD COLUMN IF NOT EXISTS time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo';
     CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_buyer_idx ON klik_marketplace_appointments(buyer_id,scheduled_at);
     CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_seller_idx ON klik_marketplace_appointments(seller_id,scheduled_at,status);
     CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
