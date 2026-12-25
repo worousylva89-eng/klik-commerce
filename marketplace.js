@@ -112,6 +112,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       const listing=await client.query("SELECT id,title,currency,owner_id FROM klik_marketplace_listings WHERE id=$1 AND owner_id=$2 AND status='approved' AND availability='available' AND stock_quantity>0 AND deleted_at IS NULL FOR SHARE",[listingId,req.session.userId]);
       if(!listing.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Seuls vos produits approuvés et disponibles peuvent être proposés.'})}
       const offer=await client.query("INSERT INTO klik_marketplace_request_offers(request_id,seller_id,listing_id,price,currency,message,status) VALUES($1,$2,$3,$4,$5,$6,'pending') ON CONFLICT(request_id,seller_id) DO UPDATE SET listing_id=EXCLUDED.listing_id,price=EXCLUDED.price,currency=EXCLUDED.currency,message=EXCLUDED.message,status='pending',created_at=now() RETURNING id,status",[req.params.id,req.session.userId,listingId,price,listing.rows[0].currency,message]);
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_request_offer','Nouvelle proposition pour votre recherche',$3,'/marketplace')",[request.rows[0].buyer_id,req.session.userId,'Un vendeur vous a proposé '+listing.rows[0].title+'. Consultez votre espace Demandes d’achat.']);
       await client.query('COMMIT');res.status(201).json({offer:offer.rows[0],message:'Votre proposition a été envoyée à l’acheteur dans KLIK.'});
     }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace offer create:',e.message);res.status(500).json({error:'Envoi de votre proposition impossible.'})}finally{client.release()}
   });
@@ -121,11 +122,11 @@ function registerMarketplace(app, { pool, auth, rate }) {
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
-      const r=await client.query("SELECT o.id,o.request_id,r.buyer_id,r.status AS request_status FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r",[req.params.offerId,req.params.requestId]);
+      const r=await client.query("SELECT o.id,o.request_id,o.seller_id,r.buyer_id,r.title AS request_title,r.status AS request_status FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r",[req.params.offerId,req.params.requestId]);
       if(!r.rowCount||r.rows[0].buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
       if(r.rows[0].request_status!=='open'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande a déjà été clôturée.'})}
       await client.query("UPDATE klik_marketplace_request_offers SET status=$1,updated_at=now() WHERE id=$2",[status,req.params.offerId]);
-      if(status==='accepted'){await client.query("UPDATE klik_marketplace_requests SET status='fulfilled',updated_at=now() WHERE id=$1",[req.params.requestId]);await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE request_id=$1 AND id<>$2 AND status='pending'",[req.params.requestId,req.params.offerId])}
+      if(status==='accepted'){await client.query("UPDATE klik_marketplace_requests SET status='fulfilled',updated_at=now() WHERE id=$1",[req.params.requestId]);await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE request_id=$1 AND id<>$2 AND status='pending'",[req.params.requestId,req.params.offerId]);await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_request_accepted','Votre proposition a été acceptée',$3,'/marketplace')",[r.rows[0].seller_id,req.session.userId,'Votre proposition pour « '+r.rows[0].request_title+' » a été acceptée.']);}
       await client.query('COMMIT');res.json({ok:true,message:status==='accepted'?'Proposition acceptée. Vous pouvez maintenant ouvrir le produit et passer commande.':'Proposition refusée.'});
     }catch(e){try{await client.query('ROLLBACK')}catch{}res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
   });
