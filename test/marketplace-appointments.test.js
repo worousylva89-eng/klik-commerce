@@ -14,6 +14,7 @@ test('repair appointment workflow is backed by authenticated API and persisted s
 });
 test('buyers can request a service appointment and providers can confirm or decline', () => {
  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+ const server=fs.readFileSync(require.resolve('../marketplace.js'),'utf8');
  assert.match(html,/Choisir un rendez-vous/);
  assert.match(html,/data-book-appointment/);
  assert.match(html,/data-appointment-action/);
