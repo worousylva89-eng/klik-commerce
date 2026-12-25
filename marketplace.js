@@ -1,5 +1,5 @@
 const express = require('express');
-const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly } = require('./marketplace-validation');
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate }) {
@@ -204,6 +204,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       const l=await client.query("SELECT id,owner_id,title,price,currency,availability,stock_quantity,country_code,country_name FROM klik_marketplace_listings WHERE id=$1 AND status='approved' AND deleted_at IS NULL FOR UPDATE",[req.params.id]);
       if(!l.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Annonce introuvable.'});}
       const item=l.rows[0];
+      if(payment==='cinetpay'&&!isCinetPayOrderEligible(item.country_code,item.currency,getCinetPayConfig().enabled)){await client.query('ROLLBACK');return res.status(400).json({error:'Le paiement CinetPay sandbox est réservé aux annonces du Bénin en XOF. Choisissez un autre mode de paiement.'});}
       if(item.owner_id===req.session.userId){await client.query('ROLLBACK');return res.status(400).json({error:'Vous ne pouvez pas commander votre propre annonce.'});}
       if(item.availability!=='available'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette annonce n’est pas disponible.'});}
       if(!Number.isInteger(Number(item.stock_quantity))||quantity>Number(item.stock_quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'Stock insuffisant. Quantité disponible : '+Number(item.stock_quantity||0)+'.'});}
