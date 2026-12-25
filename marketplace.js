@@ -387,7 +387,7 @@ function registerMarketplace(app, { pool, auth, rate }) {
       if(!(allowed[o.status]||[]).includes(status)){await client.query('ROLLBACK');return res.status(409).json({error:'Transition de suivi non autorisée.'})}
       if(status==='cancelled')await client.query("UPDATE klik_marketplace_listings SET stock_quantity=LEAST(10000,stock_quantity+$1),availability=CASE WHEN availability='sold' THEN 'sold' WHEN stock_quantity+$1>0 THEN 'available' ELSE 'reserved' END,updated_at=now() WHERE id=$2",[o.quantity,o.listing_id]);
       if(status==='completed')await client.query("UPDATE klik_marketplace_listings SET availability=CASE WHEN stock_quantity=0 THEN 'sold' ELSE availability END,updated_at=now() WHERE id=$1",[o.listing_id]);
-      const u=await client.query('UPDATE klik_marketplace_orders SET status=$1,tracking_note=COALESCE($2,tracking_note),reservation_expires_at=CASE WHEN $1='pending' THEN reservation_expires_at ELSE NULL END,updated_at=now(),completed_at=CASE WHEN $1=\'completed\' THEN now() ELSE completed_at END WHERE id=$3 RETURNING *',[status,note||null,o.id]);
+      const u=await client.query('UPDATE klik_marketplace_orders SET status=$1,tracking_note=COALESCE($2,tracking_note),reservation_expires_at=CASE WHEN $1=\'pending\' THEN reservation_expires_at ELSE NULL END,updated_at=now(),completed_at=CASE WHEN $1=\'completed\' THEN now() ELSE completed_at END WHERE id=$3 RETURNING *',[status,note||null,o.id]);
       await client.query('COMMIT');res.json({order:u.rows[0]});
     }catch(e){await client.query('ROLLBACK');console.error('Marketplace order update:',e.message);res.status(500).json({error:'Mise à jour de la demande impossible.'})}
     finally{client.release()}
