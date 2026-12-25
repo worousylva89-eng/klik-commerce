@@ -28,3 +28,14 @@ test('delivery dates must be real ISO calendar dates', () => {
   assert.equal(isValidDateOnly('2026-04-31'), false);
   assert.equal(isValidDateOnly('26-04-01'), false);
 });
+
+
+test('CinetPay order eligibility is restricted to enabled Benin XOF pilot', () => {
+  const { isCinetPayOrderEligible } = require('../marketplace-validation');
+  assert.equal(isCinetPayOrderEligible('BJ', 'XOF', true), true);
+  assert.equal(isCinetPayOrderEligible('bj', 'xof', true), true);
+  assert.equal(isCinetPayOrderEligible('BJ', 'EUR', true), false);
+  assert.equal(isCinetPayOrderEligible('FR', 'XOF', true), false);
+  assert.equal(isCinetPayOrderEligible('BJ', 'XOF', false), false);
+  assert.equal(isCinetPayOrderEligible('NG', 'NGN', true), false);
+});
