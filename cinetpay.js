@@ -6,7 +6,6 @@ const CINETPAY_COUNTRY_CURRENCIES = Object.freeze({
   BJ: 'XOF', CI: 'XOF', SN: 'XOF', ML: 'XOF', BF: 'XOF',
   TG: 'XOF', NE: 'XOF', CM: 'XAF', GN: 'GNF', CD: 'CDF'
 });
-const clients = new Map();
 
 function getCinetPayCurrency(countryCode) {
   return CINETPAY_COUNTRY_CURRENCIES[String(countryCode || '').trim().toUpperCase()] || null;
