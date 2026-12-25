@@ -337,6 +337,7 @@ async function openRequestOfferListing(id){
  catch(e){say(e.message)}
 }
 function setupRequestBoard(){
+ fillCurrencies($('requestCurrency'),false,'XOF');
  const country=$('requestCountry');if(country)country.innerHTML=COUNTRY_CODES.map(code=>'<option value="'+code+'" '+(code==='BJ'?'selected':'')+'>'+esc(countryNames.of(code)||code)+'</option>').join('');
  const form=$('requestForm');
  form?.addEventListener('submit',async e=>{
