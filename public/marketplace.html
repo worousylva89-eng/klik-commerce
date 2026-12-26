@@ -175,7 +175,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
    <div class="field"><label for="businessBuilderStage">Où en êtes-vous ?</label><select id="businessBuilderStage" required><option value="idea">Je pars d’une idée et je veux démarrer</option><option value="existing">J’ai déjà une activité et je veux la développer</option></select></div>
    <div id="businessBuilderWorkspaceChoice" class="field hidden"><label for="businessBuilderWorkspaceMode">Comment souhaitez-vous continuer ?</label><select id="businessBuilderWorkspaceMode"><option value="create">Créer un nouvel espace entreprise</option><option value="existing">Continuer dans un espace KLIK existant</option></select></div>
    <div id="businessBuilderExistingWrap" class="field hidden"><label for="businessBuilderExistingOrg">Choisir mon espace existant</label><select id="businessBuilderExistingOrg"></select><small class="muted">Vous retrouverez vos droits actuels. Aucun nouvel espace ne sera créé.</small></div>
-   <div id="businessBuilderAccountGate" class="notice hidden" aria-live="polite">Pour enregistrer votre activité, connectez-vous à votre compte KLIK ci-dessous. Si vous n’avez pas encore de compte, ouvrez l’accueil KLIK pour commencer votre inscription.</div>
+   <div id="businessBuilderAccountGate" class="notice hidden" aria-live="polite">Pour enregistrer votre activité, connectez-vous dans le bloc « Vendre » ci-dessous. Si vous n’avez pas encore de compte, <a href="/">ouvrez l’accueil KLIK pour commencer la création de votre compte</a>, puis revenez à ce parcours.</div>
    <div class="field"><label for="businessBuilderName">Nom de l’entreprise ou du business</label><input id="businessBuilderName" maxlength="120" minlength="2" required placeholder="Ex. Atelier Central"></div>
    <div class="field"><label for="businessBuilderLegalName">Raison sociale (facultatif)</label><input id="businessBuilderLegalName" maxlength="160" placeholder="Nom légal, si déjà enregistré"></div>
    <div class="field"><label for="businessBuilderSector">Secteur d’activité</label><select id="businessBuilderSector" required><option value="">Choisir un secteur</option><option>Commerce et distribution</option><option>Alimentation et restauration</option><option>Agriculture et élevage</option><option>Mode et textile</option><option>Artisanat et fabrication</option><option>Construction et immobilier</option><option>Transport et logistique</option><option>Technologie et numérique</option><option>Services professionnels</option><option>Éducation et formation</option><option>Santé et bien-être</option><option>Autre activité</option></select></div>
@@ -811,7 +811,7 @@ $('closeBusinessBuilder')?.addEventListener('click',()=>{$('businessBuilderPanel
 $('businessBuilderBack')?.addEventListener('click',()=>setBusinessBuilderStep(businessBuilderStep-1));
 $('businessBuilderNext')?.addEventListener('click',()=>{
  const step=document.querySelector('[data-business-step="'+businessBuilderStep+'"]');
- const fields=[...step.querySelectorAll('input[required],select[required]')];
+ const fields=[...step.querySelectorAll('input[required],select[required]')].filter(el=>!el.closest('.field')?.classList.contains('hidden'));
  const invalid=fields.find(el=>!el.checkValidity());if(invalid){invalid.reportValidity();return}
  if(businessBuilderStep===2&&!document.querySelector('input[name="businessGoal"]:checked')){say('Choisissez au moins un objectif pour votre activité.');return}
  setBusinessBuilderStep(businessBuilderStep+1);
