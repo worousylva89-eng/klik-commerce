@@ -25,6 +25,8 @@ test('accepting a supplier offer creates a separate procurement order with quote
   assert.match(source,/INSERT INTO klik_marketplace_procurement_orders\(request_id,offer_id,listing_id,buyer_id,seller_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,delivery_location,region_label,destination_country_code,destination_country_name,needed_by,status\)/);
   assert.match(source,/FOR UPDATE OF o,r,l/);
   assert.match(source,/awaiting_supplier_confirmation/);
+  assert.match(source,/CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_order_events/);
+  assert.match(source,/INSERT INTO klik_marketplace_procurement_order_events/);
   assert.match(source,/ADD COLUMN IF NOT EXISTS delivery_location/);
   assert.match(source,/destination_country_name/);
   assert.match(source,/Aucun paiement n’a été effectué/);
@@ -37,6 +39,8 @@ test('Marketplace UI exposes professional procurement order actions and currency
   assert.match(html,/myProcurementOrdersWrap/);
   assert.match(html,/\/marketplace\/procurement-orders\/mine/);
   assert.match(html,/data-procurement-action/);
+  assert.match(html,/procurement-timeline/);
+  assert.match(html,/Historique/);
   assert.match(html,/ne convertit pas automatiquement les devises/i);
   assert.match(html,/Montant du devis/);
 });
