@@ -246,8 +246,8 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       if(decision==='approved'&&invoice.status!=='matched'){await client.query('ROLLBACK');return res.status(409).json({error:'Seule une facture rapprochée sans écart peut être approuvée.'})}
       if(decision==='void'&&invoice.status==='approved'){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture approuvée ne peut pas être annulée ici.'})}
       if(decision==='approved'&&organizationId){
-        const policy=await client.query('SELECT required_approvals FROM klik_procurement_spend_policies WHERE organization_id=$1 AND currency=$2',[organizationId,invoice.currency]);
-        const required=policy.rowCount?Number(policy.rows[0].required_approvals):1;
+        const policy=await client.query('SELECT approval_threshold,required_approvals FROM klik_procurement_spend_policies WHERE organization_id=$1 AND currency=$2',[organizationId,invoice.currency]);
+        const required=policy.rowCount&&Number(invoice.total_amount)>Number(policy.rows[0].approval_threshold)?Number(policy.rows[0].required_approvals):1;
         await client.query('INSERT INTO klik_procurement_invoice_approvals(invoice_id,organization_id,approver_id) VALUES($1,$2,$3)',[invoice.id,organizationId,req.session.userId]);
         const votes=await client.query('SELECT count(*)::int AS approved FROM klik_procurement_invoice_approvals WHERE invoice_id=$1',[invoice.id]);
         const approvedCount=Number(votes.rows[0].approved);
