@@ -792,10 +792,6 @@ async function migrateMarketplace(pool) {
     ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS needed_by date;
     ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS recurrence text NOT NULL DEFAULT 'one_time' CHECK(recurrence IN ('one_time','weekly','monthly','quarterly'));
     ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS delivery_mode text NOT NULL DEFAULT 'flexible' CHECK(delivery_mode IN ('pickup','delivery','flexible'));
-    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS delivery_fee numeric(14,2) NOT NULL DEFAULT 0 CHECK(delivery_fee>=0);
-    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS lead_time_days integer CHECK(lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365);
-    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS minimum_quantity integer NOT NULL DEFAULT 1 CHECK(minimum_quantity BETWEEN 1 AND 1000000);
-    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS valid_until date;
     CREATE INDEX IF NOT EXISTS klik_marketplace_requests_open_idx ON klik_marketplace_requests(status,created_at DESC) WHERE status='open';
     CREATE INDEX IF NOT EXISTS klik_marketplace_requests_buyer_idx ON klik_marketplace_requests(buyer_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_request_offers (
@@ -813,6 +809,10 @@ async function migrateMarketplace(pool) {
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_seller_idx ON klik_marketplace_request_offers(seller_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_request_offers_request_idx ON klik_marketplace_request_offers(request_id,created_at DESC);
+    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS delivery_fee numeric(14,2) NOT NULL DEFAULT 0 CHECK(delivery_fee>=0);
+    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS lead_time_days integer CHECK(lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365);
+    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS minimum_quantity integer NOT NULL DEFAULT 1 CHECK(minimum_quantity BETWEEN 1 AND 1000000);
+    ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS valid_until date;
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
     CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
