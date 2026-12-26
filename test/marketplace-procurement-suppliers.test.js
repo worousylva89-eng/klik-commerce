@@ -57,3 +57,10 @@ test('supplier dossier migrations are additive and encrypted document bytes stay
   assert.match(source, /ciphertext bytea/);
   assert.doesNotMatch(source.slice(source.indexOf('async function migrateProcurementSupplierDossier'),source.indexOf('function registerProcurementSupplierDossier')), /DROP TABLE|TRUNCATE|DELETE FROM/);
 });
+
+test('editing supplier identity or business details invalidates any prior dossier review', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../marketplace-procurement-suppliers'), 'utf8');
+  const saveRoute = source.slice(source.indexOf("app.put('/api/marketplace/procurement-suppliers/mine'"), source.indexOf("app.post('/api/marketplace/procurement-suppliers/mine/documents'"));
+  assert.match(saveRoute, /status='draft',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL/);
+  assert.doesNotMatch(saveRoute, /ELSE klik_procurement_supplier_profiles\.status/);
+});
