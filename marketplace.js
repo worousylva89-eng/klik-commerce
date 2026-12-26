@@ -4,6 +4,7 @@ const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashN
 const { registerProcurementOrganizations, migrateProcurementOrganizations } = require('./marketplace-procurement-org');
 const { registerProcurementApprovals, migrateProcurementApprovals } = require('./marketplace-procurement-approvals');
 const { registerProcurementSupplierDossier, migrateProcurementSupplierDossier } = require('./marketplace-procurement-suppliers');
+const { registerProcurementDisputes, migrateProcurementDisputes } = require('./marketplace-procurement-disputes');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -29,6 +30,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   }
 
   registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
+  registerProcurementDisputes(app, { pool, auth, notifyUser });
 
   function cleanText(value, max) {
     return String(value ?? '').trim().slice(0, max);
@@ -1208,6 +1210,7 @@ async function migrateMarketplace(pool) {
   await migrateProcurementOrganizations(pool);
   await migrateProcurementApprovals(pool);
   await migrateProcurementSupplierDossier(pool);
+  await migrateProcurementDisputes(pool);
 }
 
 async function expireMarketplaceReservations(pool) {
