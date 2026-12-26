@@ -155,7 +155,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     const invoiceDate=cleanText(req.body.invoice_date,10),dueDate=cleanText(req.body.due_date,10);
     const invoiceQuantity=Number(req.body.invoice_quantity),subtotal=Number(req.body.subtotal),taxAmount=Number(req.body.tax_amount||0),additionalFees=Number(req.body.additional_fees||0);
     const currency=cleanText(req.body.currency,3).toUpperCase(),supplierNote=cleanText(req.body.supplier_note,500);
-    const validMoney=v=>Number.isFinite(v)&&v>=0&&v<=999999999999.99&&Math.round(v*100)===v*100;
+    const validMoney=v=>Number.isFinite(v)&&v>=0&&v<=999999999999.99&&Math.abs(v*100-Math.round(v*100))<1e-7;
     if(invoiceNumber.length<1||normalizedNumber.length<1||!isValidDateOnly(invoiceDate)||!invoiceDate||!isValidDateOnly(dueDate)||!Number.isSafeInteger(invoiceQuantity)||invoiceQuantity<1||invoiceQuantity>1000000||![subtotal,taxAmount,additionalFees].every(validMoney)||! /^[A-Z]{3}$/.test(currency)||supplierNote.length>500)return res.status(400).json({error:'Vérifiez le numéro, les dates, la quantité, les montants et la devise de la facture.'});
     if(dueDate&&dueDate<invoiceDate)return res.status(400).json({error:'La date d’échéance ne peut pas précéder la date de facture.'});
     const totalAmount=Math.round((subtotal+taxAmount+additionalFees)*100)/100;
