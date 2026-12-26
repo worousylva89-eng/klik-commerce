@@ -173,6 +173,9 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
   <div class="business-builder-step" data-business-step="1">
    <h3>1. Présentez votre projet</h3>
    <div class="field"><label for="businessBuilderStage">Où en êtes-vous ?</label><select id="businessBuilderStage" required><option value="idea">Je pars d’une idée et je veux démarrer</option><option value="existing">J’ai déjà une activité et je veux la développer</option></select></div>
+   <div id="businessBuilderWorkspaceChoice" class="field hidden"><label for="businessBuilderWorkspaceMode">Comment souhaitez-vous continuer ?</label><select id="businessBuilderWorkspaceMode"><option value="create">Créer un nouvel espace entreprise</option><option value="existing">Continuer dans un espace KLIK existant</option></select></div>
+   <div id="businessBuilderExistingWrap" class="field hidden"><label for="businessBuilderExistingOrg">Choisir mon espace existant</label><select id="businessBuilderExistingOrg"></select><small class="muted">Vous retrouverez vos droits actuels. Aucun nouvel espace ne sera créé.</small></div>
+   <div id="businessBuilderAccountGate" class="notice hidden" aria-live="polite">Pour enregistrer votre activité, connectez-vous à votre compte KLIK ci-dessous. Si vous n’avez pas encore de compte, ouvrez l’accueil KLIK pour commencer votre inscription.</div>
    <div class="field"><label for="businessBuilderName">Nom de l’entreprise ou du business</label><input id="businessBuilderName" maxlength="120" minlength="2" required placeholder="Ex. Atelier Central"></div>
    <div class="field"><label for="businessBuilderLegalName">Raison sociale (facultatif)</label><input id="businessBuilderLegalName" maxlength="160" placeholder="Nom légal, si déjà enregistré"></div>
    <div class="field"><label for="businessBuilderSector">Secteur d’activité</label><select id="businessBuilderSector" required><option value="">Choisir un secteur</option><option>Commerce et distribution</option><option>Alimentation et restauration</option><option>Agriculture et élevage</option><option>Mode et textile</option><option>Artisanat et fabrication</option><option>Construction et immobilier</option><option>Transport et logistique</option><option>Technologie et numérique</option><option>Services professionnels</option><option>Éducation et formation</option><option>Santé et bien-être</option><option>Autre activité</option></select></div>
@@ -193,7 +196,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
   <div class="business-builder-step hidden" data-business-step="3">
    <h3>3. Vérifiez avant de créer votre espace</h3>
    <div id="businessBuilderSummary" class="notice" aria-live="polite">Votre récapitulatif apparaîtra ici.</div>
-   <p class="muted">La création ouvre un espace entreprise privé dans KLIK et vous donne le rôle de propriétaire. Elle ne constitue pas une immatriculation légale et ne publie rien automatiquement.</p>
+   <p class="muted">La création ouvre un espace entreprise privé dans KLIK et vous donne le rôle de propriétaire. Si vous choisissez un espace existant, vos droits actuels sont conservés. Cette démarche ne constitue pas une immatriculation légale et ne publie rien automatiquement.</p>
   </div>
   <div class="wizard-controls"><button type="button" class="secondary" id="businessBuilderBack" disabled>Retour</button><span class="muted" id="businessBuilderStepLabel">Étape 1 sur 3</span><button type="button" id="businessBuilderNext">Continuer</button><button type="submit" id="businessBuilderCreate" class="hidden">Créer mon espace entreprise</button></div>
  </form>
@@ -771,14 +774,38 @@ function renderBusinessBuilderSummary(){
  const name=$('businessBuilderName').value.trim(),legal=$('businessBuilderLegalName').value.trim();
  const sector=$('businessBuilderSector').value,country=$('businessBuilderCountry').selectedOptions[0]?.textContent||'';
  const stage=$('businessBuilderStage').value;
+ const useExisting=$('businessBuilderWorkspaceMode')?.value==='existing';
+ const selectedOrg=procurementOrganizations.find(o=>o.id===$('businessBuilderExistingOrg')?.value);
+ if(useExisting&&selectedOrg){$('businessBuilderSummary').innerHTML='<b>'+esc(selectedOrg.name)+'</b><br>Espace KLIK existant · Rôle : '+esc(selectedOrg.role)+'<br><br>Vous poursuivrez dans cet espace sans créer de doublon.';return;}
+
  const goals=[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>({shop:'Boutique et catalogue',sales:'Développement des ventes',suppliers:'Recherche de fournisseurs',procurement:'Approvisionnement professionnel',team:'Collaborateurs et validations'}[el.value]));
  $('businessBuilderSummary').innerHTML='<b>'+esc(name)+'</b><br>'+esc(sector)+' · '+esc(country)+'<br>'+esc(stage==='idea'?'Projet à démarrer':'Activité existante à développer')+(legal?'<br>Raison sociale : '+esc(legal):'')+'<br><br><b>Vos priorités</b><ul>'+goals.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
 }
-function openBusinessBuilder(){
+async function openBusinessBuilder(){
  const panel=$('businessBuilderPanel');if(!panel)return;
- panel.classList.remove('hidden');$('businessBuilderResult').classList.add('hidden');$('businessBuilderForm').classList.remove('hidden');
+ panel.classList.remove('hidden');$('businessBuilderResult').classList.add('hidden');$('businessBuilderForm').classList.remove('hidden');$('businessBuilderAccountGate').classList.add('hidden');
+ $('businessBuilderWorkspaceChoice').classList.add('hidden');$('businessBuilderExistingWrap').classList.add('hidden');
+ if(currentUser){
+  try{
+   const d=await api('/marketplace/procurement-organizations/mine');procurementOrganizations=d.organizations||[];
+   if(procurementOrganizations.length){
+    $('businessBuilderWorkspaceChoice').classList.remove('hidden');
+    $('businessBuilderExistingOrg').innerHTML=procurementOrganizations.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name)+' · '+esc(o.role)+'</option>').join('');
+   }
+  }catch(error){say('Impossible de vérifier vos espaces existants : '+error.message);}
+ }
+ updateBusinessBuilderWorkspaceMode();
  setBusinessBuilderStep(1);panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
+function updateBusinessBuilderWorkspaceMode(){
+ const existing=$('businessBuilderWorkspaceMode')?.value==='existing';
+ $('businessBuilderExistingWrap')?.classList.toggle('hidden',!existing);
+ $('businessBuilderName').closest('.field').classList.toggle('hidden',existing);
+ $('businessBuilderLegalName').closest('.field').classList.toggle('hidden',existing);
+ $('businessBuilderSector').closest('.field').classList.toggle('hidden',existing);
+ $('businessBuilderCountry').closest('.field').classList.toggle('hidden',existing);
+}
+$('businessBuilderWorkspaceMode')?.addEventListener('change',updateBusinessBuilderWorkspaceMode);
 $('openBusinessBuilder')?.addEventListener('click',openBusinessBuilder);
 $('closeBusinessBuilder')?.addEventListener('click',()=>{$('businessBuilderPanel').classList.add('hidden')});
 $('businessBuilderBack')?.addEventListener('click',()=>setBusinessBuilderStep(businessBuilderStep-1));
@@ -793,20 +820,27 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
  event.preventDefault();
  if(businessBuilderStep!==3)return;
  if(!currentUser){
-  say('Connectez-vous à votre compte KLIK pour créer et sauvegarder votre espace entreprise. Si vous débutez, créez d’abord votre compte KLIK.');
-  $('businessBuilderPanel').classList.add('hidden');if(window.klikMarketplaceTab)window.klikMarketplaceTab('sell');
-  $('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'});$('identifier')?.focus();return;
+  $('businessBuilderAccountGate').classList.remove('hidden');
+  say('Connectez-vous ou créez d’abord un compte KLIK pour enregistrer votre parcours.');
+  $('sellerPanel')?.classList.remove('hidden');$('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'});$('identifier')?.focus();return;
  }
- const button=$('businessBuilderCreate');button.disabled=true;button.textContent='Création en cours…';
+ const button=$('businessBuilderCreate');button.disabled=true;button.textContent=$('businessBuilderWorkspaceMode')?.value==='existing'?'Ouverture…':'Création en cours…';
  try{
-  const payload={name:$('businessBuilderName').value.trim(),legal_name:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country_code:$('businessBuilderCountry').value};
-  const created=await api('/marketplace/procurement-organizations',{method:'POST',body:JSON.stringify(payload)});
+  let org;
+  if($('businessBuilderWorkspaceMode')?.value==='existing'){
+   org=procurementOrganizations.find(o=>o.id===$('businessBuilderExistingOrg').value);
+   if(!org)throw Error('Choisissez un espace entreprise existant valide.');
+  }else{
+   const payload={name:$('businessBuilderName').value.trim(),legal_name:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country_code:$('businessBuilderCountry').value};
+   const created=await api('/marketplace/procurement-organizations',{method:'POST',body:JSON.stringify(payload)});
+   org=created.organization;
+  }
   await loadProcurementOrganizations();
-  const org=created.organization;
   $('businessBuilderForm').classList.add('hidden');
   const goals=[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value);
   $('businessBuilderResult').classList.remove('hidden');
-  $('businessBuilderResult').innerHTML='<div class="notice"><h3>Votre espace entreprise est créé !</h3><p><b>'+esc(org.name)+'</b> est maintenant enregistré dans KLIK. Vous en êtes le propriétaire.</p><p>Vous pouvez maintenant construire votre présence commerciale, organiser vos achats et inviter des collaborateurs selon les outils disponibles.</p></div><div class="business-builder-result-actions"><button type="button" id="businessBuilderGoSell">Publier mes produits ou services</button><button type="button" class="secondary" id="businessBuilderGoProcurement">Organiser mes achats</button><button type="button" class="secondary" id="businessBuilderGoAccount">Voir mon activité</button></div><p class="muted">Vos priorités sélectionnées : '+(goals.length?goals.map(x=>esc(({shop:'boutique',sales:'ventes',suppliers:'fournisseurs',procurement:'approvisionnement',team:'collaborateurs'}[x]||x))).join(' · '):'à définir')+'. Elles servent de repère pour votre parcours ; aucun service externe ni paiement n’a été activé.</p>';
+  const reused=$('businessBuilderWorkspaceMode')?.value==='existing';
+  $('businessBuilderResult').innerHTML='<div class="notice"><h3>'+(reused?'Vous êtes de retour dans votre espace entreprise !':'Votre espace entreprise est créé !')+'</h3><p><b>'+esc(org.name)+'</b> est disponible dans KLIK. '+(reused?'Vos accès et votre rôle existants sont conservés.':'Vous en êtes le propriétaire.')+'</p><p><b>Votre première activité commence maintenant.</b> Choisissez une action concrète : présenter votre première offre, rechercher un fournisseur ou organiser vos achats professionnels.</p><ol><li>Préparez une offre claire avec description, prix et photos.</li><li>Envoyez-la à la validation KLIK avant publication.</li><li>Suivez les demandes et commandes depuis votre activité.</li></ol></div><div class="business-builder-result-actions"><button type="button" id="businessBuilderGoSell">Préparer ma première annonce</button><button type="button" class="secondary" id="businessBuilderGoProcurement">Trouver des fournisseurs / organiser mes achats</button><button type="button" class="secondary" id="businessBuilderGoAccount">Voir mon activité</button></div><p class="muted">Vos priorités sélectionnées : '+(goals.length?goals.map(x=>esc(({shop:'boutique',sales:'ventes',suppliers:'fournisseurs',procurement:'approvisionnement',team:'collaborateurs'}[x]||x))).join(' · '):'à définir')+'. Elles servent de repère pour votre parcours ; aucun service externe ni paiement n’a été activé.</p>';
   $('businessBuilderGoSell').addEventListener('click',()=>{window.klikMarketplaceTab?.('sell');$('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'})});
   $('businessBuilderGoProcurement').addEventListener('click',()=>{window.klikMarketplaceTab?.('requests');$('procurementOrgPanel')?.scrollIntoView({behavior:'smooth',block:'start'})});
   $('businessBuilderGoAccount').addEventListener('click',()=>{window.klikMarketplaceTab?.('account');$('accountPanel')?.scrollIntoView({behavior:'smooth',block:'start'})});
