@@ -69,6 +69,8 @@ test('Marketplace UI exposes professional procurement order actions and currency
   assert.match(html,/available_quantity:Number/);
   assert.match(html,/Total estimé/);
   assert.match(html,/overBudget/);
+  assert.match(html,/supplier_shop_name/);
+  assert.match(html,/Fournisseur :/);
   assert.match(html,/dépasse le budget maximum/);
   assert.match(html,/procurement-timeline/);
   assert.match(html,/Historique/);
