@@ -4,6 +4,9 @@ const MAX_APPROVALS = 5;
 
 async function migrateProcurementApprovals(pool) {
   await pool.query(`
+    ALTER TABLE klik_marketplace_procurement_orders
+      ADD COLUMN IF NOT EXISTS organization_id uuid REFERENCES klik_procurement_organizations(id) ON DELETE RESTRICT;
+    UPDATE klik_marketplace_procurement_orders p SET organization_id=r.organization_id FROM klik_marketplace_requests r WHERE r.id=p.request_id AND p.organization_id IS NULL AND r.organization_id IS NOT NULL;
     ALTER TABLE klik_marketplace_requests
       ADD COLUMN IF NOT EXISTS organization_id uuid REFERENCES klik_procurement_organizations(id) ON DELETE RESTRICT,
       ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'not_required',
