@@ -106,3 +106,22 @@ test('professional purchase order receives a unique reference and is private to 
   assert.match(html,/Imprimer le bon de commande/);
   assert.match(html,/Enregistrer en PDF/);
 });
+
+test('partial procurement receipts validate quantities and require an auditable note for gaps', () => {
+  const { isValidProcurementReceipt } = require('../marketplace-validation');
+  assert.equal(isValidProcurementReceipt(20,0,8,8,0,0,'Motif livraison partielle'),true);
+  assert.equal(isValidProcurementReceipt(20,8,12,10,2,0,'Deux unités endommagées'),true);
+  assert.equal(isValidProcurementReceipt(20,0,8,8,0,0,''),false);
+  assert.equal(isValidProcurementReceipt(20,0,8,7,0,0,'Partiel'),false);
+  assert.equal(isValidProcurementReceipt(20,0,8,7,1,0,'Dommage constaté'),true);
+  assert.equal(isValidProcurementReceipt(20,15,6,6,0,0,'Complément'),false);
+  assert.equal(isValidProcurementReceipt(20,0,1.5,1.5,0,0,'Motif'),false);
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_receipts/);
+  assert.match(source,/app\.post\('\/api\/marketplace\/procurement-orders\/:id\/receipts'/);
+  assert.match(source,/order\.buyer_id!==req\.session\.userId/);
+  assert.match(source,/WHERE procurement_order_id=\$1 FOR UPDATE/);
+  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/data-procurement-receipt/);
+  assert.match(html,/Réceptions enregistrées/);
+});
