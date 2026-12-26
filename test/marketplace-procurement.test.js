@@ -125,3 +125,25 @@ test('partial procurement receipts validate quantities and require an auditable 
   assert.match(html,/data-procurement-receipt/);
   assert.match(html,/Réceptions enregistrées/);
 });
+
+
+test('supplier invoices are unique, private, auditable and reconciled against accepted receipts', () => {
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoices/);
+  assert.match(source,/klik_marketplace_procurement_invoice_number_idx/);
+  assert.match(source,/invoice_number_normalized/);
+  assert.match(source,/CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoice_events/);
+  assert.match(source,/app\.post\('\/api\/marketplace\/procurement-orders\/:id\/invoices'/);
+  assert.match(source,/app\.get\('\/api\/marketplace\/procurement-invoices\/mine'/);
+  assert.match(source,/app\.patch\('\/api\/marketplace\/procurement-invoices\/:id\/review'/);
+  assert.match(source,/order\.seller_id!==req\.session\.userId/);
+  assert.match(source,/invoice\.buyer_id!==req\.session\.userId/);
+  assert.match(source,/sum\(accepted_quantity\)/);
+  assert.match(source,/expectedSubtotal/);
+  assert.match(source,/currency_matches/);
+  assert.match(source,/amount_matches/);
+  assert.match(source,/quantity_received/);
+  assert.match(source,/decision==='approved'&&invoice\.status!=='matched'/);
+  assert.match(source,/Aucun paiement n’a été effectué/);
+  assert.match(source,/Cache-Control','private, no-store/);
+});
