@@ -243,6 +243,26 @@ const $=id=>document.getElementById(id);let currentUser=null,view='all',lastList
 function say(message){$('notice').textContent=message;$('notice').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
 async function loadPaymentConfig(){try{const d=await api('/marketplace/payments/config');cinetPayEnabledCountries=new Map((d.countries||[]).filter(x=>x.enabled===true).map(x=>[x.countryCode,x.currency]));$('paymentModeNote').textContent=cinetPayEnabledCountries.size?'CinetPay est disponible en mode SANDBOX pour les pays configurés : '+[...cinetPayEnabledCountries.keys()].join(', ')+'. Aucun argent réel ne sera encaissé et les reversements aux vendeurs ne sont pas activés.':'Paiement en ligne indisponible pour le moment. Les autres modes de paiement restent disponibles.'}catch{cinetPayEnabledCountries=new Map();$('paymentModeNote').textContent='Paiement en ligne indisponible pour le moment.'}}
 async function api(path,options={}){const response=await fetch('/api'+path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Error(data.error||'Erreur serveur');return data}
+
+let procurementOrganizations=[];
+async function loadProcurementOrganizations(){
+ if(!currentUser)return;
+ const list=$('procurementOrgList'),select=$('requestOrganizationId');if(!list)return;
+ try{
+  const d=await api('/marketplace/procurement-organizations/mine');procurementOrganizations=d.organizations||[];
+  list.innerHTML=procurementOrganizations.length?procurementOrganizations.map(o=>'<article class="request-card"><div class="topline"><div><b>'+esc(o.name)+'</b><div class="muted">'+esc(o.sector||'Secteur non renseigné')+' · '+esc(o.country_code)+' · Rôle : '+esc(o.role)+'</div></div><span class="pill">Espace PME</span></div><div class="request-offer-actions"><button type="button" class="secondary" data-procurement-org-action="members" data-org-id="'+esc(o.id)+'">Collaborateurs</button>'+(['owner','approver'].includes(o.role)?'<button type="button" class="secondary" data-procurement-org-action="approvals" data-org-id="'+esc(o.id)+'">Validations à traiter</button>':'')+(o.role==='owner'?'<button type="button" class="secondary" data-procurement-org-action="invite" data-org-id="'+esc(o.id)+'">Inviter</button><button type="button" class="secondary" data-procurement-org-action="policy" data-org-id="'+esc(o.id)+'">Règles de dépenses</button>':'')+'</div></article>').join(''):'<p class="muted">Aucun espace entreprise. Créez-en un pour rattacher les achats de votre PME et gérer les validations.</p>';
+  if(select){const old=select.value;select.innerHTML='<option value="">Demande professionnelle sans espace collaboratif</option>'+procurementOrganizations.filter(o=>['owner','requester'].includes(o.role)).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name)+' · '+esc(o.role)+'</option>').join('');if(procurementOrganizations.some(o=>o.id===old&&['owner','requester'].includes(o.role)))select.value=old}
+ }catch(e){list.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
+}
+async function showProcurementApprovals(orgId){
+ const root=$('procurementPendingApprovals');if(!root)return;root.innerHTML='<p class="muted">Chargement des demandes à valider…</p>';
+ try{const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/pending-approvals');root.innerHTML='<h4>Demandes en attente de validation</h4>'+(d.requests||[]).map(r=>'<article class="request-card"><b>'+esc(r.title)+'</b><p class="muted">Demandeur : '+esc(r.requester_name)+' · '+Number(r.quantity)+' · Budget : '+(r.budget_max===null?'Non indiqué':money(r.budget_max,r.currency))+'</p><p class="muted">Validations : '+Number(r.approvals_count)+' / '+Number(r.required_approvals)+(r.already_voted?' · Vous avez déjà voté':'')+'</p>'+(!r.already_voted?'<div class="request-offer-actions"><button type="button" data-approval-decision="approved" data-request-id="'+esc(r.id)+'" data-org-id="'+esc(orgId)+'">Approuver</button><button type="button" class="danger" data-approval-decision="rejected" data-request-id="'+esc(r.id)+'" data-org-id="'+esc(orgId)+'">Refuser</button></div>':'')+'</article>').join('')||'<p class="muted">Aucune demande en attente.</p>'}catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
+}
+async function showProcurementMembers(orgId){
+ const root=$('procurementOrgActions');if(!root)return;
+ try{const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/members');root.innerHTML='<h4>Collaborateurs</h4>'+(d.members||[]).map(m=>'<div class="mine-row"><b>'+esc(m.display_name||m.email||'Collaborateur')+'</b> · '+esc(m.role)+' <small class="muted">'+esc(m.email||'')+'</small></div>').join('')||'<p class="muted">Aucun collaborateur.</p>'}catch(e){root.textContent=e.message}
+}
+
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const uiLocale=(navigator.languages&&navigator.languages[0])||navigator.language||'en-US';function money(n,c){try{return new Intl.NumberFormat(uiLocale,{style:'currency',currency:String(c||'XOF').toUpperCase(),maximumFractionDigits:2}).format(Number(n)||0)}catch{return new Intl.NumberFormat(uiLocale).format(Number(n)||0)+' '+c}}function firstImage(x){return (Array.isArray(x.image_gallery)&&x.image_gallery[0])||x.image_data||null}function galleryHtml(x){const imgs=Array.isArray(x.image_gallery)&&x.image_gallery.length?x.image_gallery:(x.image_data?[x.image_data]:[]);return imgs.length?'<div class="gallery-strip">'+imgs.map(src=>'<img src="'+src+'" alt="'+esc(x.title)+'">').join('')+'</div>':''} function requestGalleryHtml(r){const imgs=Array.isArray(r.image_gallery)&&r.image_gallery.length?r.image_gallery:(r.image_data?[r.image_data]:[]);return imgs.length?'<div class="gallery-strip request-gallery">'+imgs.map(src=>'<img src="'+esc(src)+'" alt="Photo de référence : '+esc(r.title)+'" loading="lazy">').join('')+'</div>':''}
 const conditionNames={new:'Neuf',like_new:'Comme neuf',good:'Bon état',fair:'État correct',service:'Service'},availabilityNames={available:'Disponible',reserved:'Réservé',sold:'Vendu'};
@@ -469,8 +489,8 @@ function setupRequestBoard(){
   const btn=$('publishRequest');btn.disabled=true;btn.textContent='Publication…';
   try{
    const code=country.value;
-   const d=await api('/marketplace/requests',{method:'POST',body:JSON.stringify({title:$('requestTitle').value.trim(),description:$('requestDescription').value.trim(),image_data:requestReferenceImages[0]||null,images_data:requestReferenceImages,category:$('requestCategory').value.trim(),condition_preference:$('requestCondition').value,quantity:Number($('requestQuantity').value),budget_max:$('requestBudget').value,currency:$('requestCurrency').value,country_code:code,country_name:countryNames.of(code)||code,region_label:$('requestRegion').value.trim(),location_label:$('requestLocation').value.trim(),buyer_kind:$('requestBuyerKind').value,organization_name:$('requestOrganization').value.trim(),business_sector:$('requestSector').value.trim(),unit_label:$('requestUnit').value.trim()||'unité',needed_by:$('requestNeededBy').value,recurrence:$('requestRecurrence').value,delivery_mode:$('requestDeliveryMode').value})});
-   form.reset();requestReferenceImages=[];if(preview){preview.innerHTML='';preview.classList.add('hidden')}country.value='BJ';$('requestQuantity').value='1';$('requestCurrency').value='XOF';$('requestBuyerKind').value='individual';$('requestOrganization').value='';$('requestSector').value='';$('requestUnit').value='unité';$('requestRecurrence').value='one_time';$('requestDeliveryMode').value='flexible';say(d.message);await loadRequestFeed();await loadMyRequests();
+   const d=await api('/marketplace/requests',{method:'POST',body:JSON.stringify({title:$('requestTitle').value.trim(),description:$('requestDescription').value.trim(),image_data:requestReferenceImages[0]||null,images_data:requestReferenceImages,category:$('requestCategory').value.trim(),condition_preference:$('requestCondition').value,quantity:Number($('requestQuantity').value),budget_max:$('requestBudget').value,currency:$('requestCurrency').value,country_code:code,country_name:countryNames.of(code)||code,region_label:$('requestRegion').value.trim(),location_label:$('requestLocation').value.trim(),buyer_kind:$('requestBuyerKind').value,organization_id:$('requestOrganizationId').value||null,organization_name:$('requestOrganization').value.trim(),business_sector:$('requestSector').value.trim(),unit_label:$('requestUnit').value.trim()||'unité',needed_by:$('requestNeededBy').value,recurrence:$('requestRecurrence').value,delivery_mode:$('requestDeliveryMode').value})});
+   form.reset();requestReferenceImages=[];if(preview){preview.innerHTML='';preview.classList.add('hidden')}country.value='BJ';$('requestQuantity').value='1';$('requestCurrency').value='XOF';$('requestBuyerKind').value='individual';$('requestOrganization').value='';$('requestSector').value='';$('requestOrganizationId').value='';$('requestUnit').value='unité';$('requestRecurrence').value='one_time';$('requestDeliveryMode').value='flexible';say(d.message);await loadRequestFeed();await loadMyRequests();
   }catch(err){say(err.message)}finally{btn.disabled=false;btn.textContent='Publier ma recherche'}
  });
  $('refreshRequests')?.addEventListener('click',()=>{loadRequestFeed();loadMyRequests()});
@@ -573,6 +593,38 @@ function populateMarketCategories(){
  make($('category'),'Toutes les catégories');make($('categoryCreate'),'Choisir une catégorie');
 }
 document.addEventListener('click',event=>{const chip=event.target.closest('[data-market-category]');if(!chip)return;const category=chip.dataset.marketCategory||'';$('category').value=category;document.querySelectorAll('[data-market-category]').forEach(el=>el.classList.toggle('active',el===chip));$('filters').requestSubmit()});
+
+$('createProcurementOrg')?.addEventListener('click',async()=>{
+ const name=$('newProcurementOrgName').value.trim(),sector=$('newProcurementOrgSector').value.trim(),country=$('newProcurementOrgCountry').value;
+ if(name.length<2){say('Indiquez le nom de votre entreprise.');return}
+ try{await api('/marketplace/procurement-organizations',{method:'POST',body:JSON.stringify({name,sector,country_code:country})});$('newProcurementOrgName').value='';$('newProcurementOrgSector').value='';say('Espace entreprise créé. Vous en êtes le propriétaire.');await loadProcurementOrganizations()}catch(e){say(e.message)}
+});
+$('refreshProcurementOrgs')?.addEventListener('click',loadProcurementOrganizations);
+document.addEventListener('click',async event=>{
+ const action=event.target.closest('[data-procurement-org-action]');
+ if(action){const id=action.dataset.orgId;try{
+  if(action.dataset.procurementOrgAction==='members')await showProcurementMembers(id);
+  if(action.dataset.procurementOrgAction==='approvals')await showProcurementApprovals(id);
+  if(action.dataset.procurementOrgAction==='invite'){
+   const email=prompt('Adresse e-mail du collaborateur à inviter :');if(!email)return;
+   const role=prompt('Rôle : requester (demandeur), approver (approbateur) ou viewer (lecteur).','requester');if(!role)return;
+   const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(id)+'/invitations',{method:'POST',body:JSON.stringify({email,role})});
+   const root=$('procurementOrgActions');root.innerHTML='<div class="notice"><b>Invitation créée · valable 7 jours</b><p>Transmettez ce jeton uniquement au collaborateur invité. Il devra être connecté avec l’adresse e-mail invitée.</p><textarea id="newProcurementInviteToken" readonly>'+esc(d.invitation_token)+'</textarea><button type="button" id="copyProcurementInviteToken">Copier le jeton</button></div>';
+   $('copyProcurementInviteToken')?.addEventListener('click',()=>navigator.clipboard?.writeText($('newProcurementInviteToken').value).then(()=>say('Jeton copié.')));
+  }
+  if(action.dataset.procurementOrgAction==='policy'){
+   const currency=(prompt('Devise de la règle (ex. XOF, EUR, USD) :','XOF')||'').trim().toUpperCase();if(!currency)return;
+   const threshold=prompt('Montant maximum sans approbation dans cette devise :','0');if(threshold===null)return;
+   const approvals=prompt('Nombre d’approbations nécessaires au-dessus du seuil (1 à 5) :','1');if(approvals===null)return;
+   await api('/marketplace/procurement-organizations/'+encodeURIComponent(id)+'/spend-policies',{method:'PUT',body:JSON.stringify({currency,approval_threshold:Number(threshold),required_approvals:Number(approvals)})});say('Règle de dépense enregistrée. Les demandes supérieures au seuil devront être approuvées.');await loadProcurementOrganizations();
+  }
+ }catch(e){say(e.message)}return}
+ const vote=event.target.closest('[data-approval-decision]');
+ if(vote){let note='';if(vote.dataset.approvalDecision==='rejected'){note=prompt('Motif obligatoire du refus (5 caractères minimum) :','');if(!note||note.trim().length<5)return}
+  try{const d=await api('/marketplace/requests/'+encodeURIComponent(vote.dataset.requestId)+'/approval',{method:'POST',body:JSON.stringify({decision:vote.dataset.approvalDecision,note})});say(d.published?'Demande validée et publiée aux fournisseurs.':d.approval_status==='rejected'?'Demande refusée.':'Votre approbation est enregistrée. D’autres approbations sont nécessaires.');await showProcurementApprovals(vote.dataset.orgId);await loadMyRequests();await loadRequestFeed()}catch(e){say(e.message)}
+ }
+});
+
 function setupMarketplaceShell(){
  const browse=$('browsePanel'),listings=$('listingsPanel'),seller=$('sellerPanel'),account=$('accountPanel'),mine=$('mine'),orders=$('marketOrders');
  if(!browse||!seller||!account)return;
@@ -584,7 +636,7 @@ function setupMarketplaceShell(){
   seller.classList.toggle('hidden',name!=='sell');account.classList.toggle('hidden',name!=='account');
   tabs.forEach(t=>t.classList.toggle('active',t.dataset.marketTab===name));
   if(name==='favorites'){view='favorites';loadFavorites()}
-  if(name==='requests'){loadRequestFeed();if(currentUser)loadMyRequests();$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
+  if(name==='requests'){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
   if(name==='browse'){view='all';loadPublic()}
   if(name==='account'&&!currentUser)say('Connectez-vous depuis « Vendre » pour accéder à vos ventes et achats.');
   window.scrollTo({top:0,behavior:'smooth'});
