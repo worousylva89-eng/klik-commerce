@@ -8,7 +8,7 @@ test('invoice disputes are unique while active, private to the parties and audit
   assert.match(source, /CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoice_disputes/);
   assert.match(source, /WHERE status IN \('open','supplier_responded'\)/);
   assert.match(source, /CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoice_dispute_messages/);
-  assert.match(source, /Cache-Control', 'private, no-store'/);
+  assert.match(source, /Cache-Control',\\s*'private, no-store'/);
   assert.match(source, /app\.post\('\/api\/marketplace\/procurement-invoices\/:id\/disputes', auth/);
   assert.match(source, /app\.get\('\/api\/marketplace\/procurement-invoices\/:id\/disputes', auth/);
 });
