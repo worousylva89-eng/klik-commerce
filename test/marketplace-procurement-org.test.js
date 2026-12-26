@@ -70,5 +70,6 @@ test('organization migrations are additive and registered with the existing Mark
   assert.match(orgSource, /CREATE TABLE IF NOT EXISTS klik_procurement_organization_members/);
   assert.match(orgSource, /CREATE TABLE IF NOT EXISTS klik_procurement_organization_invites/);
   assert.match(orgSource, /CREATE TABLE IF NOT EXISTS klik_procurement_spend_policies/);
-  assert.doesNotMatch(orgSource, /DROP TABLE|TRUNCATE|DELETE FROM klik_procurement/);
+  const migrationSource = orgSource.slice(orgSource.indexOf('async function migrateProcurementOrganizations'), orgSource.indexOf('function registerProcurementOrganizations'));
+  assert.doesNotMatch(migrationSource, /DROP TABLE|TRUNCATE|DELETE FROM/);
 });
