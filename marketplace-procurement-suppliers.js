@@ -239,6 +239,29 @@ function registerProcurementSupplierDossier(app, { pool, auth, admin, rate }) {
     }
   });
 
+  app.get('/api/marketplace/procurement-suppliers/mine/documents/:id', auth, async (req, res) => {
+    const key = getDocumentEncryptionKey();
+    if (!key) return res.status(503).json({ error: 'La clé de déchiffrement des justificatifs n’est pas configurée.' });
+    try {
+      const result = await pool.query(
+        'SELECT file_name,mime_type,encryption_nonce,encryption_tag,ciphertext FROM klik_procurement_supplier_documents WHERE id=$1 AND seller_id=$2',
+        [req.params.id, req.session.userId]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: 'Justificatif introuvable.' });
+      const row = result.rows[0];
+      const buffer = decryptDocument(row.ciphertext, row.encryption_nonce, row.encryption_tag, key);
+      res.set('Cache-Control', 'private, no-store');
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Content-Type', 'application/octet-stream');
+      res.set('Content-Disposition', 'attachment; filename="' + safeFileName(row.file_name) + '"');
+      res.set('Content-Length', String(buffer.length));
+      res.send(buffer);
+    } catch (error) {
+      console.error('KLIK supplier own document download:', error.message);
+      res.status(500).json({ error: 'Téléchargement du justificatif impossible.' });
+    }
+  });
+
   app.get('/api/marketplace/admin/procurement-suppliers/:id/documents', auth, admin, async (req, res) => {
     try {
       const result = await pool.query(
