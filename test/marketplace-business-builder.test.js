@@ -24,7 +24,7 @@ test('business builder creates a private workspace through the existing authenti
   assert.match(html, /businessBuilderAccountGate/);
   assert.match(html, /ouvrez l’accueil KLIK pour commencer la création de votre compte/);
   assert.match(html, /procurement-organizations\/mine/);
-  assert.match(html, /workspaceMode.*existing/s);
+  assert.match(html, /WorkspaceMode.*existing/s);
   assert.match(html, /Vous en êtes le propriétaire/);
   assert.match(html, /Vos accès et votre rôle existants sont conservés/);
 });
