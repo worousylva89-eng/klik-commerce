@@ -24,7 +24,11 @@ const CATEGORY_ATTRIBUTE_KEYS = new Set([
   'Type de réparation','Appareil ou équipement concerné','Garantie proposée'
 ]);
 
-function isValidProcurementDecisionNote(value) {\n  return typeof value === 'string' && value.trim().length >= 5 && value.trim().length <= 500;\n}\n\nfunction isValidSupplierQuantityConfirmation(orderedQuantity, confirmedQuantity) {
+function isValidProcurementDecisionNote(value) {
+  return typeof value === 'string' && value.trim().length >= 5 && value.trim().length <= 500;
+}
+
+function isValidSupplierQuantityConfirmation(orderedQuantity, confirmedQuantity) {
   return Number.isSafeInteger(orderedQuantity) && orderedQuantity >= 1 && orderedQuantity <= 1000000 && Number.isSafeInteger(confirmedQuantity) && confirmedQuantity >= orderedQuantity && confirmedQuantity <= 1000000;
 }
 
