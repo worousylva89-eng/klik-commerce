@@ -1,0 +1,40 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { canTransitionProcurementOrder } = require('../marketplace-validation');
+
+test('procurement order lifecycle enforces buyer and supplier roles', () => {
+  assert.equal(canTransitionProcurementOrder('seller','awaiting_supplier_confirmation','confirmed'), true);
+  assert.equal(canTransitionProcurementOrder('seller','awaiting_supplier_confirmation','rejected'), true);
+  assert.equal(canTransitionProcurementOrder('buyer','awaiting_supplier_confirmation','cancelled'), true);
+  assert.equal(canTransitionProcurementOrder('seller','confirmed','preparing'), true);
+  assert.equal(canTransitionProcurementOrder('seller','preparing','ready'), true);
+  assert.equal(canTransitionProcurementOrder('seller','ready','shipped','delivery'), true);
+  assert.equal(canTransitionProcurementOrder('seller','ready','delivered','pickup'), true);
+  assert.equal(canTransitionProcurementOrder('buyer','ready','completed','pickup'), true);
+  assert.equal(canTransitionProcurementOrder('buyer','delivered','completed','delivery'), true);
+  assert.equal(canTransitionProcurementOrder('buyer','ready','completed','delivery'), false);
+  assert.equal(canTransitionProcurementOrder('seller','delivered','completed','delivery'), false);
+  assert.equal(canTransitionProcurementOrder('visitor','awaiting_supplier_confirmation','confirmed'), false);
+});
+
+test('accepting a supplier offer creates a separate procurement order with quote snapshots', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_orders/);
+  assert.match(source,/INSERT INTO klik_marketplace_procurement_orders\(request_id,offer_id,listing_id,buyer_id,seller_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,needed_by,status\)/);
+  assert.match(source,/FOR UPDATE OF o,r,l/);
+  assert.match(source,/awaiting_supplier_confirmation/);
+  assert.match(source,/Aucun paiement n’a été effectué/);
+  assert.match(source,/app\.get\('\/api\/marketplace\/procurement-orders\/mine'/);
+  assert.match(source,/app\.patch\('\/api\/marketplace\/procurement-orders\/:id'/);
+});
+
+test('Marketplace UI exposes professional procurement order actions and currency transparency', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/myProcurementOrdersWrap/);
+  assert.match(html,/\/marketplace\/procurement-orders\/mine/);
+  assert.match(html,/data-procurement-action/);
+  assert.match(html,/ne convertit pas automatiquement les devises/i);
+  assert.match(html,/Montant du devis/);
+});
