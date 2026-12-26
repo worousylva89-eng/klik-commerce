@@ -50,3 +50,10 @@ test('removing an SME collaborator revokes creator-based access to orders and in
   assert.match(disputeSource, /if \(dispute\.organization_id\) \{[\s\S]*?return member\.rowCount > 0[\s\S]*?return dispute\.buyer_id === userId/);
   assert.match(disputeSource, /if \(row\.organization_id\) \{[\s\S]*?allowed = allowed \|\| member\.rowCount > 0;[\s\S]*?else \{[\s\S]*?row\.buyer_id === req\.session\.userId/);
 });
+
+test('SME request and dashboard reads no longer rely on a former creator account', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace'), 'utf8');
+  assert.match(source, /r\.organization_id IS NULL AND r\.buyer_id=\$1/);
+  assert.match(source, /organization_id IS NULL AND buyer_id=\$1/);
+  assert.match(source, /io\.organization_id IS NULL AND io\.buyer_id=\$1/);
+});
