@@ -60,7 +60,7 @@ function registerProcurementApprovals(app, { pool, auth, notifyUser }) {
       if (!member.rowCount) return res.status(404).json({ error: 'Espace entreprise introuvable.' });
       if (!['owner','approver'].includes(member.rows[0].role)) return res.status(403).json({ error: 'Votre rôle ne permet pas de valider les achats.' });
       const pending = await pool.query(
-        "SELECT r.id,r.title,r.quantity,r.unit_label,r.budget_max,r.currency,r.needed_by,r.created_at,r.buyer_id,u.display_name AS requester_name,r.required_approvals,(SELECT count(*)::int FROM klik_procurement_request_approvals a WHERE a.request_id=r.id AND a.decision='approved') AS approvals_count,EXISTS(SELECT 1 FROM klik_procurement_request_approvals a WHERE a.request_id=r.id AND a.approver_id=$2) AS already_voted FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.organization_id=$1 AND r.approval_status='pending' ORDER BY r.created_at ASC LIMIT 100",
+        "SELECT r.id,r.title,r.quantity,r.unit_label,r.budget_max,r.currency,r.needed_by,r.created_at,r.buyer_id,u.display_name AS requester_name,r.required_approvals,(SELECT count(*)::int FROM klik_procurement_request_approvals a WHERE a.request_id=r.id AND a.decision='approved') AS approvals_count,EXISTS(SELECT 1 FROM klik_procurement_request_approvals a WHERE a.request_id=r.id AND a.approver_id=$2) AS already_voted FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.organization_id=$1 AND r.approval_status='pending' AND r.buyer_id<>$2 ORDER BY r.created_at ASC LIMIT 100",
         [req.params.id, req.session.userId]
       );
       res.set('Cache-Control', 'private, no-store');
