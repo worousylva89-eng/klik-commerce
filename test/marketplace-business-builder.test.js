@@ -141,7 +141,7 @@ test('Marketplace initial load defers seller, order, PME and admin data until th
   assert.match(refresh, /api\('\/me'\)/);
   assert.doesNotMatch(refresh, /loadMine\(|loadMarketplaceOrders\(|loadMyRequests\(|loadAdmin\(/);
   assert.match(html, /if\(name==='sell'&&currentUser\)loadMine\(\)/);
-  assert.match(html, /if\(name==='account'&&currentUser\)\{loadMarketplaceOrders\(\);loadAdmin\(\)/);
+  assert.match(html, /if\(name==='account'&&currentUser\)\{loadMine\(\);loadMarketplaceOrders\(\);loadAdmin\(\)/);
 });
 
 test('seller cockpit does not fetch private seller data automatically on every Marketplace visit', () => {
