@@ -148,6 +148,79 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace offer decision:',e.message);res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
   });
 
+  // Supplier invoices: a three-way control between purchase order, accepted receipts and invoice.
+  app.post('/api/marketplace/procurement-orders/:id/invoices',auth,async(req,res)=>{
+    const invoiceNumber=cleanText(req.body.invoice_number,80);
+    const normalizedNumber=invoiceNumber.normalize('NFKC').replace(/\\s+/g,'').toUpperCase();
+    const invoiceDate=cleanText(req.body.invoice_date,10),dueDate=cleanText(req.body.due_date,10);
+    const invoiceQuantity=Number(req.body.invoice_quantity),subtotal=Number(req.body.subtotal),taxAmount=Number(req.body.tax_amount||0),additionalFees=Number(req.body.additional_fees||0);
+    const currency=cleanText(req.body.currency,3).toUpperCase(),supplierNote=cleanText(req.body.supplier_note,500);
+    const validMoney=v=>Number.isFinite(v)&&v>=0&&v<=999999999999.99&&Math.round(v*100)===v*100;
+    if(invoiceNumber.length<1||normalizedNumber.length<1||!isValidDateOnly(invoiceDate)||!invoiceDate||!isValidDateOnly(dueDate)||!Number.isSafeInteger(invoiceQuantity)||invoiceQuantity<1||invoiceQuantity>1000000||![subtotal,taxAmount,additionalFees].every(validMoney)||! /^[A-Z]{3}$/.test(currency)||supplierNote.length>500)return res.status(400).json({error:'Vérifiez le numéro, les dates, la quantité, les montants et la devise de la facture.'});
+    if(dueDate&&dueDate<invoiceDate)return res.status(400).json({error:'La date d’échéance ne peut pas précéder la date de facture.'});
+    const totalAmount=Math.round((subtotal+taxAmount+additionalFees)*100)/100;
+    if(!validMoney(totalAmount))return res.status(400).json({error:'Le total de la facture dépasse la limite autorisée.'});
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const found=await client.query('SELECT * FROM klik_marketplace_procurement_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      const order=found.rows[0];
+      if(order.seller_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      if(['cancelled','rejected'].includes(order.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture ne peut pas être déposée sur une commande annulée ou refusée.'})}
+      const accepted=await client.query('SELECT COALESCE(sum(accepted_quantity),0)::int AS quantity FROM klik_marketplace_procurement_receipts WHERE procurement_order_id=$1',[order.id]);
+      const acceptedQuantity=Number(accepted.rows[0].quantity||0);
+      const expectedSubtotal=Math.round((Number(order.total_amount)*invoiceQuantity/Number(order.quantity))*100)/100;
+      const amountMatches=currency===String(order.currency).trim()&&Math.abs(subtotal-expectedSubtotal)<=0.01;
+      const quantityReceived=invoiceQuantity<=acceptedQuantity;
+      const status=!amountMatches?'disputed':quantityReceived?'matched':'under_review';
+      const reconciliation={ordered_quantity:Number(order.quantity),accepted_quantity:acceptedQuantity,invoiced_quantity:invoiceQuantity,expected_subtotal:expectedSubtotal,invoice_subtotal:subtotal,currency_matches:currency===String(order.currency).trim(),amount_matches:amountMatches,quantity_received:quantityReceived,delivery_fee_on_order:Number(order.delivery_fee),note:!amountMatches?'Écart de devise ou de montant à vérifier.':!quantityReceived?'Facture en attente de réception et d’acceptation des quantités facturées.':'Quantité acceptée et montant rapprochés.'};
+      const inserted=await client.query("INSERT INTO klik_marketplace_procurement_invoices(procurement_order_id,buyer_id,seller_id,invoice_number,invoice_number_normalized,invoice_date,due_date,invoice_quantity,subtotal,tax_amount,additional_fees,total_amount,currency,supplier_note,status,reconciliation) VALUES($1,$2,$3,$4,$5,$6::date,$7::date,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb) RETURNING id,procurement_order_id,invoice_number,invoice_date,due_date,invoice_quantity,subtotal,tax_amount,additional_fees,total_amount,currency,status,reconciliation,created_at",[order.id,order.buyer_id,order.seller_id,invoiceNumber,normalizedNumber,invoiceDate,dueDate||null,invoiceQuantity,subtotal,taxAmount,additionalFees,totalAmount,currency,supplierNote,status,JSON.stringify(reconciliation)]);
+      const invoice=inserted.rows[0];
+      await client.query("INSERT INTO klik_marketplace_procurement_invoice_events(invoice_id,actor_id,previous_status,new_status,note) VALUES($1,$2,NULL,$3,$4)",[invoice.id,req.session.userId,status,reconciliation.note]);
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement_invoice','Facture fournisseur reçue',$3,'/marketplace')",[order.buyer_id,req.session.userId,'Une facture fournisseur a été déposée pour la commande '+(order.purchase_order_number||order.id)+'. Vérifiez le rapprochement avant toute approbation.']);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(order.buyer_id,'KLIK · Facture fournisseur reçue','Une facture a été déposée. Vérifiez la commande, les réceptions et les montants avant toute approbation.','/marketplace','klik-procurement-invoice-'+invoice.id);
+      res.status(201).json({invoice,message:status==='matched'?'Facture déposée et rapprochée automatiquement. L’acheteur doit encore la vérifier et l’approuver.':status==='disputed'?'Facture déposée avec un écart de montant ou de devise : elle est signalée pour vérification.':'Facture déposée. Elle reste en attente de réception des quantités facturées.'});
+    }catch(e){
+      try{await client.query('ROLLBACK')}catch{}
+      if(e.code==='23505')return res.status(409).json({error:'Ce numéro de facture existe déjà pour ce fournisseur. Vérifiez les doublons.'});
+      console.error('Marketplace procurement invoice create:',e.message);
+      res.status(500).json({error:'Dépôt de la facture impossible.'});
+    }finally{client.release()}
+  });
+
+  app.get('/api/marketplace/procurement-invoices/mine',auth,async(req,res)=>{
+    try{
+      const r=await pool.query("SELECT i.id,i.procurement_order_id,i.invoice_number,i.invoice_date,i.due_date,i.invoice_quantity,i.subtotal,i.tax_amount,i.additional_fees,i.total_amount,i.currency,i.supplier_note,i.status,i.reconciliation,i.reviewed_at,i.created_at,p.purchase_order_number,p.title_snapshot,p.quantity AS ordered_quantity,p.unit_label,CASE WHEN i.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,bu.display_name AS buyer_name,su.display_name AS supplier_name,COALESCE((SELECT jsonb_agg(jsonb_build_object('previous_status',ev.previous_status,'new_status',ev.new_status,'note',ev.note,'created_at',ev.created_at,'actor_name',u.display_name) ORDER BY ev.created_at ASC) FROM klik_marketplace_procurement_invoice_events ev LEFT JOIN klik_users u ON u.id=ev.actor_id WHERE ev.invoice_id=i.id),'[]'::jsonb) AS events FROM klik_marketplace_procurement_invoices i JOIN klik_marketplace_procurement_orders p ON p.id=i.procurement_order_id JOIN klik_users bu ON bu.id=i.buyer_id JOIN klik_users su ON su.id=i.seller_id WHERE i.buyer_id=$1 OR i.seller_id=$1 ORDER BY i.created_at DESC LIMIT 100",[req.session.userId]);
+      res.set('Cache-Control','private, no-store');res.json({invoices:r.rows});
+    }catch(e){console.error('Marketplace procurement invoices:',e.message);res.status(500).json({error:'Chargement des factures fournisseurs impossible.'})}
+  });
+
+  app.patch('/api/marketplace/procurement-invoices/:id/review',auth,async(req,res)=>{
+    const decision=String(req.body.status||''),note=cleanText(req.body.note,500);
+    if(!['approved','disputed','void'].includes(decision))return res.status(400).json({error:'Décision de facture invalide.'});
+    if(decision==='disputed'&&!isValidProcurementDecisionNote(note))return res.status(400).json({error:'Ajoutez un motif précis pour signaler un écart.'});
+    const client=await pool.connect();let supplierId=null;
+    try{
+      await client.query('BEGIN');
+      const found=await client.query('SELECT * FROM klik_marketplace_procurement_invoices WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Facture introuvable.'})}
+      const invoice=found.rows[0];
+      if(invoice.buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Facture introuvable.'})}
+      if(!['under_review','matched','disputed'].includes(invoice.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette facture a déjà été clôturée.'})}
+      if(decision==='approved'&&invoice.status!=='matched'){await client.query('ROLLBACK');return res.status(409).json({error:'Seule une facture rapprochée sans écart peut être approuvée.'})}
+      if(decision==='void'&&invoice.status==='approved'){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture approuvée ne peut pas être annulée ici.'})}
+      const updated=await client.query('UPDATE klik_marketplace_procurement_invoices SET status=$1,reviewed_by=$2,reviewed_at=now(),updated_at=now() WHERE id=$3 RETURNING id,status,invoice_number,total_amount,currency',[decision,req.session.userId,invoice.id]);
+      await client.query('INSERT INTO klik_marketplace_procurement_invoice_events(invoice_id,actor_id,previous_status,new_status,note) VALUES($1,$2,$3,$4,$5)',[invoice.id,req.session.userId,invoice.status,decision,note]);
+      supplierId=invoice.seller_id;
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement_invoice_review','Mise à jour de votre facture',$3,'/marketplace')",[supplierId,req.session.userId,decision==='approved'?'Votre facture a été vérifiée et approuvée dans KLIK.':decision==='disputed'?'Votre facture fait l’objet d’une demande de vérification : '+note:'La facture a été marquée comme annulée.']);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(supplierId,'KLIK · Facture mise à jour',decision==='approved'?'Votre facture a été approuvée.':decision==='disputed'?'Votre facture nécessite une correction : '+note:'La facture a été annulée.','/marketplace','klik-procurement-invoice-review-'+invoice.id);
+      res.json({invoice:updated.rows[0],message:decision==='approved'?'Facture approuvée. Aucun paiement n’a été effectué.':decision==='disputed'?'Écart signalé au fournisseur.':'Facture annulée.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace procurement invoice review:',e.message);res.status(500).json({error:'Vérification de la facture impossible.'})}finally{client.release()}
+  });
+
   app.get('/api/marketplace/procurement-orders/:id/document',auth,async(req,res)=>{
     try{
       const r=await pool.query("SELECT p.id,p.purchase_order_number,p.purchase_order_issued_at,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.delivery_location,p.region_label,p.destination_country_name,p.needed_by,p.status,p.supplier_confirmed_quantity,bu.display_name AS buyer_name,su.display_name AS supplier_name,req.buyer_kind,req.organization_name,req.business_sector FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id JOIN klik_marketplace_requests req ON req.id=p.request_id WHERE p.id=$1 AND (p.buyer_id=$2 OR p.seller_id=$2)",[req.params.id,req.session.userId]);
@@ -1025,6 +1098,71 @@ async function migrateMarketplace(pool) {
       CHECK(received_quantity=accepted_quantity+damaged_quantity+rejected_quantity)
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_receipts_order_idx ON klik_marketplace_procurement_receipts(procurement_order_id,received_at ASC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoices (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      procurement_order_id uuid NOT NULL REFERENCES klik_marketplace_procurement_orders(id) ON DELETE RESTRICT,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      invoice_number text NOT NULL CHECK(length(invoice_number) BETWEEN 1 AND 80),
+      invoice_number_normalized text NOT NULL CHECK(length(invoice_number_normalized) BETWEEN 1 AND 80),
+      invoice_date date NOT NULL,
+      due_date date,
+      invoice_quantity integer NOT NULL CHECK(invoice_quantity BETWEEN 1 AND 1000000),
+      subtotal numeric(14,2) NOT NULL CHECK(subtotal>=0),
+      tax_amount numeric(14,2) NOT NULL DEFAULT 0 CHECK(tax_amount>=0),
+      additional_fees numeric(14,2) NOT NULL DEFAULT 0 CHECK(additional_fees>=0),
+      total_amount numeric(14,2) NOT NULL CHECK(total_amount>=0),
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
+}
+
+async function expireMarketplaceReservations(pool) {
+  const result = await pool.query(`
+    WITH expired AS (
+      UPDATE klik_marketplace_orders
+      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
+      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
+      RETURNING listing_id,quantity
+    ), totals AS (
+      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
+    ), restored AS (
+      UPDATE klik_marketplace_listings l
+      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
+          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
+          updated_at=now()
+      FROM totals t WHERE l.id=t.listing_id
+      RETURNING l.id
+    )
+    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
+           (SELECT count(*)::int FROM restored) AS restored_count
+  `);
+  return result.rows[0] || { expired_count: 0, restored_count: 0 };
+}
+
+module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
+),
+      supplier_note text NOT NULL DEFAULT '' CHECK(length(supplier_note)<=500),
+      status text NOT NULL DEFAULT 'under_review' CHECK(status IN ('under_review','matched','disputed','approved','void')),
+      reconciliation jsonb NOT NULL DEFAULT '{}'::jsonb,
+      reviewed_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      reviewed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(buyer_id<>seller_id),
+      CHECK(total_amount= subtotal+tax_amount+additional_fees),
+      CHECK(due_date IS NULL OR due_date>=invoice_date)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_procurement_invoice_number_idx ON klik_marketplace_procurement_invoices(seller_id,invoice_number_normalized);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_invoices_order_idx ON klik_marketplace_procurement_invoices(procurement_order_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoice_events (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      invoice_id uuid NOT NULL REFERENCES klik_marketplace_procurement_invoices(id) ON DELETE RESTRICT,
+      actor_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      previous_status text,
+      new_status text NOT NULL CHECK(new_status IN ('under_review','matched','disputed','approved','void')),
+      note text NOT NULL DEFAULT '' CHECK(length(note)<=500),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_invoice_events_idx ON klik_marketplace_procurement_invoice_events(invoice_id,created_at ASC);
 
   `);
 }
