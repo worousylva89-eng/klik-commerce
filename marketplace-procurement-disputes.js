@@ -39,7 +39,7 @@ function registerProcurementDisputes(app, { pool, auth, notifyUser }) {
     if (side === 'supplier') return dispute.seller_id === userId;
     if (dispute.organization_id) {
       const member = await client.query(
-        'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',
+        'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2 FOR SHARE',
         [dispute.organization_id, userId]
       );
       return member.rowCount > 0 && ['owner','approver','requester'].includes(member.rows[0].role);
@@ -70,7 +70,7 @@ function registerProcurementDisputes(app, { pool, auth, notifyUser }) {
       let allowed = invoice.buyer_id === req.session.userId;
       if (invoice.organization_id) {
         const member = await client.query(
-          'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',
+          'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2 FOR SHARE',
           [invoice.organization_id, req.session.userId]
         );
         allowed = member.rowCount > 0 && ['owner','approver','requester'].includes(member.rows[0].role);
