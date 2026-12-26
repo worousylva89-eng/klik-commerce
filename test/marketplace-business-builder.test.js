@@ -107,7 +107,7 @@ test('Entrepreneur and PME are directly reachable from the main KLIK navigation'
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
   assert.match(app, /\['entrepreneur','Entrepreneur \/ PME'\]/);
   assert.match(app, /\['entrepreneur','🏢','Entrepreneur \/ PME'\]/);
-  assert.match(app, /location\.assign\('\/marketplace\?resumeBusinessBuilder=1'\)/);
+  assert.match(app, /location\.assign\('\/marketplace'\)/);
   assert.match(html, /data-market-tab="pme">🏢 Espace PME \/ Approvisionnement/);
   assert.match(html, /id="pmeJourneyPanel"/);
   assert.match(html, /id="startPmeJourney"/);
