@@ -151,7 +151,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   // Supplier invoices: a three-way control between purchase order, accepted receipts and invoice.
   app.post('/api/marketplace/procurement-orders/:id/invoices',auth,async(req,res)=>{
     const invoiceNumber=cleanText(req.body.invoice_number,80);
-    const normalizedNumber=invoiceNumber.normalize('NFKC').replace(/\\s+/g,'').toUpperCase();
+    const normalizedNumber=invoiceNumber.normalize('NFKC').replace(/\s+/g,'').toUpperCase();
     const invoiceDate=cleanText(req.body.invoice_date,10),dueDate=cleanText(req.body.due_date,10);
     const invoiceQuantity=Number(req.body.invoice_quantity),subtotal=Number(req.body.subtotal),taxAmount=Number(req.body.tax_amount||0),additionalFees=Number(req.body.additional_fees||0);
     const currency=cleanText(req.body.currency,3).toUpperCase(),supplierNote=cleanText(req.body.supplier_note,500);
