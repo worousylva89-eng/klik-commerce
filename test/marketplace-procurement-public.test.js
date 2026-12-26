@@ -15,7 +15,7 @@ test('public business slug is readable, normalized and bounded', () => {
 test('organization public profile migration is additive and keeps each public slug unique', () => {
   const source = fs.readFileSync(require.resolve('../marketplace-procurement-public'), 'utf8');
   assert.match(source, /ADD COLUMN IF NOT EXISTS public_slug text/);
-  assert.match(source, /ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT true/);
+  assert.match(source, /ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false/);
   assert.match(source, /CREATE UNIQUE INDEX IF NOT EXISTS klik_procurement_organizations_public_slug_idx/);
   assert.doesNotMatch(source.slice(source.indexOf('async function migrateProcurementPublicProfiles'), source.indexOf('function registerProcurementPublicProfiles')), /DROP TABLE|TRUNCATE|DELETE FROM/);
 });
