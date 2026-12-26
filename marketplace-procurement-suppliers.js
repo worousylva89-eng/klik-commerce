@@ -10,10 +10,10 @@ const MIME_TYPES = new Set(['application/pdf','image/jpeg','image/png']);
 function getDocumentEncryptionKey() {
   const raw = String(process.env.KLIK_PROCUREMENT_DOCS_KEY || '').trim();
   if (/^[a-f0-9]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
-  try {
+  if (/^[A-Za-z0-9+/]{43}=$/.test(raw)) {
     const decoded = Buffer.from(raw, 'base64');
-    if (decoded.length === 32) return decoded;
-  } catch {}
+    if (decoded.length === 32 && decoded.toString('base64') === raw) return decoded;
+  }
   return null;
 }
 
@@ -171,16 +171,18 @@ function registerProcurementSupplierDossier(app, { pool, auth, admin, rate }) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const count = await client.query('SELECT count(*)::int AS total FROM klik_procurement_supplier_documents WHERE profile_id=$1', [profile.rows[0].id]);
+      const lockedProfile = await client.query('SELECT id,status FROM klik_procurement_supplier_profiles WHERE seller_id=$1 FOR UPDATE', [req.session.userId]);
+      if (!lockedProfile.rowCount || lockedProfile.rows[0].status === 'verified') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Le dossier fournisseur est introuvable ou déjà vérifié.' }); }
+      const count = await client.query('SELECT count(*)::int AS total FROM klik_procurement_supplier_documents WHERE profile_id=$1', [lockedProfile.rows[0].id]);
       if (Number(count.rows[0].total) >= MAX_DOCUMENTS_PER_SUPPLIER) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Limite de 10 justificatifs atteinte.' });
       }
       const inserted = await client.query(
         "INSERT INTO klik_procurement_supplier_documents(profile_id,seller_id,document_type,file_name,mime_type,file_size,sha256,encryption_nonce,encryption_tag,ciphertext) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,document_type,file_name,mime_type,file_size,status,uploaded_at",
-        [profile.rows[0].id, req.session.userId, documentType, fileName, detectedMime, buffer.length, checksum, encrypted.nonce, encrypted.authTag, encrypted.ciphertext]
+        [lockedProfile.rows[0].id, req.session.userId, documentType, fileName, detectedMime, buffer.length, checksum, encrypted.nonce, encrypted.authTag, encrypted.ciphertext]
       );
-      await client.query("UPDATE klik_procurement_supplier_profiles SET status='draft',review_note=NULL,updated_at=now() WHERE id=$1", [profile.rows[0].id]);
+      await client.query("UPDATE klik_procurement_supplier_profiles SET status='draft',review_note=NULL,updated_at=now() WHERE id=$1", [lockedProfile.rows[0].id]);
       await client.query("INSERT INTO klik_procurement_supplier_audit(seller_id,actor_id,action,details) VALUES($1,$1,'document_uploaded',$2::jsonb)", [req.session.userId, JSON.stringify({ document_id: inserted.rows[0].id, document_type: documentType, sha256: checksum })]);
       await client.query('COMMIT');
       res.status(201).json({ document: inserted.rows[0], message: 'Justificatif reçu et chiffré. Il reste privé et doit être examiné.' });
