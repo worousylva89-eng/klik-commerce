@@ -667,7 +667,7 @@ async function loadMine(){
 }
 async function loadAdmin(){const status=$('adminStatus').value,d=await api('/admin/marketplace/listings?status='+encodeURIComponent(status));$('adminPanel').classList.remove('hidden');$('adminQueue').innerHTML=d.listings.length?d.listings.map(x=>'<article class="card">'+(firstImage(x)?'<img src="'+firstImage(x)+'" alt="">':'')+'<h3>'+esc(x.title)+'</h3><p>'+esc(x.description)+'</p><p>'+(Number(x.price)===0?'Gratuit':money(x.price,x.currency))+' · '+esc(x.category)+' · '+esc(x.location_label)+' · '+esc(x.country_name||'Pays non précisé')+'</p><p class="muted">Compte : '+esc(x.owner_name)+' ('+esc(x.owner_email)+') · Signalements ouverts : '+x.open_reports+'</p>'+(status==='approved'?'<div class="actions"><button class="secondary" data-feature="'+x.id+'" data-enabled="'+(x.is_featured&&new Date(x.featured_until)>new Date()?'false':'true')+'">'+(x.is_featured&&new Date(x.featured_until)>new Date()?'Retirer la mise en avant':'Mettre en avant')+'</button></div>':'<textarea id="note-'+x.id+'" placeholder="Motif obligatoire si refus, correction ou suspension"></textarea><div class="actions"><button data-moderate="approved" data-id="'+x.id+'">Approuver</button><button class="secondary" data-moderate="needs_changes" data-id="'+x.id+'">Demander correction</button><button class="danger" data-moderate="rejected" data-id="'+x.id+'">Refuser</button><button class="danger" data-moderate="suspended" data-id="'+x.id+'">Suspendre</button></div>')+'</article>').join(''):'<p class="muted">Aucune annonce dans cette file.</p>'}
 $('filters').onsubmit=e=>{e.preventDefault();view='all';loadPublic()};$('resetFilters').onclick=()=>{$('filters').reset();view='all';loadPublic()};$('allTab').onclick=()=>{view='all';loadPublic()};$('favoritesTab').onclick=()=>{view='favorites';loadFavorites()};$('refreshBtn').onclick=()=>view==='favorites'?loadFavorites():loadPublic();
-$('loginBtn').onclick=async()=>{try{await api('/auth/login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});$('password').value='';say('Connexion réussie.');await refreshMe();if(view==='favorites')loadFavorites()}catch(e){say(e.message)}};
+$('loginBtn').onclick=async()=>{try{await api('/auth/login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value,password:$('password').value})});$('password').value='';say('Connexion réussie.');await refreshMe();await restoreBusinessBuilderDraft();if(view==='favorites')loadFavorites()}catch(e){say(e.message)}};
 $('logoutBtn').onclick=async()=>{try{await api('/auth/logout',{method:'POST',body:'{}'});await refreshMe();say('Déconnexion effectuée.')}catch(e){say(e.message)}};
 $('listingForm').onsubmit=async e=>{e.preventDefault();const button=$('submitBtn');button.disabled=true;try{const files=[...$('photo').files],images_data=[];for(let i=0;i<files.length;i++){say('Préparation des photos : '+(i+1)+'/'+files.length);images_data.push(await prepareImage(files[i]));}const image_data=images_data[0]||null;const description=$('description').value.trim(),category_attributes=collectCategoryDetails();if(description.length>2000)throw Error('Les détails dépassent la limite de 2 000 caractères. Raccourcissez la description.');const body={title:$('title').value,description,category:$('categoryCreate').value,item_condition:$('conditionCreate').value,price:$('price').value,currency:$('currency').value.trim().toUpperCase(),stock_quantity:Number($('stockQuantity').value),location_label:$('location').value,country_code:$('countryCreate').value,country_name:countryNames.of($('countryCreate').value)||$('countryCreate').value,region_label:$('regionCreate').value,image_data,images_data,category_attributes,shop_id:$('shopChoice').value||null};const d=editingId?await api('/marketplace/listings/'+editingId,{method:'PUT',body:JSON.stringify(body)}):await api('/marketplace/listings',{method:'POST',body:JSON.stringify(body)});editingId=null;$('submitBtn').textContent='Envoyer pour validation';say(d.message);$('listingForm').reset();resetCategoryDetails();$('currency').value='XOF';$('stockQuantity').value='1';await loadMine()}catch(e){say(e.message)}finally{button.disabled=false}};
 $('adminStatus').onchange=()=>loadAdmin().catch(e=>say(e.message));
@@ -845,7 +845,26 @@ function updateBusinessBuilderWorkspaceMode(){
  $('businessBuilderCountry').closest('.field').classList.toggle('hidden',existing);
 }
 $('businessBuilderWorkspaceMode')?.addEventListener('change',updateBusinessBuilderWorkspaceMode);
-$('businessBuilderAccountLink')?.addEventListener('click',()=>{try{sessionStorage.setItem('klik_business_builder_draft',JSON.stringify({stage:$('businessBuilderStage').value,name:$('businessBuilderName').value.trim(),legalName:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country:$('businessBuilderCountry').value,goals:[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value)}))}catch(error){console.warn('KLIK business draft could not be saved',error)}});
+function saveBusinessBuilderDraft(){
+ try{sessionStorage.setItem('klik_business_builder_draft',JSON.stringify({stage:$('businessBuilderStage').value,name:$('businessBuilderName').value.trim(),legalName:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country:$('businessBuilderCountry').value,goals:[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value)}));return true}
+ catch(error){console.warn('KLIK business draft could not be saved',error);return false}
+}
+async function restoreBusinessBuilderDraft(){
+ let draft;try{draft=JSON.parse(sessionStorage.getItem('klik_business_builder_draft')||'null')}catch{return}
+ if(!draft||typeof draft!=='object')return;
+ await openBusinessBuilder();
+ if(draft.name)$('businessBuilderName').value=draft.name;
+ if(draft.legalName)$('businessBuilderLegalName').value=draft.legalName;
+ if(draft.sector)$('businessBuilderSector').value=draft.sector;
+ if(draft.country)$('businessBuilderCountry').value=draft.country;
+ if(draft.stage)$('businessBuilderStage').value=draft.stage;
+ document.querySelectorAll('input[name="businessGoal"]').forEach(el=>{el.checked=(draft.goals||[]).includes(el.value)});
+ updateBusinessBuilderWorkspaceMode();
+ $('businessBuilderAccountGate').classList.add('hidden');
+ setBusinessBuilderStep(3);
+ try{sessionStorage.removeItem('klik_business_builder_draft')}catch{}
+}
+$('businessBuilderAccountLink')?.addEventListener('click',saveBusinessBuilderDraft);
 $('openBusinessBuilder')?.addEventListener('click',openBusinessBuilder);
 $('closeBusinessBuilder')?.addEventListener('click',()=>{$('businessBuilderPanel').classList.add('hidden')});
 $('businessBuilderBack')?.addEventListener('click',()=>setBusinessBuilderStep(businessBuilderStep-1));
@@ -860,6 +879,7 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
  event.preventDefault();
  if(businessBuilderStep!==3)return;
  if(!currentUser){
+  saveBusinessBuilderDraft();
   $('businessBuilderAccountGate').classList.remove('hidden');
   say('Connectez-vous ou créez d’abord un compte KLIK pour enregistrer votre parcours.');
   $('sellerPanel')?.classList.remove('hidden');$('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'});$('identifier')?.focus();return;
@@ -944,7 +964,7 @@ function setupMarketplaceShell(){
 populateMarketCategories();setupCategoryDetails();setupMarketplaceShell();setupRequestBoard();
 loadPaymentConfig();
 const resumeBusinessBuilder=new URLSearchParams(location.search).get('resumeBusinessBuilder')==='1';
-refreshMe().then(async()=>{if(!resumeBusinessBuilder)return;let draft={};try{draft=JSON.parse(sessionStorage.getItem('klik_business_builder_draft')||'{}')}catch{}await openBusinessBuilder();if(draft.name)$('businessBuilderName').value=draft.name;if(draft.legalName)$('businessBuilderLegalName').value=draft.legalName;if(draft.sector)$('businessBuilderSector').value=draft.sector;if(draft.country)$('businessBuilderCountry').value=draft.country;if(draft.stage)$('businessBuilderStage').value=draft.stage;document.querySelectorAll('input[name="businessGoal"]').forEach(el=>{el.checked=(draft.goals||[]).includes(el.value)});updateBusinessBuilderWorkspaceMode();$('businessBuilderAccountGate').classList.add('hidden');setBusinessBuilderStep(3);try{sessionStorage.removeItem('klik_business_builder_draft')}catch{}});
+refreshMe().then(async()=>{if(resumeBusinessBuilder)await restoreBusinessBuilderDraft()});
 loadPublic();
 const sharedSellerId=new URLSearchParams(location.search).get('seller');
 if(sharedSellerId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedSellerId))openSeller(sharedSellerId);
