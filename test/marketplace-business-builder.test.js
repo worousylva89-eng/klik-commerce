@@ -92,7 +92,7 @@ test('business builder directs the first listing to the seller form without clai
 test('business onboarding draft survives both new signup and existing-account login', () => {
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
   assert.match(html, /function saveBusinessBuilderDraft\(\)/);
-  assert.match(html, /saveBusinessBuilderDraft\(\);\s*\$\('businessBuilderAccountGate'\)/);
+  assert.match(html, /saveBusinessBuilderDraft\(\);\s*setBusinessBuilderStep\(1\);\s*\$\('businessBuilderAccountGate'\)/);
   assert.match(html, /async function restoreBusinessBuilderDraft\(\)/);
   assert.match(html, /await refreshMe\(\);await restoreBusinessBuilderDraft\(\)/);
   assert.match(html, /resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\)/);
