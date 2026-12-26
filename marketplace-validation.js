@@ -24,6 +24,10 @@ const CATEGORY_ATTRIBUTE_KEYS = new Set([
   'Type de réparation','Appareil ou équipement concerné','Garantie proposée'
 ]);
 
+function isValidSupplierQuantityConfirmation(orderedQuantity, confirmedQuantity) {
+  return Number.isSafeInteger(orderedQuantity) && orderedQuantity >= 1 && orderedQuantity <= 1000000 && Number.isSafeInteger(confirmedQuantity) && confirmedQuantity >= orderedQuantity && confirmedQuantity <= 1000000;
+}
+
 function canTransitionProcurementOrder(role, currentStatus, nextStatus, deliveryMode = 'flexible') {
   const sellerTransitions = {
     awaiting_supplier_confirmation: ['confirmed', 'rejected'],
@@ -66,4 +70,4 @@ function isCinetPayOrderEligible(sellerCountryCode, currency, enabled = true) {
   const expectedCurrency = CINETPAY_CURRENCIES_BY_COUNTRY[country];
   return enabled === true && Boolean(expectedCurrency) && String(currency || '').trim().toUpperCase() === expectedCurrency;
 }
-module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes, canTransitionProcurementOrder };
+module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation };
