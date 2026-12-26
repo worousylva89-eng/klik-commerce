@@ -55,12 +55,12 @@ test('business builder explains legal registration limits and does not activate 
 
 test('each launched seller business receives a public storefront link with copy and share actions', () => {
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
-  assert.match(html, /api\('\/shop'\)/);
-  assert.match(html, /location\.origin\+'\/s\/'\+encodeURIComponent\(publicShop\.shop\.slug\)/);
+  assert.match(html, /procurement-organizations\/'.*public-link/s);
+  assert.match(html, /location\.origin\+'\/b\/'\+encodeURIComponent\(publicProfile\.slug\)/);
   assert.match(html, /businessBuilderCopyLink/);
   assert.match(html, /businessBuilderShareLink/);
   assert.match(html, /navigator\.clipboard\.writeText\(publicBusinessUrl\)/);
   assert.match(html, /navigator\.share\(\{title:publicBusinessName,text:'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl\}\)/);
   assert.match(html, /Facebook, Instagram, TikTok, WhatsApp/);
-  assert.match(html, /toute personne qui le reçoit peut consulter votre vitrine/);
+  assert.match(html, /Chaque espace possède son propre lien/);
 });
