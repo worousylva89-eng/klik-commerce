@@ -49,7 +49,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
       );
       if (!result.rowCount) return res.status(404).json({ error: "Espace entreprise introuvable." });
       if (!result.rows[0].public_slug) {
-        const slug = slugBase(result.rows[0].name) + '-' + crypto.randomBytes(4).toString('hex');
+        const slug = slugBase(result.rows[0].name) + '-' + crypto.randomBytes(6).toString('hex');
         await pool.query(
           'UPDATE klik_procurement_organizations SET public_slug=$2 WHERE id=$1 AND public_slug IS NULL',
           [req.params.id, slug]
