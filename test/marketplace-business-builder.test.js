@@ -133,3 +133,26 @@ test('Entrepreneur and PME journeys open only after an explicit Marketplace butt
   assert.match(html, /backPmeWorkspaceToMarketplace.*classList\.toggle\('hidden',!isPmeWorkspace\)/s);
   assert.match(html, /backPmeWorkspaceToMarketplace.*klikMarketplaceTab\?\.\('browse'\)/s);
 });
+
+
+test('Marketplace initial load defers seller, order, PME and admin data until the relevant section is opened', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  const refresh = html.match(/async function refreshMe\(\)\{[^}]*\}/)?.[0] || '';
+  assert.match(refresh, /api\('\/me'\)/);
+  assert.doesNotMatch(refresh, /loadMine\(|loadMarketplaceOrders\(|loadMyRequests\(|loadAdmin\(/);
+  assert.match(html, /if\(name==='sell'&&currentUser\)loadMine\(\)/);
+  assert.match(html, /if\(name==='account'&&currentUser\)\{loadMarketplaceOrders\(\);loadAdmin\(\)/);
+});
+
+test('seller cockpit does not fetch private seller data automatically on every Marketplace visit', () => {
+  const seller = fs.readFileSync(require.resolve('../public/marketplace-seller.js'), 'utf8');
+  assert.match(seller, /currentUser\.accountType!=='seller'/);
+  assert.doesNotMatch(seller, /window\.refreshMe=async function/);
+  assert.doesNotMatch(seller, /\n  refresh\(\);\n\}\)\(\);/);
+});
+
+test('language catalogue uses its service-worker cache before network', () => {
+  const sw = fs.readFileSync(require.resolve('../public/sw.js'), 'utf8');
+  assert.match(sw, /url\.pathname==='\/languages\.json'/);
+  assert.match(sw, /caches\.match\('\/languages\.json'\)\.then\(cached=>cached\|\|fetch\(request\)/);
+});
