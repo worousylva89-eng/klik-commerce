@@ -92,3 +92,8 @@ test('business onboarding draft survives both new signup and existing-account lo
   assert.match(html, /resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\)/);
   assert.match(html, /sessionStorage\.removeItem\('klik_business_builder_draft'\)/);
 });
+  assert.match(html, /data-procurement-org-action="public-copy"/);
+  assert.match(html, /data-procurement-org-action="public-share"/);
+  assert.match(html, /async function copyProcurementBusinessLink\(orgId\)/);
+  assert.match(html, /async function shareProcurementBusiness\(orgId\)/);
+  assert.match(html, /getShareableProcurementBusiness\(orgId\)/);
