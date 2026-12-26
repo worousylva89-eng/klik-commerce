@@ -1112,7 +1112,32 @@ async function migrateMarketplace(pool) {
       tax_amount numeric(14,2) NOT NULL DEFAULT 0 CHECK(tax_amount>=0),
       additional_fees numeric(14,2) NOT NULL DEFAULT 0 CHECK(additional_fees>=0),
       total_amount numeric(14,2) NOT NULL CHECK(total_amount>=0),
-      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}
+      currency char(3) NOT NULL CHECK(length(currency)=3),
+      supplier_note text NOT NULL DEFAULT '' CHECK(length(supplier_note)<=500),
+      status text NOT NULL DEFAULT 'under_review' CHECK(status IN ('under_review','matched','disputed','approved','void')),
+      reconciliation jsonb NOT NULL DEFAULT '{}'::jsonb,
+      reviewed_by uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      reviewed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(buyer_id<>seller_id),
+      CHECK(total_amount=subtotal+tax_amount+additional_fees),
+      CHECK(due_date IS NULL OR due_date>=invoice_date)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_procurement_invoice_number_idx ON klik_marketplace_procurement_invoices(seller_id,invoice_number_normalized);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_invoices_order_idx ON klik_marketplace_procurement_invoices(procurement_order_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoice_events (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      invoice_id uuid NOT NULL REFERENCES klik_marketplace_procurement_invoices(id) ON DELETE RESTRICT,
+      actor_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      previous_status text,
+      new_status text NOT NULL CHECK(new_status IN ('under_review','matched','disputed','approved','void')),
+      note text NOT NULL DEFAULT '' CHECK(length(note)<=500),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_invoice_events_idx ON klik_marketplace_procurement_invoice_events(invoice_id,created_at ASC);
+
+  `);
 }
 
 async function expireMarketplaceReservations(pool) {
