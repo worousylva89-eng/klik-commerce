@@ -1,5 +1,5 @@
 const express = require('express');
-const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes } = require('./marketplace-validation');
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
@@ -157,22 +157,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
       const order=found.rows[0],isBuyer=order.buyer_id===req.session.userId,isSeller=order.seller_id===req.session.userId;
       if(!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
-      const sellerTransitions={
-        awaiting_supplier_confirmation:['confirmed','rejected'],
-        confirmed:['preparing','cancelled'],
-        preparing:['ready','cancelled'],
-        ready:order.delivery_mode==='delivery'?['shipped','delivered']:['delivered','cancelled'],
-        shipped:['delivered'],
-        delivered:[],completed:[],cancelled:[],rejected:[]
-      };
-      const buyerTransitions={
-        awaiting_supplier_confirmation:['cancelled'],
-        ready:order.delivery_mode!=='delivery'?['completed']:[],
-        delivered:['completed'],
-        confirmed:[],preparing:[],shipped:[],completed:[],cancelled:[],rejected:[]
-      };
-      const allowed=(isSeller?sellerTransitions[order.status]:buyerTransitions[order.status])||[];
-      if(!allowed.includes(nextStatus)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette étape n’est pas autorisée pour votre rôle ou le statut actuel de la commande.'})}
+      if(!canTransitionProcurementOrder(isSeller?'seller':'buyer',order.status,nextStatus,order.delivery_mode)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette étape n’est pas autorisée pour votre rôle ou le statut actuel de la commande.'})}
       if(nextStatus==='rejected'||nextStatus==='cancelled'){
         await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE id=$1",[order.offer_id]);
         await client.query("UPDATE klik_marketplace_requests SET status=CASE WHEN expires_at>now() THEN 'open' ELSE 'closed' END,updated_at=now() WHERE id=$1 AND status='fulfilled'",[order.request_id]);
