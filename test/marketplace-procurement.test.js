@@ -88,4 +88,7 @@ test('procurement cancellation and rejection require an auditable reason', () =>
   const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');
   assert.match(source,/isValidProcurementDecisionNote\(note\)/);
   assert.ok(source.includes("Motif : '+note.trim()"));
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/Motif de la décision/);
+  assert.match(html,/payload\.supplier_note=reason\.trim\(\)/);
 });
