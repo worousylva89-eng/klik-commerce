@@ -1,5 +1,5 @@
 const express=require('express'),helmet=require('helmet'),bcrypt=require('bcryptjs'),pg=require('pg'),session=require('express-session'),PgSession=require('connect-pg-simple')(session),crypto=require('crypto'),path=require('path'),rate=require('express-rate-limit');
-const webPush=require('web-push'),{spawn}=require('child_process'),ffmpegPath=require('ffmpeg-static');const app=express(),pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:8}),prod=process.env.NODE_ENV==='production';
+const webPush=require('web-push'),{spawn}=require('child_process'),ffmpegPath=require('ffmpeg-static');const app=express(),pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:false,max:8}),prod=process.env.NODE_ENV==='production';
 app.set('trust proxy',1);
 app.use(helmet({referrerPolicy:{policy:'no-referrer'},contentSecurityPolicy:{directives:{defaultSrc:["'self'"],imgSrc:["'self'","https:","data:"],styleSrc:["'self'","'unsafe-inline'"],scriptSrc:["'self'","'unsafe-inline'"],connectSrc:["'self'"],mediaSrc:["'self'","data:","blob:"],objectSrc:["'none'"],frameAncestors:["'none'"]}}}));
 app.use(express.json({limit:'32mb'}));
