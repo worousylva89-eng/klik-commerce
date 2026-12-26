@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { canTransitionProcurementOrder } = require('../marketplace-validation');
+const { canTransitionProcurementOrder, isValidSupplierQuantityConfirmation } = require('../marketplace-validation');
 
 test('procurement order lifecycle enforces buyer and supplier roles', () => {
   assert.equal(canTransitionProcurementOrder('seller','awaiting_supplier_confirmation','confirmed'), true);
@@ -17,6 +17,17 @@ test('procurement order lifecycle enforces buyer and supplier roles', () => {
   assert.equal(canTransitionProcurementOrder('buyer','ready','completed','delivery'), false);
   assert.equal(canTransitionProcurementOrder('seller','delivered','completed','delivery'), false);
   assert.equal(canTransitionProcurementOrder('visitor','awaiting_supplier_confirmation','confirmed'), false);
+});
+
+
+test('supplier must explicitly reconfirm enough stock before procurement confirmation', () => {
+  assert.equal(isValidSupplierQuantityConfirmation(25,25), true);
+  assert.equal(isValidSupplierQuantityConfirmation(25,40), true);
+  assert.equal(isValidSupplierQuantityConfirmation(25,24), false);
+  assert.equal(isValidSupplierQuantityConfirmation(25,0), false);
+  assert.equal(isValidSupplierQuantityConfirmation(25,1.5), false);
+  assert.equal(isValidSupplierQuantityConfirmation(1000001,1000001), false);
+  assert.equal(isValidSupplierQuantityConfirmation(25,1000001), false);
 });
 
 test('accepting a supplier offer creates a separate procurement order with quote snapshots', () => {
@@ -34,6 +45,12 @@ test('accepting a supplier offer creates a separate procurement order with quote
   assert.match(source,/destination_country_name/);
   assert.match(source,/Aucun paiement n’a été effectué/);
   assert.match(source,/const isService=x\.listing_condition==='service'/);
+  assert.match(source,/request_expires_at/);
+  assert.match(source,/new Date\(x\.request_expires_at\)<=new Date\(\)/);
+  assert.match(source,/isValidSupplierQuantityConfirmation/);
+  assert.match(source,/supplier_confirmed_quantity/);
+  assert.match(source,/FOR UPDATE OF o,l/);
+  assert.match(source,/current\.listing_status!=='approved'/);
   assert.match(source,/available_quantity/);
   assert.match(source,/recurrence/);
   assert.match(source,/app\.get\('\/api\/marketplace\/procurement-orders\/mine'/);
@@ -45,6 +62,9 @@ test('Marketplace UI exposes professional procurement order actions and currency
   assert.match(html,/myProcurementOrdersWrap/);
   assert.match(html,/\/marketplace\/procurement-orders\/mine/);
   assert.match(html,/data-procurement-action/);
+  assert.match(html,/available_quantity_confirmed/);
+  assert.match(html,/Confirmez la quantité réellement disponible/);
+  assert.match(html,/Disponibilité confirmée par le fournisseur/);
   assert.match(html,/offerAvailableQuantity/);
   assert.match(html,/available_quantity:Number/);
   assert.match(html,/Total estimé/);
