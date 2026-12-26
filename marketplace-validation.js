@@ -23,6 +23,27 @@ const CATEGORY_ATTRIBUTE_KEYS = new Set([
   'Type de réemploi','État de fonctionnement','Accessoires inclus','Raison du don ou de la vente',
   'Type de réparation','Appareil ou équipement concerné','Garantie proposée'
 ]);
+
+function canTransitionProcurementOrder(role, currentStatus, nextStatus, deliveryMode = 'flexible') {
+  const sellerTransitions = {
+    awaiting_supplier_confirmation: ['confirmed', 'rejected'],
+    confirmed: ['preparing', 'cancelled'],
+    preparing: ['ready', 'cancelled'],
+    ready: deliveryMode === 'delivery' ? ['shipped', 'delivered'] : ['delivered', 'cancelled'],
+    shipped: ['delivered'],
+    delivered: [], completed: [], cancelled: [], rejected: []
+  };
+  const buyerTransitions = {
+    awaiting_supplier_confirmation: ['cancelled'],
+    ready: deliveryMode !== 'delivery' ? ['completed'] : [],
+    delivered: ['completed'],
+    confirmed: [], preparing: [], shipped: [], completed: [], cancelled: [], rejected: []
+  };
+  if (role !== 'buyer' && role !== 'seller') return false;
+  const transitions = role === 'seller' ? sellerTransitions : buyerTransitions;
+  return (transitions[currentStatus] || []).includes(nextStatus);
+}
+
 function validCategoryAttributes(value) {
   if (value === undefined || value === null) return {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -45,4 +66,4 @@ function isCinetPayOrderEligible(sellerCountryCode, currency, enabled = true) {
   const expectedCurrency = CINETPAY_CURRENCIES_BY_COUNTRY[country];
   return enabled === true && Boolean(expectedCurrency) && String(currency || '').trim().toUpperCase() === expectedCurrency;
 }
-module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes };
+module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes, canTransitionProcurementOrder };
