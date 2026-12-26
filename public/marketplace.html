@@ -333,7 +333,7 @@ async function loadProcurementOrganizations(){
  const list=$('procurementOrgList'),select=$('requestOrganizationId');if(!list)return;
  try{
   const d=await api('/marketplace/procurement-organizations/mine');procurementOrganizations=d.organizations||[];
-  list.innerHTML=procurementOrganizations.length?procurementOrganizations.map(o=>'<article class="request-card"><div class="topline"><div><b>'+esc(o.name)+'</b><div class="muted">'+esc(o.sector||'Secteur non renseigné')+' · '+esc(o.country_code)+' · Rôle : '+esc(o.role)+'</div></div><span class="pill">Espace PME</span></div><div class="request-offer-actions"><button type="button" class="secondary" data-procurement-org-action="members" data-org-id="'+esc(o.id)+'">Collaborateurs</button>'+(['owner','approver'].includes(o.role)?'<button type="button" class="secondary" data-procurement-org-action="approvals" data-org-id="'+esc(o.id)+'">Validations à traiter</button>':'')+(['owner','approver'].includes(o.role)?'<button type="button" class="secondary" data-procurement-org-action="invite" data-org-id="'+esc(o.id)+'">Inviter</button>':'')+(o.role==='owner'?'<button type="button" class="secondary" data-procurement-org-action="policy" data-org-id="'+esc(o.id)+'">Règles de dépenses</button><button type="button" class="secondary" data-procurement-org-action="public-link" data-org-id="'+esc(o.id)+'">Copier / partager le lien public</button>':'')+'</div></article>').join(''):'<p class="muted">Aucun espace entreprise. Créez-en un pour rattacher les achats de votre PME et gérer les validations.</p>';
+  list.innerHTML=procurementOrganizations.length?procurementOrganizations.map(o=>'<article class="request-card"><div class="topline"><div><b>'+esc(o.name)+'</b><div class="muted">'+esc(o.sector||'Secteur non renseigné')+' · '+esc(o.country_code)+' · Rôle : '+esc(o.role)+'</div></div><span class="pill">Espace PME</span></div><div class="request-offer-actions"><button type="button" class="secondary" data-procurement-org-action="members" data-org-id="'+esc(o.id)+'">Collaborateurs</button>'+(['owner','approver'].includes(o.role)?'<button type="button" class="secondary" data-procurement-org-action="approvals" data-org-id="'+esc(o.id)+'">Validations à traiter</button>':'')+(['owner','approver'].includes(o.role)?'<button type="button" class="secondary" data-procurement-org-action="invite" data-org-id="'+esc(o.id)+'">Inviter</button>':'')+(o.role==='owner'?'<button type="button" class="secondary" data-procurement-org-action="policy" data-org-id="'+esc(o.id)+'">Règles de dépenses</button><button type="button" class="secondary" data-procurement-org-action="public-copy" data-org-id="'+esc(o.id)+'">Copier le lien</button><button type="button" class="secondary" data-procurement-org-action="public-share" data-org-id="'+esc(o.id)+'">Partager l’entreprise</button>':'')+'</div></article>').join(''):'<p class="muted">Aucun espace entreprise. Créez-en un pour rattacher les achats de votre PME et gérer les validations.</p>';
   if(select){const old=select.value;select.innerHTML='<option value="">Demande professionnelle sans espace collaboratif</option>'+procurementOrganizations.filter(o=>['owner','requester'].includes(o.role)).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name)+' · '+esc(o.role)+'</option>').join('');if(procurementOrganizations.some(o=>o.id===old&&['owner','requester'].includes(o.role)))select.value=old}
  }catch(e){list.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
 }
@@ -365,19 +365,29 @@ async function startBusinessProcurement(org,canCreate){
  $('requestForm')?.scrollIntoView({behavior:'smooth',block:'start'});
  setTimeout(()=>{$('requestTitle')?.focus();say('Votre demande sera rattachée à '+org.name+'. Complétez le besoin, la quantité, le budget et le lieu avant publication.')},250);
 }
-async function shareProcurementBusiness(orgId){
+async function getShareableProcurementBusiness(orgId){
  const profile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link');
  if(!profile.slug)throw Error('Lien public non disponible.');
  if(!profile.enabled){
-  if(!confirm('La page publique est désactivée. Voulez-vous la rendre visible pour partager cette entreprise ?'))return;
+  if(!confirm('La page publique est désactivée. Voulez-vous la rendre visible pour partager cette entreprise ?'))return null;
   await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
  }
- const url=location.origin+'/b/'+encodeURIComponent(profile.slug);
+ return {name:profile.name,url:location.origin+'/b/'+encodeURIComponent(profile.slug)};
+}
+async function copyProcurementBusinessLink(orgId){
+ const business=await getShareableProcurementBusiness(orgId);if(!business)return;
  try{
-  if(navigator.share){await navigator.share({title:profile.name,text:'Découvrez cette entreprise sur KLIK',url});say('Lien de l’entreprise prêt à être partagé.');}
-  else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);say('Lien public copié. Collez-le sur Facebook, Instagram, TikTok, WhatsApp ou ailleurs.');}
-  else window.prompt('Copiez le lien public de cette entreprise :',url);
- }catch(error){if(error?.name!=='AbortError')window.prompt('Copiez le lien public de cette entreprise :',url)}
+  if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(business.url);say('Lien public copié ! Collez-le sur Facebook, Instagram, TikTok, WhatsApp ou ailleurs.');}
+  else window.prompt('Copiez le lien public de '+business.name+' :',business.url);
+ }catch(error){window.prompt('Copiez le lien public de '+business.name+' :',business.url)}
+}
+async function shareProcurementBusiness(orgId){
+ const business=await getShareableProcurementBusiness(orgId);if(!business)return;
+ try{
+  if(navigator.share){await navigator.share({title:business.name,text:'Découvrez cette entreprise sur KLIK',url:business.url});say('Lien de l’entreprise prêt à être partagé.');}
+  else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(business.url);say('Lien public copié. Collez-le sur Facebook, Instagram, TikTok, WhatsApp ou ailleurs.');}
+  else window.prompt('Copiez le lien public de '+business.name+' :',business.url);
+ }catch(error){if(error?.name!=='AbortError')window.prompt('Copiez le lien public de '+business.name+' :',business.url)}
 }
 async function showProcurementMembers(orgId){
  const root=$('procurementOrgActions');if(!root)return;const mine=procurementOrganizations.find(o=>o.id===orgId);const owner=mine?.role==='owner';
@@ -732,7 +742,8 @@ $('acceptProcurementInvite')?.addEventListener('click',async()=>{
 document.addEventListener('click',async event=>{
  const action=event.target.closest('[data-procurement-org-action]');
  if(action){const id=action.dataset.orgId;try{
-  if(action.dataset.procurementOrgAction==='public-link'){await shareProcurementBusiness(id);}
+  if(action.dataset.procurementOrgAction==='public-copy'){await copyProcurementBusinessLink(id);}
+  if(action.dataset.procurementOrgAction==='public-share'){await shareProcurementBusiness(id);}
   if(action.dataset.procurementOrgAction==='members')await showProcurementMembers(id);
   if(action.dataset.procurementOrgAction==='approvals')await showProcurementApprovals(id);
   if(action.dataset.procurementOrgAction==='invite'){
