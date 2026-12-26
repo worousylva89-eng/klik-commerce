@@ -249,7 +249,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
  <div id="myProcurementInvoicesWrap" class="section hidden"><h3>Factures fournisseurs et rapprochement</h3><p class="muted">Comparez les factures aux bons de commande et aux quantités effectivement acceptées. L’approbation ne déclenche aucun paiement.</p><div id="myProcurementInvoices"></div></div>
  <div id="serviceAvailabilityPanel" class="section hidden"><h3>Horaires de mes prestations</h3><p class="muted">Définissez vos heures locales de travail. KLIK empêchera les rendez-vous qui se chevauchent. Chaque rendez-vous dure 60 minutes.</p><div class="field"><label for="serviceTimeZone">Fuseau horaire (IANA)</label><input id="serviceTimeZone" value="Africa/Porto-Novo" maxlength="80" placeholder="Africa/Porto-Novo"></div><div id="serviceHoursRows"></div><div class="actions"><button type="button" id="saveServiceHours">Enregistrer mes disponibilités</button></div><p class="muted" id="serviceHoursHint">Activez les jours où vous recevez des clients et indiquez vos heures de début et de fin.</p></div>
 </section>
-<section id="adminPanel" class="panel section hidden"><div class="topline"><h2>Administration · Modération</h2><select id="adminStatus" style="max-width:190px"><option value="pending">En attente</option><option value="approved">Approuvées</option><option value="needs_changes">À corriger</option><option value="rejected">Refusées</option><option value="suspended">Suspendues</option></select></div><div id="adminQueue" class="grid"></div></section>
+<section id="adminPanel" class="panel section hidden"><div class="topline"><h2>Administration · Modération</h2><select id="adminStatus" style="max-width:190px"><option value="pending">En attente</option><option value="approved">Approuvées</option><option value="needs_changes">À corriger</option><option value="rejected">Refusées</option><option value="suspended">Suspendues</option></select></div><div id="adminQueue" class="grid"></div><div class="section"><div class="topline"><h3>Vérification des fournisseurs professionnels</h3><button type="button" class="secondary" id="loadSupplierVerificationQueue">Charger les dossiers fournisseurs</button></div><div id="supplierVerificationQueue"></div><div id="supplierVerificationDocuments"></div></div></section>
 </main>
 <div id="modalRoot"></div>
 <script src="/language.js"></script>
@@ -261,6 +261,15 @@ async function api(path,options={}){const response=await fetch('/api'+path,{cred
 
 let procurementOrganizations=[];
 
+
+async function loadSupplierVerificationQueue(){
+ const root=$('supplierVerificationQueue');if(!root)return;root.innerHTML='<p class="muted">Chargement…</p>';
+ try{const d=await api('/marketplace/admin/procurement-suppliers');root.innerHTML=(d.profiles||[]).map(p=>'<article class="request-card"><div class="topline"><b>'+esc(p.business_name)+'</b><span class="pill">'+esc(p.status)+'</span></div><p class="muted">'+esc(p.seller_name)+' · '+esc(p.sector)+' · '+esc(p.country_code)+' · '+Number(p.document_count)+' justificatif(s), '+Number(p.accepted_document_count)+' accepté(s)</p><div class="request-offer-actions"><button type="button" class="secondary" data-supplier-admin-docs="'+esc(p.id)+'">Examiner les justificatifs</button>'+(p.status==='submitted'?'<button type="button" data-supplier-admin-profile="verified" data-profile-id="'+esc(p.id)+'">Vérifier le fournisseur</button><button type="button" class="danger" data-supplier-admin-profile="rejected" data-profile-id="'+esc(p.id)+'">Refuser le dossier</button>':'')+'</div></article>').join('')||'<p class="muted">Aucun dossier fournisseur.</p>'}catch(e){root.textContent=e.message}
+}
+async function loadSupplierAdminDocuments(profileId){
+ const root=$('supplierVerificationDocuments');if(!root)return;root.innerHTML='<p class="muted">Chargement des justificatifs…</p>';
+ try{const d=await api('/marketplace/admin/procurement-suppliers/'+encodeURIComponent(profileId)+'/documents');root.innerHTML='<h4>Justificatifs du dossier</h4>'+(d.documents||[]).map(x=>'<article class="request-card"><b>'+esc(x.file_name)+'</b><p class="muted">'+esc(x.document_type)+' · '+esc(x.mime_type)+' · '+Number(x.file_size)+' octets · '+esc(x.status)+(x.review_note?' · '+esc(x.review_note):'')+'</p><div class="request-offer-actions"><button type="button" class="secondary" data-supplier-doc-download="'+esc(x.id)+'">Télécharger en privé</button>'+(x.status==='uploaded'?'<button type="button" data-supplier-doc-review="accepted" data-doc-id="'+esc(x.id)+'" data-profile-id="'+esc(profileId)+'">Accepter le justificatif</button><button type="button" class="danger" data-supplier-doc-review="rejected" data-doc-id="'+esc(x.id)+'" data-profile-id="'+esc(profileId)+'">Refuser le justificatif</button>':'')+'</div></article>').join('')||'<p class="muted">Aucun justificatif.</p>'}catch(e){root.textContent=e.message}
+}
 async function loadSupplierDossier(){
  if(!currentUser)return;const status=$('supplierDossierStatus'),list=$('supplierDocumentList');if(!status||!list)return;
  try{const d=await api('/marketplace/procurement-suppliers/mine'),p=d.profile;
@@ -659,6 +668,15 @@ document.addEventListener('click',async event=>{
  }
 });
 
+
+
+$('loadSupplierVerificationQueue')?.addEventListener('click',loadSupplierVerificationQueue);
+document.addEventListener('click',async event=>{
+ const docs=event.target.closest('[data-supplier-admin-docs]');if(docs){await loadSupplierAdminDocuments(docs.dataset.supplierAdminDocs);return}
+ const download=event.target.closest('[data-supplier-doc-download]');if(download){try{const response=await fetch('/api/marketplace/admin/procurement-supplier-documents/'+encodeURIComponent(download.dataset.supplierDocDownload),{credentials:'same-origin'});if(!response.ok){let d={};try{d=await response.json()}catch{}throw Error(d.error||'Téléchargement refusé')}const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='justificatif-fournisseur';a.click();URL.revokeObjectURL(url)}catch(e){say(e.message)}return}
+ const reviewDoc=event.target.closest('[data-supplier-doc-review]');if(reviewDoc){let note='';if(reviewDoc.dataset.supplierDocReview==='rejected'){note=prompt('Motif du refus (5 caractères minimum) :','');if(!note||note.trim().length<5)return}try{await api('/marketplace/admin/procurement-supplier-documents/'+encodeURIComponent(reviewDoc.dataset.docId)+'/review',{method:'PATCH',body:JSON.stringify({status:reviewDoc.dataset.supplierDocReview,note})});say('Justificatif examiné.');await loadSupplierAdminDocuments(reviewDoc.dataset.profileId);await loadSupplierVerificationQueue()}catch(e){say(e.message)}return}
+ const reviewProfile=event.target.closest('[data-supplier-admin-profile]');if(reviewProfile){let note='';if(reviewProfile.dataset.supplierAdminProfile==='rejected'){note=prompt('Motif du refus (5 caractères minimum) :','');if(!note||note.trim().length<5)return}if(reviewProfile.dataset.supplierAdminProfile==='verified'&&!confirm('Confirmer que les justificatifs ont été examinés et que ce fournisseur peut être marqué vérifié ?'))return;try{await api('/marketplace/admin/procurement-suppliers/'+encodeURIComponent(reviewProfile.dataset.profileId)+'/review',{method:'PATCH',body:JSON.stringify({status:reviewProfile.dataset.supplierAdminProfile,note})});say('Dossier fournisseur mis à jour.');await loadSupplierVerificationQueue()}catch(e){say(e.message)}}
+});
 
 $('supplierDossierForm')?.addEventListener('submit',async e=>{
  e.preventDefault();if(!currentUser){say('Connectez-vous pour enregistrer un dossier fournisseur.');return}
