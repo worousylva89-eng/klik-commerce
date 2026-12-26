@@ -168,6 +168,9 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       const order=found.rows[0];
       if(order.seller_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
       if(['cancelled','rejected'].includes(order.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture ne peut pas être déposée sur une commande annulée ou refusée.'})}
+      const invoiced=await client.query("SELECT COALESCE(sum(invoice_quantity),0)::int AS quantity FROM klik_marketplace_procurement_invoices WHERE procurement_order_id=$1 AND status<>'void'",[order.id]);
+      const alreadyInvoiced=Number(invoiced.rows[0].quantity||0);
+      if(alreadyInvoiced+invoiceQuantity>Number(order.quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'La quantité facturée cumulée dépasserait la quantité du bon de commande.'})}
       const accepted=await client.query('SELECT COALESCE(sum(accepted_quantity),0)::int AS quantity FROM klik_marketplace_procurement_receipts WHERE procurement_order_id=$1',[order.id]);
       const acceptedQuantity=Number(accepted.rows[0].quantity||0);
       const expectedSubtotal=Math.round((Number(order.total_amount)*invoiceQuantity/Number(order.quantity))*100)/100;
