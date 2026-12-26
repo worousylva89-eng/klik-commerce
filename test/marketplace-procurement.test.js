@@ -177,3 +177,14 @@ test('supplier invoice reconciliation uses cumulative invoiced quantity, not eac
   assert.match(source,/r\.cumulative_quantity<=\$2/);
   assert.match(source,/UPDATE klik_marketplace_procurement_orders p SET receipt_quality_status=CASE/);
 });
+
+
+test('procurement partner indicators are based on completed orders, quality issues and approved invoices', () => {
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/completed_orders/);
+  assert.match(source,/quality_issue_orders/);
+  assert.match(source,/approved_invoices/);
+  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/terminée\(s\)/);
+  assert.match(html,/écart qualité/);
+});
