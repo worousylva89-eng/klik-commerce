@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { canTransitionProcurementOrder, isValidSupplierQuantityConfirmation } = require('../marketplace-validation');
+const { canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote } = require('../marketplace-validation');
 
 test('procurement order lifecycle enforces buyer and supplier roles', () => {
   assert.equal(canTransitionProcurementOrder('seller','awaiting_supplier_confirmation','confirmed'), true);
@@ -77,3 +77,4 @@ test('Marketplace UI exposes professional procurement order actions and currency
   assert.match(html,/ne convertit pas automatiquement les devises/i);
   assert.match(html,/Montant du devis/);
 });
+\n\ntest('procurement cancellation and rejection require an auditable reason', () => {\n  assert.equal(isValidProcurementDecisionNote('Stock indisponible'), true);\n  assert.equal(isValidProcurementDecisionNote('   motif valable   '), true);\n  assert.equal(isValidProcurementDecisionNote('non'), false);\n  assert.equal(isValidProcurementDecisionNote(''), false);\n  assert.equal(isValidProcurementDecisionNote('x'.repeat(501)), false);\n  const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');\n  assert.match(source,/isValidProcurementDecisionNote\\(note\\)/);\n  assert.match(source,/Motif : '\\+note\\.trim\\(\\)/);\n});\n
