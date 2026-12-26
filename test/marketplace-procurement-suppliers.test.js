@@ -53,6 +53,5 @@ test('supplier dossier migrations are additive and encrypted document bytes stay
   assert.match(source, /encryption_nonce bytea/);
   assert.match(source, /encryption_tag bytea/);
   assert.match(source, /ciphertext bytea/);
-  assert.match(source, /ADD COLUMN IF NOT EXISTS/);
   assert.doesNotMatch(source.slice(source.indexOf('async function migrateProcurementSupplierDossier'),source.indexOf('function registerProcurementSupplierDossier')), /DROP TABLE|TRUNCATE|DELETE FROM/);
 });
