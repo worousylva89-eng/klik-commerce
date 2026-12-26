@@ -101,3 +101,14 @@ test('business onboarding draft survives both new signup and existing-account lo
   assert.match(html, /existingOrgId:\$\('businessBuilderExistingOrg'\)\?\.value\|\|''/);
   assert.match(html, /draft\.existingOrgId&&\$\('businessBuilderExistingOrg'\)/);
 });
+
+test('Entrepreneur and PME are directly reachable from the main KLIK navigation', () => {
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(app, /\['entrepreneur','Entrepreneur \/ PME'\]/);
+  assert.match(app, /\['entrepreneur','🏢','Entrepreneur \/ PME'\]/);
+  assert.match(app, /location\.assign\('\/marketplace\?resumeBusinessBuilder=1'\)/);
+  assert.match(html, /data-market-tab="pme">🏢 Espace PME \/ Approvisionnement/);
+  assert.match(html, /name==='requests'\|\|name==='pme'/);
+  assert.match(html, /if\(resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\);if\(resumeBusinessBuilder&&!hasDraft\)await openBusinessBuilder\(\)/);
+});
