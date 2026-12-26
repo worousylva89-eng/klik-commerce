@@ -6,12 +6,12 @@ async function migrateProcurementApprovals(pool) {
   await pool.query(`
     ALTER TABLE klik_marketplace_procurement_orders
       ADD COLUMN IF NOT EXISTS organization_id uuid REFERENCES klik_procurement_organizations(id) ON DELETE RESTRICT;
-    UPDATE klik_marketplace_procurement_orders p SET organization_id=r.organization_id FROM klik_marketplace_requests r WHERE r.id=p.request_id AND p.organization_id IS NULL AND r.organization_id IS NOT NULL;
     ALTER TABLE klik_marketplace_requests
       ADD COLUMN IF NOT EXISTS organization_id uuid REFERENCES klik_procurement_organizations(id) ON DELETE RESTRICT,
       ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'not_required',
       ADD COLUMN IF NOT EXISTS required_approvals smallint NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS approved_at timestamptz;
+    UPDATE klik_marketplace_procurement_orders p SET organization_id=r.organization_id FROM klik_marketplace_requests r WHERE r.id=p.request_id AND p.organization_id IS NULL AND r.organization_id IS NOT NULL;
     ALTER TABLE klik_marketplace_requests
       DROP CONSTRAINT IF EXISTS klik_marketplace_requests_approval_status_check;
     ALTER TABLE klik_marketplace_requests
@@ -41,6 +41,25 @@ async function migrateProcurementApprovals(pool) {
 }
 
 function registerProcurementApprovals(app, { pool, auth, notifyUser }) {
+  app.get('/api/marketplace/procurement-organizations/:id/pending-approvals', auth, async (req, res) => {
+    try {
+      const member = await pool.query(
+        'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',
+        [req.params.id, req.session.userId]
+      );
+      if (!member.rowCount) return res.status(404).json({ error: 'Espace entreprise introuvable.' });
+      if (!['owner','approver'].includes(member.rows[0].role)) return res.status(403).json({ error: 'Votre rôle ne permet pas de valider les achats.' });
+      const pending = await pool.query(
+        "SELECT r.id,r.title,r.quantity,r.unit_label,r.budget_max,r.currency,r.needed_by,r.created_at,r.buyer_id,u.display_name AS requester_name,r.required_approvals,(SELECT count(*)::int FROM klik_procurement_request_approvals a WHERE a.request_id=r.id AND a.decision='approved') AS approvals_count,EXISTS(SELECT 1 FROM klik_procurement_request_approvals a WHERE a.request_id=r.id AND a.approver_id=$2) AS already_voted FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.organization_id=$1 AND r.approval_status='pending' ORDER BY r.created_at ASC LIMIT 100",
+        [req.params.id, req.session.userId]
+      );
+      res.set('Cache-Control', 'private, no-store');
+      res.json({ requests: pending.rows });
+    } catch (error) {
+      console.error('KLIK procurement pending approvals:', error.message);
+      res.status(500).json({ error: 'Demandes à valider indisponibles.' });
+    }
+  });
   app.get('/api/marketplace/requests/:id/approvals', auth, async (req, res) => {
     try {
       const request = await pool.query(
