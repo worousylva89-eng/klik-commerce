@@ -112,16 +112,83 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     const status=String(req.body.status||'');
     if(!['accepted','rejected'].includes(status))return res.status(400).json({error:'Réponse invalide.'});
     const client=await pool.connect();
+    let notify=null,order=null;
     try{
       await client.query('BEGIN');
-      const r=await client.query("SELECT o.id,o.request_id,o.seller_id,r.buyer_id,r.title AS request_title,r.status AS request_status FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r",[req.params.offerId,req.params.requestId]);
-      if(!r.rowCount||r.rows[0].buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
-      if(r.rows[0].request_status!=='open'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande a déjà été clôturée.'})}
-      await client.query("UPDATE klik_marketplace_request_offers SET status=$1,updated_at=now() WHERE id=$2",[status,req.params.offerId]);
-      if(status==='accepted'){await client.query("UPDATE klik_marketplace_requests SET status='fulfilled',updated_at=now() WHERE id=$1",[req.params.requestId]);await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE request_id=$1 AND id<>$2 AND status='pending'",[req.params.requestId,req.params.offerId]);await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_request_accepted','Votre proposition a été acceptée',$3,'/marketplace')",[r.rows[0].seller_id,req.session.userId,'Votre proposition pour « '+r.rows[0].request_title+' » a été acceptée.']);}
-      await client.query('COMMIT');if(status==='accepted'&&notifyUser)await notifyUser(r.rows[0].seller_id,'KLIK · Proposition acceptée','Votre proposition pour « '+r.rows[0].request_title+' » a été acceptée.','/marketplace','klik-marketplace-offer-'+req.params.offerId);res.json({ok:true,message:status==='accepted'?'Proposition acceptée. Vous pouvez maintenant ouvrir le produit et passer commande.':'Proposition refusée.'});
-    }catch(e){try{await client.query('ROLLBACK')}catch{}res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
+      const result=await client.query("SELECT o.id,o.request_id,o.seller_id,o.listing_id,o.price,o.currency,o.delivery_fee,o.lead_time_days,o.minimum_quantity,o.valid_until,o.status AS offer_status,r.buyer_id,r.title AS request_title,r.quantity,r.unit_label,r.needed_by,r.delivery_mode,r.status AS request_status,l.title AS listing_title,l.status AS listing_status,l.availability,l.stock_quantity,l.deleted_at FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r,l",[req.params.offerId,req.params.requestId]);
+      if(!result.rowCount||result.rows[0].buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
+      const x=result.rows[0];
+      if(x.request_status!=='open'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande a déjà été clôturée ou satisfaite.'})}
+      if(x.offer_status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette proposition a déjà reçu une réponse.'})}
+      if(status==='accepted'){
+        if(x.valid_until&&new Date(x.valid_until).toISOString().slice(0,10)<new Date().toISOString().slice(0,10)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette offre fournisseur a expiré. Demandez une nouvelle proposition.'})}
+        if(Number(x.minimum_quantity)>Number(x.quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'La quantité minimale du fournisseur dépasse votre besoin.'})}
+        if(x.listing_status!=='approved'||x.availability!=='available'||x.deleted_at||Number(x.stock_quantity)<1){await client.query('ROLLBACK');return res.status(409).json({error:'Le produit du fournisseur n’est plus disponible. Demandez une nouvelle proposition.'})}
+        await client.query("UPDATE klik_marketplace_request_offers SET status='accepted',updated_at=now() WHERE id=$1",[x.id]);
+        await client.query("UPDATE klik_marketplace_requests SET status='fulfilled',updated_at=now() WHERE id=$1",[x.request_id]);
+        await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE request_id=$1 AND id<>$2 AND status='pending'",[x.request_id,x.id]);
+        const created=await client.query("INSERT INTO klik_marketplace_procurement_orders(request_id,offer_id,listing_id,buyer_id,seller_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,needed_by,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'awaiting_supplier_confirmation') RETURNING id,request_id,offer_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,needed_by,status,created_at",[x.request_id,x.id,x.listing_id,x.buyer_id,x.seller_id,x.listing_title,x.quantity,x.unit_label,x.price,x.delivery_fee,x.currency,x.lead_time_days,x.delivery_mode,x.needed_by]);
+        order=created.rows[0];
+        notify={userId:x.seller_id,actorId:req.session.userId,title:'Nouvelle commande d’approvisionnement PME',body:'Votre offre a été acceptée pour « '+x.request_title+' ». Confirmez la disponibilité et le délai dans KLIK.'};
+      }else{
+        await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE id=$1",[x.id]);
+        notify={userId:x.seller_id,actorId:req.session.userId,title:'Votre proposition n’a pas été retenue',body:'Votre proposition pour « '+x.request_title+' » a été refusée par l’acheteur.'};
+      }
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement',$3,$4,'/marketplace')",[notify.userId,notify.actorId,notify.title,notify.body]);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(notify.userId,'KLIK · '+notify.title,notify.body,'/marketplace','klik-procurement-'+(order?.id||x.id));
+      res.json({ok:true,order,message:status==='accepted'?'Offre acceptée. Une commande d’approvisionnement a été créée ; le fournisseur doit maintenant confirmer la disponibilité et le délai. Aucun paiement n’a été effectué.':'Proposition refusée.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace offer decision:',e.message);res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
   });
+
+  app.get('/api/marketplace/procurement-orders/mine',auth,async(req,res)=>{
+    try{
+      const r=await pool.query("SELECT p.id,p.request_id,p.offer_id,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.needed_by,p.status,p.supplier_note,p.created_at,p.updated_at,CASE WHEN p.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id WHERE p.buyer_id=$1 OR p.seller_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.session.userId]);
+      res.set('Cache-Control','private, no-store');res.json({orders:r.rows});
+    }catch(e){console.error('Marketplace procurement orders:',e.message);res.status(500).json({error:'Chargement des commandes d’approvisionnement impossible.'})}
+  });
+
+  app.patch('/api/marketplace/procurement-orders/:id',auth,async(req,res)=>{
+    const nextStatus=String(req.body.status||''),note=cleanText(req.body.supplier_note,500);
+    const client=await pool.connect();let recipient=null,title='',body='';
+    try{
+      await client.query('BEGIN');
+      const found=await client.query('SELECT * FROM klik_marketplace_procurement_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      const order=found.rows[0],isBuyer=order.buyer_id===req.session.userId,isSeller=order.seller_id===req.session.userId;
+      if(!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      const sellerTransitions={
+        awaiting_supplier_confirmation:['confirmed','rejected'],
+        confirmed:['preparing','cancelled'],
+        preparing:['ready','cancelled'],
+        ready:order.delivery_mode==='delivery'?['shipped','delivered']:['delivered','cancelled'],
+        shipped:['delivered'],
+        delivered:[],completed:[],cancelled:[],rejected:[]
+      };
+      const buyerTransitions={
+        awaiting_supplier_confirmation:['cancelled'],
+        ready:order.delivery_mode!=='delivery'?['completed']:[],
+        delivered:['completed'],
+        confirmed:[],preparing:[],shipped:[],completed:[],cancelled:[],rejected:[]
+      };
+      const allowed=(isSeller?sellerTransitions[order.status]:buyerTransitions[order.status])||[];
+      if(!allowed.includes(nextStatus)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette étape n’est pas autorisée pour votre rôle ou le statut actuel de la commande.'})}
+      if(nextStatus==='rejected'||nextStatus==='cancelled'){
+        await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE id=$1",[order.offer_id]);
+        await client.query("UPDATE klik_marketplace_requests SET status=CASE WHEN expires_at>now() THEN 'open' ELSE 'closed' END,updated_at=now() WHERE id=$1 AND status='fulfilled'",[order.request_id]);
+      }
+      const updated=await client.query("UPDATE klik_marketplace_procurement_orders SET status=$1,supplier_note=CASE WHEN $2<>'' THEN $2 ELSE supplier_note END,updated_at=now() WHERE id=$3 RETURNING id,request_id,offer_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,needed_by,status,supplier_note,created_at,updated_at",[nextStatus,note,order.id]);
+      recipient=isBuyer?order.seller_id:order.buyer_id;
+      const labels={confirmed:'Commande confirmée par le fournisseur',rejected:'Commande refusée par le fournisseur',preparing:'Préparation de la commande commencée',ready:'Commande prête',shipped:'Commande expédiée',delivered:'Commande livrée ou remise',completed:'Réception confirmée par l’acheteur',cancelled:'Commande annulée'};
+      title=labels[nextStatus]||'Commande mise à jour';
+      body='La commande « '+order.title_snapshot+' » est maintenant au statut : '+title.toLowerCase()+'.';
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement',$3,$4,'/marketplace')",[recipient,req.session.userId,title,body]);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(recipient,'KLIK · '+title,body,'/marketplace','klik-procurement-'+order.id);
+      res.json({order:updated.rows[0],message:title+'.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace procurement order update:',e.message);res.status(500).json({error:'Mise à jour de la commande d’approvisionnement impossible.'})}finally{client.release()}
+  });
+
   // Repair appointments: only the buyer of an accepted service quote can request a slot.
   const appointmentLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
   app.get('/api/marketplace/appointments/availability/mine',auth,async(req,res)=>{
@@ -817,6 +884,87 @@ async function migrateMarketplace(pool) {
     ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS lead_time_days integer CHECK(lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365);
     ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS minimum_quantity integer NOT NULL DEFAULT 1 CHECK(minimum_quantity BETWEEN 1 AND 1000000);
     ALTER TABLE klik_marketplace_request_offers ADD COLUMN IF NOT EXISTS valid_until date;
+    CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_orders (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      request_id uuid NOT NULL REFERENCES klik_marketplace_requests(id) ON DELETE RESTRICT,
+      offer_id uuid NOT NULL REFERENCES klik_marketplace_request_offers(id) ON DELETE RESTRICT,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE RESTRICT,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      title_snapshot text NOT NULL,
+      quantity integer NOT NULL CHECK(quantity BETWEEN 1 AND 1000000),
+      unit_label text NOT NULL CHECK(length(unit_label) BETWEEN 1 AND 24),
+      total_amount numeric(14,2) NOT NULL CHECK(total_amount>=0),
+      delivery_fee numeric(14,2) NOT NULL DEFAULT 0 CHECK(delivery_fee>=0),
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}    CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
+    CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      offer_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_request_offers(id) ON DELETE CASCADE,
+      request_id uuid NOT NULL REFERENCES klik_marketplace_requests(id) ON DELETE CASCADE,
+      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      scheduled_at timestamptz NOT NULL,
+      time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',
+      location_label text NOT NULL CHECK(length(location_label) BETWEEN 2 AND 180),
+      buyer_note text NOT NULL DEFAULT '' CHECK(length(buyer_note)<=500),
+      status text NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','confirmed','declined','cancelled','completed')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(buyer_id<>seller_id)
+    );
+    ALTER TABLE klik_marketplace_appointments ADD COLUMN IF NOT EXISTS time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo';
+    CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_buyer_idx ON klik_marketplace_appointments(buyer_id,scheduled_at);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_seller_idx ON klik_marketplace_appointments(seller_id,scheduled_at,status);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
+      id bigserial PRIMARY KEY,
+      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
+      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
+  `);
+}
+
+async function expireMarketplaceReservations(pool) {
+  const result = await pool.query(`
+    WITH expired AS (
+      UPDATE klik_marketplace_orders
+      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
+      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
+      RETURNING listing_id,quantity
+    ), totals AS (
+      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
+    ), restored AS (
+      UPDATE klik_marketplace_listings l
+      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
+          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
+          updated_at=now()
+      FROM totals t WHERE l.id=t.listing_id
+      RETURNING l.id
+    )
+    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
+           (SELECT count(*)::int FROM restored) AS restored_count
+  `);
+  return result.rows[0] || { expired_count: 0, restored_count: 0 };
+}
+
+module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
+),
+      lead_time_days integer CHECK(lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365),
+      delivery_mode text NOT NULL CHECK(delivery_mode IN ('pickup','delivery','flexible')),
+      needed_by date,
+      status text NOT NULL DEFAULT 'awaiting_supplier_confirmation' CHECK(status IN ('awaiting_supplier_confirmation','confirmed','preparing','ready','shipped','delivered','completed','cancelled','rejected')),
+      supplier_note text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(buyer_id<>seller_id)
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_orders_buyer_idx ON klik_marketplace_procurement_orders(buyer_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_orders_seller_idx ON klik_marketplace_procurement_orders(seller_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_orders_status_idx ON klik_marketplace_procurement_orders(status,updated_at DESC);
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
     CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
