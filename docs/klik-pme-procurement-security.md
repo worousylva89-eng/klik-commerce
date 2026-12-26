@@ -24,7 +24,7 @@ A supplier profile is not publicly visible as verified until:
 
 Rejecting a document on an already verified profile downgrades the profile to draft, removing its public verified status. The public supplier endpoint exposes only verified business name, legal name, sector, country and optional website; registration numbers and evidence remain private.
 
-The current workflow performs signature/type checks and authenticated manual review. It does **not** include automated antivirus or malware scanning. Production activation therefore requires a malware-scanning control or an explicit operational process for safely reviewing downloaded files.
+Every supplier upload is now sent to ClamAV through its `INSTREAM` protocol before encryption or database storage. The upload is accepted only when the scanner explicitly returns `stream: OK`; a detection is rejected, and a missing/unreachable/timed-out scanner blocks the upload with a service-unavailable response. There is no manual-review bypass for an unscanned file.\n\nConfigure `KLIK_CLAMD_HOST` with the private hostname of a ClamAV daemon and optionally `KLIK_CLAMD_PORT` (default `3310`). The daemon must be reachable only over the private service network, must have current virus definitions, and must support the ClamAV `INSTREAM` protocol. Do not expose the daemon publicly. Before production activation, verify definition updates, scanner health monitoring, timeout behavior, and an EICAR test file in a non-production environment. Without these settings, supplier document uploads intentionally remain unavailable.
 
 ## Administrator access
 
