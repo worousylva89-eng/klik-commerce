@@ -167,7 +167,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
       const order=found.rows[0];
       if(order.seller_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
-      if(['cancelled','rejected'].includes(order.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture ne peut pas être déposée sur une commande annulée ou refusée.'})}
+      if(['awaiting_supplier_confirmation','cancelled','rejected'].includes(order.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture ne peut être déposée qu’après confirmation du fournisseur et jamais sur une commande annulée ou refusée.'})}
       const invoiced=await client.query("SELECT COALESCE(sum(invoice_quantity),0)::int AS quantity FROM klik_marketplace_procurement_invoices WHERE procurement_order_id=$1 AND status<>'void'",[order.id]);
       const alreadyInvoiced=Number(invoiced.rows[0].quantity||0);
       if(alreadyInvoiced+invoiceQuantity>Number(order.quantity)){await client.query('ROLLBACK');return res.status(409).json({error:'La quantité facturée cumulée dépasserait la quantité du bon de commande.'})}
