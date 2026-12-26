@@ -97,4 +97,7 @@ test('business onboarding draft survives both new signup and existing-account lo
   assert.match(html, /await refreshMe\(\);await restoreBusinessBuilderDraft\(\)/);
   assert.match(html, /resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\)/);
   assert.match(html, /sessionStorage\.removeItem\('klik_business_builder_draft'\)/);
+  assert.match(html, /workspaceMode:\$\('businessBuilderWorkspaceMode'\)\?\.value\|\|'new'/);
+  assert.match(html, /existingOrgId:\$\('businessBuilderExistingOrg'\)\?\.value\|\|''/);
+  assert.match(html, /draft\.existingOrgId&&\$\('businessBuilderExistingOrg'\)/);
 });
