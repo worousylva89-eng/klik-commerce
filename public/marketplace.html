@@ -961,7 +961,7 @@ function setupMarketplaceShell(){
  if(mine)account.append(mine);if(orders)account.append(orders);
  const tabs=[...document.querySelectorAll('[data-market-tab]')];
  function show(name){
-  const isPmeLanding=name==='pme';const isPmeWorkspace=name==='pme-workspace';const isBrowse=name==='browse'||name==='favorites';const isRequests=name==='requests'||isPmeWorkspace';const requests=$('requestsPanel');
+  const isPmeLanding=name==='pme';const isPmeWorkspace=name==='pme-workspace';const isBrowse=name==='browse'||name==='favorites';const isRequests=name==='requests'||isPmeWorkspace;const requests=$('requestsPanel');
   $('businessBuilderPanel')?.classList.add('hidden');
   $('pmeJourneyPanel')?.classList.toggle('hidden',!isPmeLanding);
   const journeyActive=isPmeLanding||isPmeWorkspace;
