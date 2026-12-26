@@ -164,6 +164,22 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
     }
   });
 
+  app.get('/api/marketplace/procurement-organizations/:id/invitations', auth, async (req, res) => {
+    try {
+      const role = await membership(req, res, req.params.id, ['owner','approver']);
+      if (!role) return;
+      const result = await pool.query(
+        'SELECT id,email_normalized AS email,role,expires_at,created_at FROM klik_procurement_organization_invites WHERE organization_id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now() ORDER BY created_at DESC',
+        [req.params.id]
+      );
+      res.set('Cache-Control', 'private, no-store');
+      res.json({ invitations: result.rows });
+    } catch (error) {
+      console.error('KLIK procurement invitations list:', error.message);
+      res.status(500).json({ error: 'Chargement des invitations impossible.' });
+    }
+  });
+
   app.post('/api/marketplace/procurement-organizations/:id/invitations', auth, async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const role = String(req.body?.role || '');
