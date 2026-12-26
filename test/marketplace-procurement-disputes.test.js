@@ -39,3 +39,14 @@ test('supplier invoice approvals require distinct approvers for SME-linked order
   assert.match(marketplace, /approvedCount<required/);
   assert.match(marketplace, /Vous avez déjà approuvé cette facture/);
 });
+
+test('removing an SME collaborator revokes creator-based access to orders and invoice disputes', () => {
+  const marketplace = fs.readFileSync(require.resolve('../marketplace'), 'utf8');
+  const disputeSource = fs.readFileSync(require.resolve('../marketplace-procurement-disputes'), 'utf8');
+  assert.match(marketplace, /p\.organization_id IS NULL AND p\.buyer_id=\$2/);
+  assert.match(marketplace, /p\.organization_id IS NULL AND p\.buyer_id=\$1/);
+  assert.match(marketplace, /if\(order\.organization_id\)\{const member=await client\.query/);
+  assert.match(marketplace, /if\(order\.organization_id\)\{const member=await client\.query[\s\S]*?else if\(order\.buyer_id!==req\.session\.userId\)/);
+  assert.match(disputeSource, /if \(dispute\.organization_id\) \{[\s\S]*?return member\.rowCount > 0[\s\S]*?return dispute\.buyer_id === userId/);
+  assert.match(disputeSource, /if \(row\.organization_id\) \{[\s\S]*?allowed = allowed \|\| member\.rowCount > 0;[\s\S]*?else \{[\s\S]*?row\.buyer_id === req\.session\.userId/);
+});
