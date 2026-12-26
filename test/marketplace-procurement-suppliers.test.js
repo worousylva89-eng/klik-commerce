@@ -64,3 +64,11 @@ test('editing supplier identity or business details invalidates any prior dossie
   assert.match(saveRoute, /status='draft',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL/);
   assert.doesNotMatch(saveRoute, /ELSE klik_procurement_supplier_profiles\.status/);
 });
+
+test('supplier document uploads fail closed unless ClamAV confirms the file is clean', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../marketplace-procurement-suppliers'), 'utf8');
+  const uploadRoute = source.slice(source.indexOf("app.post('/api/marketplace/procurement-suppliers/mine/documents'"), source.indexOf("app.post('/api/marketplace/procurement-suppliers/mine/submit'"));
+  assert.match(uploadRoute, /await scanDocumentWithClamAV\(buffer\)/);
+  assert.match(uploadRoute, /scan\.status !== 'clean'/);
+  assert.ok(uploadRoute.indexOf('await scanDocumentWithClamAV(buffer)') < uploadRoute.indexOf('encryptDocument(buffer, key)'));
+});
