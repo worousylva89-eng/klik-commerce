@@ -896,7 +896,22 @@ async function migrateMarketplace(pool) {
       unit_label text NOT NULL CHECK(length(unit_label) BETWEEN 1 AND 24),
       total_amount numeric(14,2) NOT NULL CHECK(total_amount>=0),
       delivery_fee numeric(14,2) NOT NULL DEFAULT 0 CHECK(delivery_fee>=0),
-      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}    CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
+      currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
+      lead_time_days integer CHECK(lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365),
+      delivery_mode text NOT NULL CHECK(delivery_mode IN ('pickup','delivery','flexible')),
+      recurrence text NOT NULL DEFAULT 'one_time' CHECK(recurrence IN ('one_time','weekly','monthly','quarterly')),
+      delivery_location text NOT NULL DEFAULT '',
+      region_label text,
+      destination_country_code char(2),
+      destination_country_name text NOT NULL DEFAULT '',
+      needed_by date,
+      status text NOT NULL DEFAULT 'awaiting_supplier_confirmation' CHECK(status IN ('awaiting_supplier_confirmation','confirmed','preparing','ready','shipped','delivered','completed','cancelled','rejected')),
+      supplier_note text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(buyer_id<>seller_id)
+    );
+    CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
     CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
