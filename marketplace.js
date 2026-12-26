@@ -157,12 +157,13 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
       const order=found.rows[0],isBuyer=order.buyer_id===req.session.userId,isSeller=order.seller_id===req.session.userId;
       if(!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      const noteToSave=isSeller?note:'';
       if(!canTransitionProcurementOrder(isSeller?'seller':'buyer',order.status,nextStatus,order.delivery_mode)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette étape n’est pas autorisée pour votre rôle ou le statut actuel de la commande.'})}
       if(nextStatus==='rejected'||nextStatus==='cancelled'){
         await client.query("UPDATE klik_marketplace_request_offers SET status='rejected',updated_at=now() WHERE id=$1",[order.offer_id]);
         await client.query("UPDATE klik_marketplace_requests SET status=CASE WHEN expires_at>now() THEN 'open' ELSE 'closed' END,updated_at=now() WHERE id=$1 AND status='fulfilled'",[order.request_id]);
       }
-      const updated=await client.query("UPDATE klik_marketplace_procurement_orders SET status=$1,supplier_note=CASE WHEN $2<>'' THEN $2 ELSE supplier_note END,updated_at=now() WHERE id=$3 RETURNING id,request_id,offer_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,delivery_location,region_label,destination_country_code,destination_country_name,needed_by,status,supplier_note,created_at,updated_at",[nextStatus,note,order.id]);
+      const updated=await client.query("UPDATE klik_marketplace_procurement_orders SET status=$1,supplier_note=CASE WHEN $2<>'' THEN $2 ELSE supplier_note END,updated_at=now() WHERE id=$3 RETURNING id,request_id,offer_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,delivery_location,region_label,destination_country_code,destination_country_name,needed_by,status,supplier_note,created_at,updated_at",[nextStatus,noteToSave,order.id]);
       recipient=isBuyer?order.seller_id:order.buyer_id;
       const labels={confirmed:'Commande confirmée par le fournisseur',rejected:'Commande refusée par le fournisseur',preparing:'Préparation de la commande commencée',ready:'Commande prête',shipped:'Commande expédiée',delivered:'Commande livrée ou remise',completed:'Réception confirmée par l’acheteur',cancelled:'Commande annulée'};
       title=labels[nextStatus]||'Commande mise à jour';
