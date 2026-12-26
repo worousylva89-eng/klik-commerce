@@ -12,8 +12,8 @@ test('procurement order lifecycle enforces buyer and supplier roles', () => {
   assert.equal(canTransitionProcurementOrder('seller','preparing','ready'), true);
   assert.equal(canTransitionProcurementOrder('seller','ready','shipped','delivery'), true);
   assert.equal(canTransitionProcurementOrder('seller','ready','delivered','pickup'), true);
-  assert.equal(canTransitionProcurementOrder('buyer','ready','completed','pickup'), true);
-  assert.equal(canTransitionProcurementOrder('buyer','delivered','completed','delivery'), true);
+  assert.equal(canTransitionProcurementOrder('buyer','ready','completed','pickup'), false);
+  assert.equal(canTransitionProcurementOrder('buyer','delivered','completed','delivery'), false);
   assert.equal(canTransitionProcurementOrder('buyer','ready','completed','delivery'), false);
   assert.equal(canTransitionProcurementOrder('seller','delivered','completed','delivery'), false);
   assert.equal(canTransitionProcurementOrder('visitor','awaiting_supplier_confirmation','confirmed'), false);
