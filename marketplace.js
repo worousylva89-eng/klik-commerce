@@ -240,6 +240,21 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     }catch(e){console.error('Marketplace procurement orders:',e.message);res.status(500).json({error:'Chargement des commandes d’approvisionnement impossible.'})}
   });
 
+  app.get('/api/marketplace/procurement-dashboard',auth,async(req,res)=>{
+    try{
+      const userId=req.session.userId;
+      const [orders,invoices,commitments,suppliers,quality]=await Promise.all([
+        pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status NOT IN ('completed','cancelled','rejected'))::int AS active,COUNT(*) FILTER(WHERE status='awaiting_supplier_confirmation')::int AS awaiting_supplier,COUNT(*) FILTER(WHERE needed_by<CURRENT_DATE AND status NOT IN ('completed','cancelled','rejected'))::int AS overdue FROM klik_marketplace_procurement_orders WHERE buyer_id=$1 OR seller_id=$1",[userId]),
+        pool.query("SELECT status,COUNT(*)::int AS count FROM klik_marketplace_procurement_invoices WHERE buyer_id=$1 OR seller_id=$1 GROUP BY status ORDER BY status",[userId]),
+        pool.query("SELECT currency,COALESCE(sum(total_amount+delivery_fee),0)::numeric(14,2) AS amount FROM klik_marketplace_procurement_orders WHERE (buyer_id=$1 OR seller_id=$1) AND status NOT IN ('cancelled','rejected') GROUP BY currency ORDER BY currency",[userId]),
+        pool.query("SELECT CASE WHEN p.buyer_id=$1 THEN p.seller_id ELSE p.buyer_id END AS counterparty_id,CASE WHEN p.buyer_id=$1 THEN su.display_name ELSE bu.display_name END AS counterparty_name,COUNT(*)::int AS orders_count,MAX(p.created_at) AS last_order_at FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id WHERE p.buyer_id=$1 OR p.seller_id=$1 GROUP BY counterparty_id,counterparty_name ORDER BY orders_count DESC,last_order_at DESC LIMIT 20",[userId]),
+        pool.query("SELECT COUNT(DISTINCT p.id)::int AS orders_with_quality_issues FROM klik_marketplace_procurement_orders p WHERE (p.buyer_id=$1 OR p.seller_id=$1) AND p.receipt_quality_status='quality_discrepancy'",[userId])
+      ]);
+      res.set('Cache-Control','private, no-store');
+      res.json({summary:orders.rows[0],invoice_statuses:invoices.rows,commitments_by_currency:commitments.rows,counterparties:suppliers.rows,quality:quality.rows[0],as_of:new Date().toISOString()});
+    }catch(e){console.error('Marketplace procurement dashboard:',e.message);res.status(500).json({error:'Chargement du tableau de bord des achats impossible.'})}
+  });
+
   app.post('/api/marketplace/procurement-orders/:id/receipts',auth,async(req,res)=>{
     const received=Number(req.body.received_quantity),accepted=Number(req.body.accepted_quantity),damaged=Number(req.body.damaged_quantity||0),rejected=Number(req.body.rejected_quantity||0),note=cleanText(req.body.note,500);
     const client=await pool.connect();let supplierId=null,orderTitle='',finalReceipt=false;
