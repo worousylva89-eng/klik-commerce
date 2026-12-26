@@ -62,5 +62,5 @@ test('each launched seller business receives a public storefront link with copy 
   assert.match(html, /navigator\.clipboard\.writeText\(publicBusinessUrl\)/);
   assert.match(html, /navigator\.share\(\{title:publicBusinessName,text:'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl\}\)/);
   assert.match(html, /Facebook, Instagram, TikTok, WhatsApp/);
-  assert.match(html, /Toute personne qui le reçoit peut consulter votre vitrine/);
+  assert.match(html, /toute personne qui le reçoit peut consulter votre vitrine/);
 });
