@@ -73,9 +73,15 @@ app.use('/api',function(req,res,next){if(['GET','HEAD','OPTIONS'].includes(req.m
 app.get('/api/preferences/language',auth,async(req,res)=>{try{const r=await pool.query('select preferred_language from klik_users where id=$1',[req.session.userId]);if(!r.rowCount)return res.status(404).json({error:'Compte introuvable'});res.set('Cache-Control','no-store');res.json({language:r.rows[0].preferred_language||null})}catch(e){res.status(500).json({error:'Préférence linguistique indisponible'})}});
 app.put('/api/preferences/language',auth,async(req,res)=>{const language=String(req.body?.language||'').trim().toLowerCase();if(!/^[a-z]{3}$/.test(language))return res.status(400).json({error:'Code de langue invalide'});try{await pool.query('update klik_users set preferred_language=$1 where id=$2',[language,req.session.userId]);res.set('Cache-Control','no-store');res.json({ok:true,language})}catch(e){res.status(500).json({error:'Enregistrement de la langue impossible'})}});
 
-async function migrate(){await pool.query(`CREATE TABLE IF NOT EXISTS klik_translation_cache(source_language text NOT NULL,target_language text NOT NULL,source_text text NOT NULL,translated_text text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(source_language,target_language,source_text));\nCREATE TABLE IF NOT EXISTS klik_users(id uuid primary key default gen_random_uuid(),email text unique not null,display_name text not null,password_hash text not null,phone_number text,avatar_data text,created_at timestamptz default now());\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS phone_number text;\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS avatar_data text;
-ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS location_label text NOT NULL DEFAULT '';\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS account_type text NOT NULL DEFAULT 'buyer' CHECK(account_type IN ('buyer','seller'));
-ALTER TABLE klik_users ALTER COLUMN account_type SET DEFAULT 'buyer';\nALTER TABLE klik_users ADD COLUMN IF NOT EXISTS preferred_language text;\nCREATE UNIQUE INDEX IF NOT EXISTS klik_users_phone_unique_idx ON klik_users(phone_number) WHERE phone_number IS NOT NULL;
+async function migrate(){await pool.query(`CREATE TABLE IF NOT EXISTS klik_translation_cache(source_language text NOT NULL,target_language text NOT NULL,source_text text NOT NULL,translated_text text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(source_language,target_language,source_text));
+CREATE TABLE IF NOT EXISTS klik_users(id uuid primary key default gen_random_uuid(),email text unique not null,display_name text not null,password_hash text not null,phone_number text,avatar_data text,created_at timestamptz default now());
+ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS phone_number text;
+ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS avatar_data text;
+ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS location_label text NOT NULL DEFAULT '';
+ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS account_type text NOT NULL DEFAULT 'buyer' CHECK(account_type IN ('buyer','seller'));
+ALTER TABLE klik_users ALTER COLUMN account_type SET DEFAULT 'buyer';
+ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS preferred_language text;
+CREATE UNIQUE INDEX IF NOT EXISTS klik_users_phone_unique_idx ON klik_users(phone_number) WHERE phone_number IS NOT NULL;
 CREATE TABLE IF NOT EXISTS klik_shops(id uuid primary key default gen_random_uuid(),owner_id uuid not null unique references klik_users(id) on delete cascade,slug text unique not null,name text not null,description text not null default '',currency text not null default 'XOF' check(currency in ('XOF','EUR','USD','GHS','NGN')),contact text not null default '',published boolean not null default true,created_at timestamptz default now(),updated_at timestamptz default now());
 ALTER TABLE klik_shops DROP CONSTRAINT IF EXISTS klik_shops_currency_check;
 ALTER TABLE klik_shops ADD CONSTRAINT klik_shops_currency_check CHECK(currency ~ '^[A-Z]{3}$');
@@ -83,7 +89,8 @@ ALTER TABLE klik_shops ADD COLUMN IF NOT EXISTS location_label text NOT NULL DEF
 ALTER TABLE klik_shops ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE klik_shops ADD COLUMN IF NOT EXISTS longitude double precision;
 CREATE TABLE IF NOT EXISTS klik_products(id uuid primary key default gen_random_uuid(),shop_id uuid not null references klik_shops(id) on delete cascade,name text not null,description text not null default '',price numeric(14,2) not null check(price>=0),image_url text,image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb,active boolean not null default true,created_at timestamptz default now(),updated_at timestamptz default now());
-ALTER TABLE klik_products ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'XOF';\nALTER TABLE klik_products ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE klik_products ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'XOF';
+ALTER TABLE klik_products ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
 UPDATE klik_products p SET currency=s.currency FROM klik_shops s WHERE s.id=p.shop_id AND p.currency='XOF' AND s.currency<>'XOF';
 ALTER TABLE klik_products DROP CONSTRAINT IF EXISTS klik_products_currency_check;
 ALTER TABLE klik_products ADD CONSTRAINT klik_products_currency_check CHECK(currency ~ '^[A-Z]{3}$');
@@ -107,7 +114,16 @@ ALTER TABLE klik_direct_messages ADD COLUMN IF NOT EXISTS message_type text not 
 ALTER TABLE klik_direct_messages ADD COLUMN IF NOT EXISTS media_mime text;
 ALTER TABLE klik_direct_messages ADD COLUMN IF NOT EXISTS media_name text;
 ALTER TABLE klik_direct_messages ADD COLUMN IF NOT EXISTS media_data bytea;
-CREATE TABLE IF NOT EXISTS klik_groups(id uuid primary key default gen_random_uuid(),name text not null check(length(name) between 1 and 80),created_by uuid not null references klik_users(id) on delete cascade,created_at timestamptz not null default now(),updated_at timestamptz not null default now());\nCREATE TABLE IF NOT EXISTS klik_group_members(group_id uuid not null references klik_groups(id) on delete cascade,user_id uuid not null references klik_users(id) on delete cascade,role text not null default 'member' check(role in ('admin','member')),joined_at timestamptz not null default now(),last_read_at timestamptz,primary key(group_id,user_id));\nCREATE TABLE IF NOT EXISTS klik_group_invites(id uuid primary key default gen_random_uuid(),group_id uuid not null references klik_groups(id) on delete cascade,created_by uuid not null references klik_users(id) on delete cascade,token_hash text not null unique,expires_at timestamptz not null,uses integer not null default 0,max_uses integer not null default 20,revoked_at timestamptz,created_at timestamptz not null default now());\nCREATE INDEX IF NOT EXISTS klik_group_invites_group_idx ON klik_group_invites(group_id,created_at desc);\nCREATE TABLE IF NOT EXISTS klik_group_messages(id uuid primary key default gen_random_uuid(),group_id uuid not null references klik_groups(id) on delete cascade,sender_id uuid not null references klik_users(id) on delete cascade,body text not null check(length(body) between 1 and 3000),created_at timestamptz not null default now());\nCREATE INDEX IF NOT EXISTS klik_group_messages_idx ON klik_group_messages(group_id,created_at);\nALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS message_type text not null default 'text';\nALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS media_mime text;\nALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS media_name text;\nALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS media_data bytea;ALTER TABLE klik_direct_conversations ADD COLUMN IF NOT EXISTS user1_typing_at timestamptz;
+CREATE TABLE IF NOT EXISTS klik_groups(id uuid primary key default gen_random_uuid(),name text not null check(length(name) between 1 and 80),created_by uuid not null references klik_users(id) on delete cascade,created_at timestamptz not null default now(),updated_at timestamptz not null default now());
+CREATE TABLE IF NOT EXISTS klik_group_members(group_id uuid not null references klik_groups(id) on delete cascade,user_id uuid not null references klik_users(id) on delete cascade,role text not null default 'member' check(role in ('admin','member')),joined_at timestamptz not null default now(),last_read_at timestamptz,primary key(group_id,user_id));
+CREATE TABLE IF NOT EXISTS klik_group_invites(id uuid primary key default gen_random_uuid(),group_id uuid not null references klik_groups(id) on delete cascade,created_by uuid not null references klik_users(id) on delete cascade,token_hash text not null unique,expires_at timestamptz not null,uses integer not null default 0,max_uses integer not null default 20,revoked_at timestamptz,created_at timestamptz not null default now());
+CREATE INDEX IF NOT EXISTS klik_group_invites_group_idx ON klik_group_invites(group_id,created_at desc);
+CREATE TABLE IF NOT EXISTS klik_group_messages(id uuid primary key default gen_random_uuid(),group_id uuid not null references klik_groups(id) on delete cascade,sender_id uuid not null references klik_users(id) on delete cascade,body text not null check(length(body) between 1 and 3000),created_at timestamptz not null default now());
+CREATE INDEX IF NOT EXISTS klik_group_messages_idx ON klik_group_messages(group_id,created_at);
+ALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS message_type text not null default 'text';
+ALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS media_mime text;
+ALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS media_name text;
+ALTER TABLE klik_group_messages ADD COLUMN IF NOT EXISTS media_data bytea;ALTER TABLE klik_direct_conversations ADD COLUMN IF NOT EXISTS user1_typing_at timestamptz;
 ALTER TABLE klik_direct_conversations ADD COLUMN IF NOT EXISTS user2_typing_at timestamptz;
 ALTER TABLE klik_group_members ADD COLUMN IF NOT EXISTS typing_at timestamptz;CREATE TABLE IF NOT EXISTS klik_calls(id uuid primary key default gen_random_uuid(),conversation_id uuid not null references klik_direct_conversations(id) on delete cascade,caller_id uuid not null references klik_users(id) on delete cascade,callee_id uuid not null references klik_users(id) on delete cascade,kind text not null check(kind in ('audio','video')),status text not null default 'ringing' check(status in ('ringing','active','ended','rejected','missed')),created_at timestamptz not null default now(),ended_at timestamptz);
 CREATE INDEX IF NOT EXISTS klik_calls_participants_idx ON klik_calls(callee_id,status,created_at desc);
@@ -128,7 +144,9 @@ CREATE TABLE IF NOT EXISTS klik_commerce_call_events(id bigserial primary key,ca
 ALTER TABLE klik_commerce_call_events DROP CONSTRAINT IF EXISTS klik_commerce_call_events_event_type_check;
 ALTER TABLE klik_commerce_call_events ADD CONSTRAINT klik_commerce_call_events_event_type_check CHECK(event_type IN ('offer','answer','ice','accept','connected','reject','end'));
 CREATE INDEX IF NOT EXISTS klik_commerce_call_events_idx ON klik_commerce_call_events(call_id,id);
-ALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS blocked boolean not null default false;\nALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS buyer_last_seen timestamptz;\nALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS seller_last_seen timestamptz;
+ALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS blocked boolean not null default false;
+ALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS buyer_last_seen timestamptz;
+ALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS seller_last_seen timestamptz;
 ALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS buyer_typing_at timestamptz;
 ALTER TABLE klik_conversations ADD COLUMN IF NOT EXISTS seller_typing_at timestamptz;
 CREATE TABLE IF NOT EXISTS klik_messages(id uuid primary key default gen_random_uuid(),conversation_id uuid not null references klik_conversations(id) on delete cascade,sender_role text not null check(sender_role in ('buyer','seller')),message_type text not null check(message_type in ('text','audio','image')),body text not null default '',audio_data text,audio_mime text,created_at timestamptz not null default now(),delivered_at timestamptz,read_at timestamptz,check((message_type='text' and body<>'' and audio_data is null) or (message_type in ('audio','image') and audio_data is not null and body='')));
@@ -136,7 +154,9 @@ alter table klik_messages drop constraint if exists klik_messages_message_type_c
 alter table klik_messages drop constraint if exists klik_messages_check;
 alter table klik_messages drop constraint if exists klik_messages_type_and_body_check;
 alter table klik_messages add constraint klik_messages_type_and_body_check check((message_type='text' and body<>'' and audio_data is null) or (message_type in ('audio','image') and audio_data is not null and body=''));
-alter table klik_messages add constraint klik_messages_message_type_check check(message_type in ('text','audio','image'));\nalter table klik_messages add column if not exists delivered_at timestamptz;\nalter table klik_messages add column if not exists read_at timestamptz;
+alter table klik_messages add constraint klik_messages_message_type_check check(message_type in ('text','audio','image'));
+alter table klik_messages add column if not exists delivered_at timestamptz;
+alter table klik_messages add column if not exists read_at timestamptz;
 
 ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS encrypted_payload jsonb;
 ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS encryption_version integer NOT NULL DEFAULT 0;
@@ -145,8 +165,11 @@ ALTER TABLE klik_messages ADD CONSTRAINT klik_messages_type_and_body_check CHECK
 CREATE TABLE IF NOT EXISTS klik_conversation_devices(conversation_id uuid NOT NULL REFERENCES klik_conversations(id) ON DELETE CASCADE,role text NOT NULL CHECK(role IN ('buyer','seller')),device_id text NOT NULL,public_key jsonb NOT NULL,last_seen_at timestamptz NOT NULL DEFAULT now(),created_at timestamptz NOT NULL DEFAULT now(),revoked_at timestamptz,PRIMARY KEY(conversation_id,role,device_id));
 CREATE INDEX IF NOT EXISTS klik_conversation_devices_active_idx ON klik_conversation_devices(conversation_id,revoked_at);
 CREATE INDEX IF NOT EXISTS klik_conversations_shop_idx ON klik_conversations(shop_id,last_message_at desc);
-ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS reply_to_id uuid REFERENCES klik_messages(id) ON DELETE SET NULL;\nALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS buyer_reaction text;\nALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS seller_reaction text;
-ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS edited_at timestamptz;\nCREATE INDEX IF NOT EXISTS klik_messages_conversation_idx ON klik_messages(conversation_id,created_at);
+ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS reply_to_id uuid REFERENCES klik_messages(id) ON DELETE SET NULL;
+ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS buyer_reaction text;
+ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS seller_reaction text;
+ALTER TABLE klik_messages ADD COLUMN IF NOT EXISTS edited_at timestamptz;
+CREATE INDEX IF NOT EXISTS klik_messages_conversation_idx ON klik_messages(conversation_id,created_at);
 CREATE TABLE IF NOT EXISTS klik_message_reports(id uuid primary key default gen_random_uuid(),conversation_id uuid not null references klik_conversations(id) on delete cascade,reason text not null,created_at timestamptz not null default now());
 CREATE TABLE IF NOT EXISTS klik_push_subscriptions(id uuid primary key default gen_random_uuid(),role text not null check(role in ('buyer','seller')),shop_id uuid not null references klik_shops(id) on delete cascade,conversation_id uuid references klik_conversations(id) on delete cascade,endpoint text not null,p256dh text not null,auth text not null,created_at timestamptz not null default now());
 CREATE UNIQUE INDEX IF NOT EXISTS klik_push_buyer_unique ON klik_push_subscriptions(endpoint,conversation_id) WHERE role='buyer';
