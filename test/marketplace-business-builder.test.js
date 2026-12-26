@@ -114,8 +114,8 @@ test('Entrepreneur and PME are directly reachable from the main KLIK navigation'
   assert.match(html, /id="backToPmeJourney"/);
   assert.match(html, /const isPmeLanding=name==='pme'/);
   assert.match(html, /const isPmeWorkspace=name==='pme-workspace'/);
-  assert.match(html, /window\.klikMarketplaceTab\?\.\('pme-workspace'\)/);
-  assert.match(html, /journeyActive=isPmeLanding\|\|isPmeWorkspace/);
+  assert.ok(html.includes("window.klikMarketplaceTab?.('pme-workspace')"));
+  assert.ok(html.includes('journeyActive=isPmeLanding||isPmeWorkspace'));
   assert.match(html, /id="marketplaceIntro"/);
   assert.match(html, /id="marketplaceNav"/);
   assert.match(html, /if\(resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\);if\(resumeBusinessBuilder&&!hasDraft\)await openBusinessBuilder\(\)/);
