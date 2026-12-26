@@ -412,6 +412,7 @@ function setupRequestBoard(){
  fillCurrencies($('requestCurrency'),false,'XOF');
  const photo=$('requestPhoto'),preview=$('requestPhotoPreview');
  photo?.addEventListener('change',async()=>{requestReferenceImages=[];preview?.classList.add('hidden');const files=[...(photo.files||[])];if(!files.length)return;try{for(const file of files)requestReferenceImages.push(await prepareImage(file,100*1024,900));preview.innerHTML=requestReferenceImages.map((src,i)=>'<img src="'+src+'" alt="Aperçu photo '+(i+1)+'">').join('')+'<span class="photo-count">'+requestReferenceImages.length+' photo(s) prêtes à être publiées</span>';preview.classList.remove('hidden')}catch(e){photo.value='';requestReferenceImages=[];preview.innerHTML='';say(e.message)}});
+ const neededBy=$('requestNeededBy');if(neededBy)neededBy.min=new Date().toISOString().slice(0,10);
  const country=$('requestCountry');if(country)country.innerHTML=COUNTRY_CODES.map(code=>'<option value="'+code+'" '+(code==='BJ'?'selected':'')+'>'+esc(countryNames.of(code)||code)+'</option>').join('');
  const form=$('requestForm');
  form?.addEventListener('submit',async e=>{
