@@ -4,6 +4,9 @@ on:
     paths:
       - 'marketplace.js'
       - 'marketplace-validation.js'
+      - 'marketplace-procurement-*.js'
+      - 'procurement-malware-scan.js'
+      - 'docs/klik-pme-procurement-security.md'
       - 'cinetpay.js'
       - 'server.js'
       - 'package.json'
@@ -16,6 +19,9 @@ on:
     paths:
       - 'marketplace.js'
       - 'marketplace-validation.js'
+      - 'marketplace-procurement-*.js'
+      - 'procurement-malware-scan.js'
+      - 'docs/klik-pme-procurement-security.md'
       - 'cinetpay.js'
       - 'server.js'
       - 'package.json'
@@ -39,6 +45,11 @@ jobs:
         run: |
           node --check marketplace.js
           node --check marketplace-validation.js
+          node --check marketplace-procurement-org.js
+          node --check marketplace-procurement-approvals.js
+          node --check marketplace-procurement-suppliers.js
+          node --check marketplace-procurement-disputes.js
+          node --check procurement-malware-scan.js
           node --check cinetpay.js
           node --check server.js
           node --check public/app.js
