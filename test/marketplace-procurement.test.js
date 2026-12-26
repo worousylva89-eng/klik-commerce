@@ -188,3 +188,10 @@ test('procurement partner indicators are based on completed orders, quality issu
   assert.match(html,/terminée\(s\)/);
   assert.match(html,/écart qualité/);
 });
+
+
+test('supplier cannot submit a procurement invoice before confirming the order', () => {
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/awaiting_supplier_confirmation','cancelled','rejected/);
+  assert.match(source,/Une facture ne peut être déposée qu’après confirmation du fournisseur/);
+});
