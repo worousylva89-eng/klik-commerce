@@ -166,6 +166,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       if(!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
       const noteToSave=isSeller?note:'';
       if(nextStatus==='confirmed'&&(!isSeller||!isValidSupplierQuantityConfirmation(Number(order.quantity),availableQuantityConfirmed))){await client.query('ROLLBACK');return res.status(400).json({error:'Confirmez une quantité réellement disponible au moins égale à la quantité commandée.'})}
+      if(['cancelled','rejected'].includes(nextStatus)&&!isValidProcurementDecisionNote(note)){await client.query('ROLLBACK');return res.status(400).json({error:'Indiquez un motif précis (au moins 5 caractères) pour annuler ou refuser cette commande.'})}
       if(!canTransitionProcurementOrder(isSeller?'seller':'buyer',order.status,nextStatus,order.delivery_mode)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette étape n’est pas autorisée pour votre rôle ou le statut actuel de la commande.'})}
       if(nextStatus==='confirmed'){
         const stock=await client.query("SELECT o.available_quantity,o.valid_until,l.status AS listing_status,l.availability,l.stock_quantity,l.deleted_at FROM klik_marketplace_request_offers o JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 FOR UPDATE OF o,l",[order.offer_id]);
