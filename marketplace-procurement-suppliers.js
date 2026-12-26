@@ -25,7 +25,7 @@ function detectDocumentMime(buffer) {
 }
 
 function safeFileName(value) {
-  return String(value || 'document').replace(/[\\/\\0-\\x1f\\x7f]/g, '_').replace(/[^a-zA-Z0-9._ -]/g, '_').trim().slice(0, 120) || 'document';
+  return String(value || 'document').replace(/[\/\0-\x1f\x7f\\]/g, '_').replace(/[^a-zA-Z0-9._ -]/g, '_').trim().slice(0, 120) || 'document';
 }
 
 function encryptDocument(buffer, key) {
