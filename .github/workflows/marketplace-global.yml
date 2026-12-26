@@ -214,6 +214,13 @@ jobs:
             const pool = new Pool({ connectionString: process.env.DATABASE_URL });
             try {
               const expected = [
+                'klik_marketplace_requests',
+                'klik_marketplace_request_offers',
+                'klik_marketplace_procurement_orders',
+                'klik_marketplace_procurement_order_events',
+                'klik_marketplace_procurement_receipts',
+                'klik_marketplace_procurement_invoices',
+                'klik_marketplace_procurement_invoice_events',
                 'klik_procurement_organizations',
                 'klik_procurement_organization_members',
                 'klik_procurement_organization_invites',
