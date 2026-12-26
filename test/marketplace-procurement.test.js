@@ -152,3 +152,19 @@ test('supplier invoices are unique, private, auditable and reconciled against ac
   assert.match(html,/data-invoice-review/);
   assert.match(html,/procurement-invoices\/mine/);
 });
+
+
+test('procurement dashboard is private, currency-aware and exposes quality discrepancies', () => {
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/receipt_quality_status text NOT NULL DEFAULT 'not_received'/);
+  assert.match(source,/quality_discrepancy/);
+  assert.match(source,/app\.get\('\/api\/marketplace\/procurement-dashboard'/);
+  assert.match(source,/commitments_by_currency/);
+  assert.match(source,/orders_with_quality_issues/);
+  assert.match(source,/Cache-Control','private, no-store/);
+  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/myProcurementDashboardWrap/);
+  assert.match(html,/Commandes en retard/);
+  assert.match(html,/État du contrôle de réception/);
+  assert.doesNotMatch(html,/data-procurement-action="completed"/);
+});
