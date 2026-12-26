@@ -146,4 +146,9 @@ test('supplier invoices are unique, private, auditable and reconciled against ac
   assert.match(source,/decision==='approved'&&invoice\.status!=='matched'/);
   assert.match(source,/Aucun paiement n’a été effectué/);
   assert.match(source,/Cache-Control','private, no-store/);
+  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/myProcurementInvoicesWrap/);
+  assert.match(html,/data-procurement-invoice/);
+  assert.match(html,/data-invoice-review/);
+  assert.match(html,/procurement-invoices\/mine/);
 });
