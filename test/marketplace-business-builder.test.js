@@ -64,3 +64,21 @@ test('each launched seller business receives a public storefront link with copy 
   assert.match(html, /Facebook, Instagram, TikTok, WhatsApp/);
   assert.match(html, /Chaque espace possède son propre lien/);
 });
+
+test('business builder launches the first procurement request with the selected organization prefilled and role-gated', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /const canCreateProcurementRequest=\['owner','requester'\]\.includes\(orgRole\)/);
+  assert.match(html, /async function startBusinessProcurement\(org,canCreate\)/);
+  assert.match(html, /\$\('requestBuyerKind'\)\.value='business'/);
+  assert.match(html, /select\.value=org\.id/);
+  assert.match(html, /\$\('requestOrganization'\)\.value=org\.name/);
+  assert.match(html, /Votre demande sera rattachée à /);
+  assert.match(html, /Votre rôle actuel ne permet pas de publier une demande pour cet espace/);
+});
+
+test('business builder directs the first listing to the seller form without claiming it is an organization-owned catalogue', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /function startBusinessListing\(org\)/);
+  assert.match(html, /Préparez votre première annonce/);
+  assert.match(html, /profil vendeur ou votre boutique KLIK après validation/);
+});
