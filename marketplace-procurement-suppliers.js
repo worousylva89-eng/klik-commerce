@@ -135,7 +135,7 @@ function registerProcurementSupplierDossier(app, { pool, auth, admin, rate }) {
     }
     try {
       const result = await pool.query(
-        "INSERT INTO klik_procurement_supplier_profiles(seller_id,business_name,legal_name,sector,country_code,registration_number,website_url,status,review_note,reviewed_by,reviewed_at) VALUES($1,$2,$3,$4,$5,$6,$7,'draft',NULL,NULL,NULL) ON CONFLICT(seller_id) DO UPDATE SET business_name=EXCLUDED.business_name,legal_name=EXCLUDED.legal_name,sector=EXCLUDED.sector,country_code=EXCLUDED.country_code,registration_number=EXCLUDED.registration_number,website_url=EXCLUDED.website_url,status=CASE WHEN klik_procurement_supplier_profiles.status='verified' THEN 'draft' ELSE klik_procurement_supplier_profiles.status END,review_note=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() RETURNING id,business_name,legal_name,sector,country_code,website_url,status,updated_at",
+        "INSERT INTO klik_procurement_supplier_profiles(seller_id,business_name,legal_name,sector,country_code,registration_number,website_url,status,review_note,reviewed_by,reviewed_at) VALUES($1,$2,$3,$4,$5,$6,$7,'draft',NULL,NULL,NULL) ON CONFLICT(seller_id) DO UPDATE SET business_name=EXCLUDED.business_name,legal_name=EXCLUDED.legal_name,sector=EXCLUDED.sector,country_code=EXCLUDED.country_code,registration_number=EXCLUDED.registration_number,website_url=EXCLUDED.website_url,status='draft',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() RETURNING id,business_name,legal_name,sector,country_code,website_url,status,updated_at",
         [req.session.userId, businessName, legalName || null, sector, countryCode, registrationNumber || null, websiteUrl]
       );
       await pool.query(
