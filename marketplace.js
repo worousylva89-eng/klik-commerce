@@ -1,5 +1,5 @@
 const express = require('express');
-const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation } = require('./marketplace-validation');
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
@@ -178,12 +178,12 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
         await client.query("UPDATE klik_marketplace_requests SET status=CASE WHEN expires_at>now() THEN 'open' ELSE 'closed' END,updated_at=now() WHERE id=$1 AND status='fulfilled'",[order.request_id]);
       }
       const updated=await client.query("UPDATE klik_marketplace_procurement_orders SET status=$1,supplier_note=CASE WHEN $2<>'' THEN $2 ELSE supplier_note END,supplier_confirmed_quantity=CASE WHEN $1='confirmed' THEN $4 ELSE supplier_confirmed_quantity END,updated_at=now() WHERE id=$3 RETURNING id,request_id,offer_id,title_snapshot,quantity,unit_label,total_amount,delivery_fee,currency,lead_time_days,delivery_mode,recurrence,delivery_location,region_label,destination_country_code,destination_country_name,needed_by,status,supplier_note,supplier_confirmed_quantity,created_at,updated_at",[nextStatus,noteToSave,order.id,availableQuantityConfirmed]);
-      const eventNote=nextStatus==='confirmed'?'Disponibilité reconfirmée par le fournisseur : '+availableQuantityConfirmed+' '+order.unit_label+'.'+(noteToSave?' '+noteToSave:''):(noteToSave||null);
+      const eventNote=nextStatus==='confirmed'?'Disponibilité reconfirmée par le fournisseur : '+availableQuantityConfirmed+' '+order.unit_label+'.'+(noteToSave?' '+noteToSave:''):(['cancelled','rejected'].includes(nextStatus)?'Motif : '+note.trim():(noteToSave||null));
       await client.query("INSERT INTO klik_marketplace_procurement_order_events(procurement_order_id,actor_id,previous_status,new_status,note) VALUES($1,$2,$3,$4,$5)",[order.id,req.session.userId,order.status,nextStatus,eventNote]);
       recipient=isBuyer?order.seller_id:order.buyer_id;
       const labels={confirmed:'Commande confirmée par le fournisseur',rejected:'Commande refusée par le fournisseur',preparing:'Préparation de la commande commencée',ready:'Commande prête',shipped:'Commande expédiée',delivered:'Commande livrée ou remise',completed:'Réception confirmée par l’acheteur',cancelled:'Commande annulée'};
       title=labels[nextStatus]||'Commande mise à jour';
-      body='La commande « '+order.title_snapshot+' » est maintenant au statut : '+title.toLowerCase()+'.';
+      body='La commande « '+order.title_snapshot+' » est maintenant au statut : '+title.toLowerCase()+'.'+(['cancelled','rejected'].includes(nextStatus)?' Motif : '+note.trim(): '');
       await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement',$3,$4,'/marketplace')",[recipient,req.session.userId,title,body]);
       await client.query('COMMIT');
       if(notifyUser)await notifyUser(recipient,'KLIK · '+title,body,'/marketplace','klik-procurement-'+order.id);
