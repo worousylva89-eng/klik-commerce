@@ -13,6 +13,7 @@ on:
       - 'test/**'
       - 'public/app.js'
       - 'public/marketplace.html'
+      - 'public/business.html'
       - '.github/workflows/marketplace-global.yml'
   push:
     branches: [main]
@@ -49,6 +50,7 @@ jobs:
           node --check marketplace-procurement-approvals.js
           node --check marketplace-procurement-suppliers.js
           node --check marketplace-procurement-disputes.js
+          node --check marketplace-procurement-public.js
           node --check procurement-malware-scan.js
           node --check cinetpay.js
           node --check server.js
@@ -143,5 +145,11 @@ jobs:
           if not scripts:
               raise SystemExit("No inline Marketplace script found")
           Path("/tmp/marketplace-inline.js").write_text(scripts[-1], encoding="utf-8")
+          business = Path("public/business.html").read_text(encoding="utf-8")
+          business_scripts = re.findall(r"<script>(.*?)</script>", business, re.S)
+          if not business_scripts:
+              raise SystemExit("No inline public business page script found")
+          Path("/tmp/business-inline.js").write_text("\\n".join(business_scripts), encoding="utf-8")
           PY
           node --check /tmp/marketplace-inline.js
+          node --check /tmp/business-inline.js
