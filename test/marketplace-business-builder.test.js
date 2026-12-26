@@ -22,7 +22,7 @@ test('business builder creates a private workspace through the existing authenti
   assert.match(html, /country_code:\$\('businessBuilderCountry'\)\.value/);
   assert.match(html, /if\(!currentUser\)/);
   assert.match(html, /businessBuilderAccountGate/);
-  assert.match(html, /ouvrez l’accueil KLIK pour commencer la création de votre compte/);
+  assert.match(html, /créez votre compte professionnel KLIK/);
   assert.match(html, /procurement-organizations\/mine/);
   assert.match(html, /WorkspaceMode.*existing/s);
   assert.match(html, /Vous en êtes le propriétaire/);
@@ -36,10 +36,10 @@ test('new entrepreneurs use the existing KLIK seller signup and return to the sa
   assert.match(html, /register=business&amp;return=%2Fmarketplace/);
   assert.match(html, /klik_business_builder_draft/);
   assert.match(html, /resumeBusinessBuilder/);
-  assert.match(app, /register=business/);
-  assert.match(app, /accountType\\]\[value="seller"\\]/);
-  assert.match(app, /return')==='\\/marketplace'/);
-  assert.match(app, /shopName:accountType==='seller'\?\$\('#shopname'\)\.value/);
+  assert.ok(app.includes("get('register')==='business'"));
+  assert.ok(app.includes('input[name="accountType"][value="seller"]'));
+  assert.ok(app.includes("get('return')==='/marketplace'"));
+  assert.ok(app.includes("shopName:accountType==='seller'?$('#shopname').value"));
 });
 
 test('business builder explains legal registration limits and does not activate payments', () => {
