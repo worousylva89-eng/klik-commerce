@@ -857,7 +857,7 @@ function updateBusinessBuilderWorkspaceMode(){
 }
 $('businessBuilderWorkspaceMode')?.addEventListener('change',updateBusinessBuilderWorkspaceMode);
 function saveBusinessBuilderDraft(){
- try{sessionStorage.setItem('klik_business_builder_draft',JSON.stringify({stage:$('businessBuilderStage').value,name:$('businessBuilderName').value.trim(),legalName:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country:$('businessBuilderCountry').value,goals:[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value)}));return true}
+ try{sessionStorage.setItem('klik_business_builder_draft',JSON.stringify({stage:$('businessBuilderStage').value,name:$('businessBuilderName').value.trim(),legalName:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country:$('businessBuilderCountry').value,goals:[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value),workspaceMode:$('businessBuilderWorkspaceMode')?.value||'new',existingOrgId:$('businessBuilderExistingOrg')?.value||''}));return true}
  catch(error){console.warn('KLIK business draft could not be saved',error);return false}
 }
 async function restoreBusinessBuilderDraft(){
@@ -870,7 +870,9 @@ async function restoreBusinessBuilderDraft(){
  if(draft.country)$('businessBuilderCountry').value=draft.country;
  if(draft.stage)$('businessBuilderStage').value=draft.stage;
  document.querySelectorAll('input[name="businessGoal"]').forEach(el=>{el.checked=(draft.goals||[]).includes(el.value)});
+ if(draft.workspaceMode&&$('businessBuilderWorkspaceMode'))$('businessBuilderWorkspaceMode').value=draft.workspaceMode;
  updateBusinessBuilderWorkspaceMode();
+ if(draft.existingOrgId&&$('businessBuilderExistingOrg')&&[...$('businessBuilderExistingOrg').options].some(option=>option.value===draft.existingOrgId))$('businessBuilderExistingOrg').value=draft.existingOrgId;
  $('businessBuilderAccountGate').classList.add('hidden');
  setBusinessBuilderStep(3);
  try{sessionStorage.removeItem('klik_business_builder_draft')}catch{}
