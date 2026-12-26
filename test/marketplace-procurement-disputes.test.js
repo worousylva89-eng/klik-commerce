@@ -57,3 +57,10 @@ test('SME request and dashboard reads no longer rely on a former creator account
   assert.match(source, /organization_id IS NULL AND buyer_id=\$1/);
   assert.match(source, /io\.organization_id IS NULL AND io\.buyer_id=\$1/);
 });
+
+test('SME mutations hold membership row locks while checking collaborator roles', () => {
+  const marketplace = fs.readFileSync(require.resolve('../marketplace'), 'utf8');
+  const disputeSource = fs.readFileSync(require.resolve('../marketplace-procurement-disputes'), 'utf8');
+  assert.equal((marketplace.match(/SELECT role FROM klik_procurement_organization_members WHERE organization_id=\\$1 AND user_id=\\$2 FOR SHARE/g) || []).length, 4);
+  assert.equal((disputeSource.match(/SELECT role FROM klik_procurement_organization_members WHERE organization_id=\\$1 AND user_id=\\$2 FOR SHARE/g) || []).length, 2);
+});
