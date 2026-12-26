@@ -195,3 +195,13 @@ test('supplier cannot submit a procurement invoice before confirming the order',
   assert.match(source,/awaiting_supplier_confirmation','cancelled','rejected/);
   assert.match(source,/Une facture ne peut être déposée qu’après confirmation du fournisseur/);
 });
+
+
+test('buyer invoice cancellation requires a reason and remains audited', () => {
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/\['disputed','void'\]\.includes\(decision\)/);
+  assert.match(source,/previous_status,new_status,note/);
+  const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/data-invoice-review="void"/);
+  assert.match(html,/Motif obligatoire pour annuler cette facture/);
+});
