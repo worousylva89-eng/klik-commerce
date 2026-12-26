@@ -12,6 +12,8 @@ test('public business builder is visible and guides visitors through three steps
   assert.match(html, /data-business-step="3"/);
   assert.match(html, /businessBuilderNext/);
   assert.match(html, /businessBuilderBack/);
+  assert.match(html, /businessBuilderWorkspaceMode/);
+  assert.match(html, /businessBuilderExistingOrg/);
 });
 
 test('business builder creates a private workspace through the existing authenticated organization API', () => {
@@ -19,9 +21,12 @@ test('business builder creates a private workspace through the existing authenti
   assert.match(html, /api\('\/marketplace\/procurement-organizations'/);
   assert.match(html, /country_code:\$\('businessBuilderCountry'\)\.value/);
   assert.match(html, /if\(!currentUser\)/);
-  assert.match(html, /Connectez-vous à votre compte KLIK/);
-  assert.match(html, /loadProcurementOrganizations\(\)/);
+  assert.match(html, /businessBuilderAccountGate/);
+  assert.match(html, /ouvrez l’accueil KLIK pour commencer la création de votre compte/);
+  assert.match(html, /procurement-organizations\/mine/);
+  assert.match(html, /workspaceMode.*existing/s);
   assert.match(html, /Vous en êtes le propriétaire/);
+  assert.match(html, /Vos accès et votre rôle existants sont conservés/);
 });
 
 test('business builder explains legal registration limits and does not activate payments', () => {
@@ -29,4 +34,8 @@ test('business builder explains legal registration limits and does not activate 
   assert.match(html, /ne constitue pas une immatriculation légale/);
   assert.match(html, /aucun service externe ni paiement n’a été activé/);
   assert.match(html, /name="businessGoal"/);
+  assert.match(html, /Votre première activité commence maintenant/);
+  assert.match(html, /Préparer ma première annonce/);
+  assert.match(html, /Trouver des fournisseurs \/ organiser mes achats/);
+  assert.match(html, /filter\(el=>!el\.closest\('\.field'\)\?\.classList\.contains\('hidden'\)\)/);
 });
