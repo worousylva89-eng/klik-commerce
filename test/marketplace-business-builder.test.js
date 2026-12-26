@@ -107,7 +107,7 @@ test('Entrepreneur and PME are directly reachable from the main KLIK navigation'
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
   assert.match(app, /\['entrepreneur','Entrepreneur \/ PME'\]/);
   assert.match(app, /\['entrepreneur','🏢','Entrepreneur \/ PME'\]/);
-  assert.match(app, /location\.assign\('\/marketplace\?resumeBusinessBuilder=1'\)/);
+  assert.match(app, /location\.assign\('\/marketplace'\)/);
   assert.match(html, /data-market-tab="pme">🏢 Espace PME \/ Approvisionnement/);
   assert.match(html, /id="pmeJourneyPanel"/);
   assert.match(html, /id="startPmeJourney"/);
@@ -119,4 +119,17 @@ test('Entrepreneur and PME are directly reachable from the main KLIK navigation'
   assert.match(html, /id="marketplaceIntro"/);
   assert.match(html, /id="marketplaceNav"/);
   assert.match(html, /if\(resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\);if\(resumeBusinessBuilder&&!hasDraft\)await openBusinessBuilder\(\)/);
+});
+
+test('Entrepreneur and PME journeys open only after an explicit Marketplace button click and provide return navigation', () => {
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.ok(app.includes("if(b.dataset.tab==='entrepreneur'){location.assign('/marketplace');return}"));
+  assert.ok(!app.includes("location.assign('/marketplace?resumeBusinessBuilder=1')"));
+  assert.match(html, /id="openBusinessBuilder">🚀 Créer mon entreprise \/ Lancer mon business/);
+  assert.match(html, /id="closeBusinessBuilder">← Retour à Marketplace/);
+  assert.match(html, /id="backFromPmeJourney">← Retour à Marketplace/);
+  assert.match(html, /id="backPmeWorkspaceToMarketplace">← Retour à Marketplace/);
+  assert.match(html, /backPmeWorkspaceToMarketplace.*classList\.toggle\('hidden',!isPmeWorkspace\)/s);
+  assert.match(html, /backPmeWorkspaceToMarketplace.*klikMarketplaceTab\?\.\('browse'\)/s);
 });
