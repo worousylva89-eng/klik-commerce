@@ -98,7 +98,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
         [slug]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Cette page d’entreprise n’est pas disponible." });
-      res.set('Cache-Control', 'public, max-age=60');
+      res.set('Cache-Control', 'no-store');
       res.json({ business: result.rows[0] });
     } catch (error) {
       console.error('KLIK public business profile:', error.message);
