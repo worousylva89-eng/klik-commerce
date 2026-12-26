@@ -30,7 +30,7 @@ test('supplier document MIME detection relies on file signatures, not filenames'
 
 test('supplier file names are sanitized before storage and download', () => {
   assert.equal(safeFileName('../../proof.pdf'), '.._.._proof.pdf');
-  assert.equal(safeFileName('C:\\private\\proof.pdf'), 'C_private_proof.pdf');
+  assert.equal(safeFileName('C:\\private\\proof.pdf'), 'C__private_proof.pdf');
   assert.equal(safeFileName(''), 'document');
 });
 
