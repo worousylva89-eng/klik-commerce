@@ -1098,7 +1098,6 @@ async function migrateMarketplace(pool) {
       CHECK(buyer_id<>seller_id)
     );
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS receipt_quality_status text NOT NULL DEFAULT 'not_received' CHECK(receipt_quality_status IN ('not_received','partially_received','fully_accepted','quality_discrepancy'));
-    UPDATE klik_marketplace_procurement_orders p SET receipt_quality_status=CASE WHEN COALESCE(rc.discrepancy,0)>0 THEN 'quality_discrepancy' WHEN COALESCE(rc.received,0)>=p.quantity THEN 'fully_accepted' WHEN COALESCE(rc.received,0)>0 THEN 'partially_received' ELSE 'not_received' END FROM (SELECT procurement_order_id,SUM(received_quantity)::int AS received,SUM(damaged_quantity+rejected_quantity)::int AS discrepancy FROM klik_marketplace_procurement_receipts GROUP BY procurement_order_id) rc WHERE p.id=rc.procurement_order_id;
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
     CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
@@ -1167,6 +1166,7 @@ async function migrateMarketplace(pool) {
       CHECK(received_quantity=accepted_quantity+damaged_quantity+rejected_quantity)
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_receipts_order_idx ON klik_marketplace_procurement_receipts(procurement_order_id,received_at ASC);
+    UPDATE klik_marketplace_procurement_orders p SET receipt_quality_status=CASE WHEN COALESCE(rc.discrepancy,0)>0 THEN 'quality_discrepancy' WHEN COALESCE(rc.received,0)>=p.quantity THEN 'fully_accepted' WHEN COALESCE(rc.received,0)>0 THEN 'partially_received' ELSE 'not_received' END FROM (SELECT procurement_order_id,SUM(received_quantity)::int AS received,SUM(damaged_quantity+rejected_quantity)::int AS discrepancy FROM klik_marketplace_procurement_receipts GROUP BY procurement_order_id) rc WHERE p.id=rc.procurement_order_id;
     CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_invoices (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       procurement_order_id uuid NOT NULL REFERENCES klik_marketplace_procurement_orders(id) ON DELETE RESTRICT,
