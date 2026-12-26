@@ -51,6 +51,16 @@ test('only the owner can change collaborator roles and spend policies are curren
   assert.match(source, /membership\(req, res, req\.params\.id, \['owner'\]\)/);
 });
 
+test('only the owner can revoke invitations and remove non-owner collaborators', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace-procurement-org'), 'utf8');
+  assert.match(source, /app\.delete\('\/api\/marketplace\/procurement-organizations\/:id\/invitations\/:inviteId', auth/);
+  assert.match(source, /app\.delete\('\/api\/marketplace\/procurement-organizations\/:id\/members\/:userId', auth/);
+  assert.match(source, /actor\.rows\[0\]\.role !== 'owner'/);
+  assert.match(source, /role<>'owner'/);
+  assert.match(source, /invitation_revoked/);
+  assert.match(source, /member_removed/);
+});
+
 test('organization migrations are additive and registered with the existing Marketplace module', () => {
   const source = fs.readFileSync(require.resolve('../marketplace'), 'utf8');
   assert.match(source, /registerProcurementOrganizations\(app, \{ pool, auth, notifyUser \}\)/);
