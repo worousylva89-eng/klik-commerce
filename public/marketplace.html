@@ -192,6 +192,20 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 <button type="submit" id="submitBtn">Envoyer pour validation</button><button type="button" class="secondary" id="logoutBtn">Déconnexion</button></form>
 <p id="paymentModeNote" class="muted"></p></section>
 <section id="accountPanel" class="panel section hidden"><div class="topline"><h2>Mon activité Marketplace</h2><span class="pill">Ventes · Achats · Suivi</span></div><div id="mine" class="muted"></div><div id="marketOrders" class="section"></div></section>
+<section id="supplierDossierPanel" class="panel section">
+ <div class="topline"><div><h3>Dossier professionnel fournisseur</h3><p class="muted">Présentez votre entreprise et transmettez des justificatifs privés pour une vérification par KLIK.</p></div><span id="supplierDossierStatus" class="pill">Non renseigné</span></div>
+ <form id="supplierDossierForm">
+  <div class="row"><div class="field"><label for="supplierBusinessName">Nom commercial</label><input id="supplierBusinessName" maxlength="140" required></div><div class="field"><label for="supplierLegalName">Raison sociale (facultatif)</label><input id="supplierLegalName" maxlength="180"></div></div>
+  <div class="row"><div class="field"><label for="supplierSector">Secteur</label><input id="supplierSector" maxlength="100" required placeholder="Ex. grossiste alimentaire"></div><div class="field"><label for="supplierCountry">Pays</label><select id="supplierCountry"><option value="BJ">Bénin</option><option value="TG">Togo</option><option value="CI">Côte d’Ivoire</option><option value="GH">Ghana</option><option value="NG">Nigeria</option><option value="FR">France</option><option value="MX">Mexique</option></select></div></div>
+  <div class="row"><div class="field"><label for="supplierRegistrationNumber">Numéro d’enregistrement (privé)</label><input id="supplierRegistrationNumber" maxlength="160"></div><div class="field"><label for="supplierWebsite">Site web HTTPS (facultatif)</label><input id="supplierWebsite" type="url" maxlength="300" placeholder="https://…"></div></div>
+  <button type="submit">Enregistrer mon dossier</button>
+ </form>
+ <div class="row"><div class="field"><label for="supplierDocumentType">Type de justificatif</label><select id="supplierDocumentType"><option value="business_registration">Enregistrement de l’entreprise</option><option value="tax_document">Document fiscal</option><option value="address_proof">Justificatif d’adresse</option><option value="other">Autre justificatif</option></select></div><div class="field"><label for="supplierDocumentFile">Fichier PDF, JPEG ou PNG (5 Mo maximum)</label><input id="supplierDocumentFile" type="file" accept="application/pdf,image/jpeg,image/png"></div></div>
+ <button type="button" class="secondary" id="uploadSupplierDocument">Téléverser le justificatif chiffré</button>
+ <div id="supplierDocumentList" class="section"><p class="muted">Aucun justificatif chargé.</p></div>
+ <button type="button" id="submitSupplierDossier" class="secondary">Soumettre mon dossier à vérification</button>
+ <p id="supplierDossierNote" class="muted">Les documents restent privés. Aucun badge « vérifié » n’est affiché avant examen des justificatifs par KLIK.</p>
+</section>
 
 <section id="requestsPanel" class="panel section hidden">
  <div class="topline"><div><span class="pill">ACHAT INVERSÉ · KLIK</span><h2>Je recherche un produit ou un service</h2><p class="muted">Décrivez votre besoin, y compris une panne ou une réparation. Les vendeurs et professionnels peuvent répondre avec une offre ou un devis dans KLIK.</p></div><button type="button" class="secondary" id="refreshRequests">Actualiser</button></div>
@@ -246,6 +260,17 @@ async function loadPaymentConfig(){try{const d=await api('/marketplace/payments/
 async function api(path,options={}){const response=await fetch('/api'+path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Error(data.error||'Erreur serveur');return data}
 
 let procurementOrganizations=[];
+
+async function loadSupplierDossier(){
+ if(!currentUser)return;const status=$('supplierDossierStatus'),list=$('supplierDocumentList');if(!status||!list)return;
+ try{const d=await api('/marketplace/procurement-suppliers/mine'),p=d.profile;
+  status.textContent=p?({draft:'Brouillon',submitted:'En vérification',verified:'Vérifié par KLIK',rejected:'À corriger'}[p.status]||p.status):'Non renseigné';
+  if(p){$('supplierBusinessName').value=p.business_name||'';$('supplierLegalName').value=p.legal_name||'';$('supplierSector').value=p.sector||'';$('supplierCountry').value=p.country_code||'BJ';$('supplierRegistrationNumber').value=p.registration_number||'';$('supplierWebsite').value=p.website_url||''}
+  list.innerHTML=(d.documents||[]).map(x=>'<div class="mine-row"><b>'+esc(x.file_name)+'</b> · '+esc(x.document_type)+' · '+(Number(x.file_size)/1024).toFixed(0)+' Ko · '+esc(x.status)+(x.review_note?' · '+esc(x.review_note):'')+'</div>').join('')||'<p class="muted">Aucun justificatif chargé.</p>';
+  $('supplierDossierNote').textContent=p?.review_note||'Les documents restent privés. Aucun badge « vérifié » n’est affiché avant examen des justificatifs par KLIK.';
+  $('submitSupplierDossier').disabled=!p||p.status==='verified';
+ }catch(e){list.textContent=e.message}
+}
 async function loadProcurementOrganizations(){
  if(!currentUser)return;
  const list=$('procurementOrgList'),select=$('requestOrganizationId');if(!list)return;
@@ -634,6 +659,21 @@ document.addEventListener('click',async event=>{
  }
 });
 
+
+$('supplierDossierForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();if(!currentUser){say('Connectez-vous pour enregistrer un dossier fournisseur.');return}
+ try{await api('/marketplace/procurement-suppliers/mine',{method:'PUT',body:JSON.stringify({business_name:$('supplierBusinessName').value.trim(),legal_name:$('supplierLegalName').value.trim(),sector:$('supplierSector').value.trim(),country_code:$('supplierCountry').value,registration_number:$('supplierRegistrationNumber').value.trim(),website_url:$('supplierWebsite').value.trim()})});say('Dossier fournisseur enregistré. Ajoutez vos justificatifs puis soumettez-le à vérification.');await loadSupplierDossier()}catch(e){say(e.message)}
+});
+$('uploadSupplierDocument')?.addEventListener('click',async()=>{
+ const file=$('supplierDocumentFile').files?.[0];if(!file){say('Choisissez un justificatif PDF, JPEG ou PNG.');return}
+ if(file.size>5*1024*1024){say('Le fichier dépasse la limite de 5 Mo.');return}
+ const reader=new FileReader();reader.onload=async()=>{try{const base64=String(reader.result||'').split(',')[1]||'';await api('/marketplace/procurement-suppliers/mine/documents',{method:'POST',body:JSON.stringify({document_type:$('supplierDocumentType').value,file_name:file.name,mime_type:file.type,content_base64:base64})});$('supplierDocumentFile').value='';say('Justificatif téléversé et chiffré. Il reste privé en attente d’examen.');await loadSupplierDossier()}catch(e){say(e.message)}};reader.onerror=()=>say('Lecture du fichier impossible.');reader.readAsDataURL(file);
+});
+$('submitSupplierDossier')?.addEventListener('click',async()=>{
+ if(!confirm('Soumettre votre dossier et ses justificatifs à l’équipe de vérification KLIK ?'))return;
+ try{const d=await api('/marketplace/procurement-suppliers/mine/submit',{method:'POST',body:JSON.stringify({})});say(d.message);await loadSupplierDossier()}catch(e){say(e.message)}
+});
+
 function setupMarketplaceShell(){
  const browse=$('browsePanel'),listings=$('listingsPanel'),seller=$('sellerPanel'),account=$('accountPanel'),mine=$('mine'),orders=$('marketOrders');
  if(!browse||!seller||!account)return;
@@ -648,6 +688,7 @@ function setupMarketplaceShell(){
   if(name==='requests'){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
   if(name==='browse'){view='all';loadPublic()}
   if(name==='account'&&!currentUser)say('Connectez-vous depuis « Vendre » pour accéder à vos ventes et achats.');
+  if(name==='account'&&currentUser)loadSupplierDossier();
   window.scrollTo({top:0,behavior:'smooth'});
  }
  tabs.forEach(t=>t.addEventListener('click',()=>show(t.dataset.marketTab)));
