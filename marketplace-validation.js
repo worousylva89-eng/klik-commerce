@@ -32,6 +32,14 @@ function isValidSupplierQuantityConfirmation(orderedQuantity, confirmedQuantity)
   return Number.isSafeInteger(orderedQuantity) && orderedQuantity >= 1 && orderedQuantity <= 1000000 && Number.isSafeInteger(confirmedQuantity) && confirmedQuantity >= orderedQuantity && confirmedQuantity <= 1000000;
 }
 
+function isValidProcurementReceipt(ordered, previouslyReceived, received, accepted, damaged, rejected, note) {
+  const values=[ordered,previouslyReceived,received,accepted,damaged,rejected];
+  if(!values.every(Number.isSafeInteger)||ordered<1||ordered>1000000||previouslyReceived<0||received<1||accepted<0||damaged<0||rejected<0)return false;
+  if(accepted+damaged+rejected!==received||previouslyReceived+received>ordered)return false;
+  if((previouslyReceived+received<ordered||damaged>0||rejected>0)&&(!isValidProcurementDecisionNote(note)))return false;
+  return true;
+}
+
 function canTransitionProcurementOrder(role, currentStatus, nextStatus, deliveryMode = 'flexible') {
   const sellerTransitions = {
     awaiting_supplier_confirmation: ['confirmed', 'rejected'],
@@ -74,4 +82,4 @@ function isCinetPayOrderEligible(sellerCountryCode, currency, enabled = true) {
   const expectedCurrency = CINETPAY_CURRENCIES_BY_COUNTRY[country];
   return enabled === true && Boolean(expectedCurrency) && String(currency || '').trim().toUpperCase() === expectedCurrency;
 }
-module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote };
+module.exports = { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, CINETPAY_CURRENCIES_BY_COUNTRY, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote, isValidProcurementReceipt };
