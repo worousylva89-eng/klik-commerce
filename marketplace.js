@@ -239,10 +239,22 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       const found=await client.query('SELECT * FROM klik_marketplace_procurement_invoices WHERE id=$1 FOR UPDATE',[req.params.id]);
       if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Facture introuvable.'})}
       const invoice=found.rows[0];
-      if(invoice.buyer_id!==req.session.userId){const member=await client.query('SELECT m.role FROM klik_marketplace_procurement_orders p JOIN klik_procurement_organization_members m ON m.organization_id=p.organization_id WHERE p.id=$1 AND m.user_id=$2',[invoice.procurement_order_id,req.session.userId]);if(!member.rowCount||!['owner','approver'].includes(member.rows[0].role)){await client.query('ROLLBACK');return res.status(404).json({error:'Facture introuvable.'})}}
+      const orderOrg=await client.query('SELECT organization_id FROM klik_marketplace_procurement_orders WHERE id=$1',[invoice.procurement_order_id]);const organizationId=orderOrg.rows[0]?.organization_id||null;if(organizationId){const member=await client.query('SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',[organizationId,req.session.userId]);if(!member.rowCount||!['owner','approver'].includes(member.rows[0].role)||invoice.buyer_id===req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Facture introuvable ou validation non autorisée.'})}}else if(invoice.buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Facture introuvable.'})}
       if(!['under_review','matched','disputed'].includes(invoice.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette facture a déjà été clôturée.'})}
       if(decision==='approved'&&invoice.status!=='matched'){await client.query('ROLLBACK');return res.status(409).json({error:'Seule une facture rapprochée sans écart peut être approuvée.'})}
       if(decision==='void'&&invoice.status==='approved'){await client.query('ROLLBACK');return res.status(409).json({error:'Une facture approuvée ne peut pas être annulée ici.'})}
+      if(decision==='approved'&&organizationId){
+        const policy=await client.query('SELECT required_approvals FROM klik_procurement_spend_policies WHERE organization_id=$1 AND currency=$2',[organizationId,invoice.currency]);
+        const required=policy.rowCount?Number(policy.rows[0].required_approvals):1;
+        await client.query('INSERT INTO klik_procurement_invoice_approvals(invoice_id,organization_id,approver_id) VALUES($1,$2,$3)',[invoice.id,organizationId,req.session.userId]);
+        const votes=await client.query('SELECT count(*)::int AS approved FROM klik_procurement_invoice_approvals WHERE invoice_id=$1',[invoice.id]);
+        const approvedCount=Number(votes.rows[0].approved);
+        if(approvedCount<required){
+          await client.query("INSERT INTO klik_marketplace_procurement_invoice_events(invoice_id,actor_id,previous_status,new_status,note) VALUES($1,$2,'matched','matched',$3)",[invoice.id,req.session.userId,'Approbation interne enregistrée ('+approvedCount+'/'+required+').']);
+          await client.query('COMMIT');
+          return res.json({invoice:{id:invoice.id,status:'matched',invoice_number:invoice.invoice_number,total_amount:invoice.total_amount,currency:invoice.currency},approval_status:'pending',approvals_count:approvedCount,required_approvals:required,message:'Votre approbation est enregistrée. La facture ne sera approuvée qu’après toutes les validations requises.'});
+        }
+      }
       const updated=await client.query('UPDATE klik_marketplace_procurement_invoices SET status=$1,reviewed_by=$2,reviewed_at=now(),updated_at=now() WHERE id=$3 RETURNING id,status,invoice_number,total_amount,currency',[decision,req.session.userId,invoice.id]);
       await client.query('INSERT INTO klik_marketplace_procurement_invoice_events(invoice_id,actor_id,previous_status,new_status,note) VALUES($1,$2,$3,$4,$5)',[invoice.id,req.session.userId,invoice.status,decision,note]);
       supplierId=invoice.seller_id;
@@ -250,7 +262,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       await client.query('COMMIT');
       if(notifyUser)await notifyUser(supplierId,'KLIK · Facture mise à jour',decision==='approved'?'Votre facture a été approuvée.':decision==='disputed'?'Votre facture nécessite une correction : '+note:decision==='void'?'Votre facture a été annulée par l’acheteur. Motif : '+note:'La facture a été annulée.','/marketplace','klik-procurement-invoice-review-'+invoice.id);
       res.json({invoice:updated.rows[0],message:decision==='approved'?'Facture approuvée. Aucun paiement n’a été effectué.':decision==='disputed'?'Écart signalé au fournisseur.':'Facture annulée.'});
-    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace procurement invoice review:',e.message);res.status(500).json({error:'Vérification de la facture impossible.'})}finally{client.release()}
+    }catch(e){try{await client.query('ROLLBACK')}catch{}if(e.code==='23505')return res.status(409).json({error:'Vous avez déjà approuvé cette facture.'});console.error('Marketplace procurement invoice review:',e.message);res.status(500).json({error:'Vérification de la facture impossible.'})}finally{client.release()}
   });
 
   app.get('/api/marketplace/procurement-orders/:id/document',auth,async(req,res)=>{
