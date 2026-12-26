@@ -165,7 +165,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 <header><a href="/">← KLIK · Votre commerce, plus simple</a><strong>🛍️ Marketplace</strong></header>
 <main class="wrap">
 <section class="intro"><h1>Acheter, vendre et bâtir votre entreprise avec KLIK</h1><div class="muted">Achetez, vendez, trouvez des fournisseurs et construisez votre activité étape par étape, que vous partiez d’une idée ou que votre entreprise existe déjà.</div><div class="actions"><button type="button" id="openBusinessBuilder">🚀 Créer mon entreprise / Lancer mon business</button></div></section>
-<nav class="market-nav" aria-label="Navigation Marketplace"><button type="button" class="active" data-market-tab="browse">⌂ Explorer</button><button type="button" data-market-tab="sell" class="nav-sell">＋ Vendre</button><button type="button" data-market-tab="requests">🔎 Demandes d’achat <span class="tab-count" id="requestTabCount" hidden></span></button><button type="button" data-market-tab="account">▤ Mes ventes & achats</button><button type="button" data-market-tab="favorites">♡ Favoris</button></nav>
+<nav class="market-nav" aria-label="Navigation Marketplace"><button type="button" class="active" data-market-tab="browse">⌂ Explorer</button><button type="button" data-market-tab="sell" class="nav-sell">＋ Vendre</button><button type="button" data-market-tab="requests">🔎 Demandes d’achat <span class="tab-count" id="requestTabCount" hidden></span></button><button type="button" data-market-tab="pme">🏢 Espace PME / Approvisionnement</button><button type="button" data-market-tab="account">▤ Mes ventes & achats</button><button type="button" data-market-tab="favorites">♡ Favoris</button></nav>
 <section id="businessBuilderPanel" class="panel section hidden" aria-labelledby="businessBuilderTitle">
  <div class="topline"><div><span class="pill">PARCOURS ENTREPRENEUR KLIK</span><h2 id="businessBuilderTitle">Construisez votre entreprise avec KLIK</h2><p class="muted">Un parcours simple pour lancer une idée, structurer une activité existante et accéder aux outils commerciaux de KLIK.</p></div><button type="button" class="secondary" id="closeBusinessBuilder">Fermer</button></div>
  <div class="wizard-progress" aria-label="Étapes du parcours"><span class="active" data-business-progress="1"></span><span data-business-progress="2"></span><span data-business-progress="3"></span></div>
@@ -944,12 +944,12 @@ function setupMarketplaceShell(){
  if(mine)account.append(mine);if(orders)account.append(orders);
  const tabs=[...document.querySelectorAll('[data-market-tab]')];
  function show(name){
-  const isBrowse=name==='browse'||name==='favorites';const requests=$('requestsPanel');if(requests)requests.classList.toggle('hidden',name!=='requests');
+  const isBrowse=name==='browse'||name==='favorites';const isRequests=name==='requests'||name==='pme';const requests=$('requestsPanel');if(requests)requests.classList.toggle('hidden',!isRequests);
   browse.classList.toggle('hidden',!isBrowse);listings.classList.toggle('hidden',!isBrowse);
   seller.classList.toggle('hidden',name!=='sell');account.classList.toggle('hidden',name!=='account');
   tabs.forEach(t=>t.classList.toggle('active',t.dataset.marketTab===name));
   if(name==='favorites'){view='favorites';loadFavorites()}
-  if(name==='requests'){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
+  if(isRequests){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
   if(name==='browse'){view='all';loadPublic()}
   if(name==='account'&&!currentUser)say('Connectez-vous depuis « Vendre » pour accéder à vos ventes et achats.');
   $('supplierDossierPanel').classList.toggle('hidden',name!=='account'||!currentUser);if(name==='account'&&currentUser)loadSupplierDossier();
@@ -978,7 +978,7 @@ function setupMarketplaceShell(){
 populateMarketCategories();setupCategoryDetails();setupMarketplaceShell();setupRequestBoard();
 loadPaymentConfig();
 const resumeBusinessBuilder=new URLSearchParams(location.search).get('resumeBusinessBuilder')==='1';
-refreshMe().then(async()=>{if(resumeBusinessBuilder)await restoreBusinessBuilderDraft()});
+refreshMe().then(async()=>{if(resumeBusinessBuilder){let draft=null;try{draft=JSON.parse(sessionStorage.getItem('klik_business_builder_draft')||'null')}catch{}if(draft&&typeof draft==='object')await restoreBusinessBuilderDraft();else await openBusinessBuilder()}});
 loadPublic();
 const sharedSellerId=new URLSearchParams(location.search).get('seller');
 if(sharedSellerId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedSellerId))openSeller(sharedSellerId);
