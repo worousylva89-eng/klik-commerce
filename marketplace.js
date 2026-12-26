@@ -75,7 +75,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   });
   app.post('/api/marketplace/requests',auth,requestLimiter,async(req,res)=>{
     const title=cleanText(req.body.title,120),description=cleanText(req.body.description,1200),image=validImage(req.body.image_data),images=validImages(req.body.images_data),category=cleanText(req.body.category,60),condition=cleanText(req.body.condition_preference,20),quantity=Number(req.body.quantity||1),budget=req.body.budget_max===''||req.body.budget_max===null||req.body.budget_max===undefined?null:Number(req.body.budget_max),currency=cleanText(req.body.currency||'XOF',3).toUpperCase(),countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100),location=cleanText(req.body.location_label,120),buyerKind=cleanText(req.body.buyer_kind||'individual',20),organization=cleanText(req.body.organization_name,120),sector=cleanText(req.body.business_sector,80),unit=cleanText(req.body.unit_label||'unité',24),neededBy=cleanText(req.body.needed_by,10),recurrence=cleanText(req.body.recurrence||'one_time',20),deliveryMode=cleanText(req.body.delivery_mode||'flexible',20);
-    if(image===undefined||images===undefined||title.length<3||description.length<5||!category||!Number.isInteger(quantity)||quantity<1||quantity>100||(budget!==null&&(!Number.isFinite(budget)||budget<0||budget>1e12))||! /^[A-Z]{3}$/.test(currency)||!/^[A-Z]{2}$/.test(countryCode)||!countryName||location.length<2||!['','new','like_new','good','fair'].includes(condition)||!['individual','business'].includes(buyerKind)||(buyerKind==='business'&&organization.length<2)||unit.length<1||!['one_time','weekly','monthly','quarterly'].includes(recurrence)||!['pickup','delivery','flexible'].includes(deliveryMode)||!isValidDateOnly(neededBy)||(neededBy&&neededBy<new Date().toISOString().slice(0,10)))return res.status(400).json({error:'Vérifiez le produit recherché, la catégorie, la quantité, le pays et la localisation.'});
+    if(image===undefined||images===undefined||title.length<3||description.length<5||!category||!Number.isInteger(quantity)||quantity<1||quantity>1000000||(budget!==null&&(!Number.isFinite(budget)||budget<0||budget>1e12))||! /^[A-Z]{3}$/.test(currency)||!/^[A-Z]{2}$/.test(countryCode)||!countryName||location.length<2||!['','new','like_new','good','fair'].includes(condition)||!['individual','business'].includes(buyerKind)||(buyerKind==='business'&&organization.length<2)||unit.length<1||!['one_time','weekly','monthly','quarterly'].includes(recurrence)||!['pickup','delivery','flexible'].includes(deliveryMode)||!isValidDateOnly(neededBy)||(neededBy&&neededBy<new Date().toISOString().slice(0,10)))return res.status(400).json({error:'Vérifiez le produit recherché, la catégorie, la quantité, le pays et la localisation.'});
     try{
       const r=await pool.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,image_data,image_gallery,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,buyer_kind,organization_name,business_sector,unit_label,needed_by,recurrence,delivery_mode,expires_at) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now()+interval '30 days') RETURNING id,title,status,created_at,expires_at",[req.session.userId,title,description,image||(images&&images[0])||null,JSON.stringify(images||(image?[image]:[])),category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location,buyerKind,organization||null,sector||null,unit,neededBy||null,recurrence,deliveryMode]);
       res.status(201).json({request:r.rows[0],message:'Votre demande est publiée. Les vendeurs peuvent maintenant vous proposer un produit correspondant.'});
@@ -96,8 +96,10 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
-      const request=await client.query("SELECT id,buyer_id,status,expires_at FROM klik_marketplace_requests WHERE id=$1 FOR UPDATE",[req.params.id]);
+      const request=await client.query("SELECT id,buyer_id,status,expires_at,quantity FROM klik_marketplace_requests WHERE id=$1 FOR UPDATE",[req.params.id]);
       if(!request.rowCount||request.rows[0].status!=='open'||new Date(request.rows[0].expires_at)<=new Date()){await client.query('ROLLBACK');return res.status(404).json({error:'Cette demande n’est plus ouverte.'})}
+      if(minimumQuantity>Number(request.rows[0].quantity)){await client.query('ROLLBACK');return res.status(400).json({error:'La quantité minimale du fournisseur dépasse la quantité demandée.'})}
+      if(validUntil&&validUntil<new Date().toISOString().slice(0,10)){await client.query('ROLLBACK');return res.status(400).json({error:'La date de validité de l’offre est déjà dépassée.'})}
       if(request.rows[0].buyer_id===req.session.userId){await client.query('ROLLBACK');return res.status(403).json({error:'Vous ne pouvez pas répondre à votre propre demande.'})}
       const listing=await client.query("SELECT id,title,currency,owner_id FROM klik_marketplace_listings WHERE id=$1 AND owner_id=$2 AND status='approved' AND availability='available' AND stock_quantity>0 AND deleted_at IS NULL FOR SHARE",[listingId,req.session.userId]);
       if(!listing.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Seuls vos produits approuvés et disponibles peuvent être proposés.'})}
@@ -772,7 +774,7 @@ async function migrateMarketplace(pool) {
       image_data text,
       category text NOT NULL CHECK(length(category) BETWEEN 1 AND 60),
       condition_preference text CHECK(condition_preference IS NULL OR condition_preference IN ('new','like_new','good','fair')),
-      quantity integer NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 100),
+      quantity integer NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 1000000),
       budget_max numeric(14,2) CHECK(budget_max IS NULL OR budget_max>=0),
       currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
       country_code char(2) NOT NULL,
@@ -784,6 +786,8 @@ async function migrateMarketplace(pool) {
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE klik_marketplace_requests DROP CONSTRAINT IF EXISTS klik_marketplace_requests_quantity_check;
+    ALTER TABLE klik_marketplace_requests ADD CONSTRAINT klik_marketplace_requests_quantity_check CHECK(quantity BETWEEN 1 AND 1000000);
     ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS image_data text;\n    ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS buyer_kind text NOT NULL DEFAULT 'individual' CHECK(buyer_kind IN ('individual','business'));
     ALTER TABLE klik_marketplace_requests ADD COLUMN IF NOT EXISTS organization_name text;
