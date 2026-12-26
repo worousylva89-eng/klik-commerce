@@ -192,7 +192,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 <button type="submit" id="submitBtn">Envoyer pour validation</button><button type="button" class="secondary" id="logoutBtn">Déconnexion</button></form>
 <p id="paymentModeNote" class="muted"></p></section>
 <section id="accountPanel" class="panel section hidden"><div class="topline"><h2>Mon activité Marketplace</h2><span class="pill">Ventes · Achats · Suivi</span></div><div id="mine" class="muted"></div><div id="marketOrders" class="section"></div></section>
-<section id="supplierDossierPanel" class="panel section">
+<section id="supplierDossierPanel" class="panel section hidden">
  <div class="topline"><div><h3>Dossier professionnel fournisseur</h3><p class="muted">Présentez votre entreprise et transmettez des justificatifs privés pour une vérification par KLIK.</p></div><span id="supplierDossierStatus" class="pill">Non renseigné</span></div>
  <form id="supplierDossierForm">
   <div class="row"><div class="field"><label for="supplierBusinessName">Nom commercial</label><input id="supplierBusinessName" maxlength="140" required></div><div class="field"><label for="supplierLegalName">Raison sociale (facultatif)</label><input id="supplierLegalName" maxlength="180"></div></div>
@@ -688,7 +688,7 @@ function setupMarketplaceShell(){
   if(name==='requests'){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
   if(name==='browse'){view='all';loadPublic()}
   if(name==='account'&&!currentUser)say('Connectez-vous depuis « Vendre » pour accéder à vos ventes et achats.');
-  if(name==='account'&&currentUser)loadSupplierDossier();
+  $('supplierDossierPanel').classList.toggle('hidden',name!=='account'||!currentUser);if(name==='account'&&currentUser)loadSupplierDossier();
   window.scrollTo({top:0,behavior:'smooth'});
  }
  tabs.forEach(t=>t.addEventListener('click',()=>show(t.dataset.marketTab)));
