@@ -1,5 +1,5 @@
 const express = require('express');
-const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder } = require('./marketplace-validation');
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
@@ -165,7 +165,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       const order=found.rows[0],isBuyer=order.buyer_id===req.session.userId,isSeller=order.seller_id===req.session.userId;
       if(!isBuyer&&!isSeller){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
       const noteToSave=isSeller?note:'';
-      if(nextStatus==='confirmed'&&(!isSeller||!Number.isInteger(availableQuantityConfirmed)||availableQuantityConfirmed<Number(order.quantity)||availableQuantityConfirmed>1000000)){await client.query('ROLLBACK');return res.status(400).json({error:'Confirmez une quantité réellement disponible au moins égale à la quantité commandée.'})}
+      if(nextStatus==='confirmed'&&(!isSeller||!isValidSupplierQuantityConfirmation(Number(order.quantity),availableQuantityConfirmed))){await client.query('ROLLBACK');return res.status(400).json({error:'Confirmez une quantité réellement disponible au moins égale à la quantité commandée.'})}
       if(!canTransitionProcurementOrder(isSeller?'seller':'buyer',order.status,nextStatus,order.delivery_mode)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette étape n’est pas autorisée pour votre rôle ou le statut actuel de la commande.'})}
       if(nextStatus==='confirmed'){
         const stock=await client.query("SELECT o.available_quantity,o.valid_until,l.status AS listing_status,l.availability,l.stock_quantity,l.deleted_at FROM klik_marketplace_request_offers o JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 FOR UPDATE OF o,l",[order.offer_id]);
