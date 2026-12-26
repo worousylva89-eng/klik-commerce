@@ -16,7 +16,7 @@ async function migrateProcurementPublicProfiles(pool) {
   await pool.query(`
     ALTER TABLE klik_procurement_organizations
       ADD COLUMN IF NOT EXISTS public_slug text,
-      ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT true;
+      ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;
     CREATE UNIQUE INDEX IF NOT EXISTS klik_procurement_organizations_public_slug_idx
       ON klik_procurement_organizations(public_slug)
       WHERE public_slug IS NOT NULL;
