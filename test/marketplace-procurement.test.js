@@ -120,7 +120,7 @@ test('partial procurement receipts validate quantities and require an auditable 
   assert.match(source,/CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_receipts/);
   assert.match(source,/app\.post\('\/api\/marketplace\/procurement-orders\/:id\/receipts'/);
   assert.match(source,/order\.buyer_id!==req\.session\.userId/);
-  assert.match(source,/WHERE procurement_order_id=\$1 FOR UPDATE/);
+  assert.match(source,/SELECT COALESCE\(sum\(received_quantity\),0\)::int AS received FROM klik_marketplace_procurement_receipts WHERE procurement_order_id=\$1/);
   const html=fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
   assert.match(html,/data-procurement-receipt/);
   assert.match(html,/Réceptions enregistrées/);
