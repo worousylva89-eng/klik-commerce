@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { scanDocumentWithClamAV } = require('./procurement-malware-scan');
 
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const MAX_DOCUMENTS_PER_SUPPLIER = 10;
@@ -165,6 +166,14 @@ function registerProcurementSupplierDossier(app, { pool, auth, admin, rate }) {
     const detectedMime = detectDocumentMime(buffer);
     if (!buffer.length || buffer.length > MAX_DOCUMENT_BYTES || detectedMime !== req.body.mime_type) {
       return res.status(400).json({ error: 'Le contenu du fichier ne correspond pas à son type ou dépasse 5 Mo.' });
+    }
+    const scan = await scanDocumentWithClamAV(buffer);
+    if (scan.status !== 'clean') {
+      return res.status(scan.status === 'infected' ? 422 : 503).json({
+        error: scan.status === 'infected'
+          ? 'Le fichier a été détecté comme potentiellement malveillant et a été bloqué.'
+          : 'Le contrôle antivirus est indisponible. Le justificatif n’a pas été enregistré.'
+      });
     }
     const encrypted = encryptDocument(buffer, key);
     const checksum = crypto.createHash('sha256').update(buffer).digest('hex');
