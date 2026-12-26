@@ -305,6 +305,81 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
     } finally { client.release(); }
   });
 
+  app.delete('/api/marketplace/procurement-organizations/:id/invitations/:inviteId', auth, async (req, res) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const actor = await client.query(
+        "SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2 FOR SHARE",
+        [req.params.id, req.session.userId]
+      );
+      if (!actor.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Espace entreprise introuvable.' });
+      }
+      if (actor.rows[0].role !== 'owner') {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'Seul le propriétaire peut révoquer une invitation.' });
+      }
+      const invite = await client.query(
+        "UPDATE klik_procurement_organization_invites SET revoked_at=now() WHERE id=$1 AND organization_id=$2 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING id,email_normalized",
+        [req.params.inviteId, req.params.id]
+      );
+      if (!invite.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Invitation active introuvable.' });
+      }
+      await client.query(
+        "INSERT INTO klik_procurement_organization_audit(organization_id,actor_id,action,details) VALUES($1,$2,'invitation_revoked',$3::jsonb)",
+        [req.params.id, req.session.userId, JSON.stringify({ invitation_id: invite.rows[0].id, email: invite.rows[0].email_normalized })]
+      );
+      await client.query('COMMIT');
+      res.json({ revoked: true });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      console.error('KLIK procurement invitation revoke:', error.message);
+      res.status(500).json({ error: 'Révocation de l’invitation impossible.' });
+    } finally { client.release(); }
+  });
+
+  app.delete('/api/marketplace/procurement-organizations/:id/members/:userId', auth, async (req, res) => {
+    if (req.params.userId === req.session.userId) return res.status(400).json({ error: 'Le propriétaire ne peut pas se retirer lui-même de cet espace.' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const actor = await client.query(
+        "SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2 FOR SHARE",
+        [req.params.id, req.session.userId]
+      );
+      if (!actor.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Espace entreprise introuvable.' });
+      }
+      if (actor.rows[0].role !== 'owner') {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'Seul le propriétaire peut retirer un collaborateur.' });
+      }
+      const removed = await client.query(
+        "DELETE FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2 AND role<>'owner' RETURNING user_id,role",
+        [req.params.id, req.params.userId]
+      );
+      if (!removed.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Collaborateur introuvable ou propriétaire protégé.' });
+      }
+      await client.query(
+        "INSERT INTO klik_procurement_organization_audit(organization_id,actor_id,action,subject_user_id,details) VALUES($1,$2,'member_removed',$3,$4::jsonb)",
+        [req.params.id, req.session.userId, req.params.userId, JSON.stringify({ previous_role: removed.rows[0].role })]
+      );
+      await client.query('COMMIT');
+      res.json({ removed: true });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      console.error('KLIK procurement member remove:', error.message);
+      res.status(500).json({ error: 'Retrait du collaborateur impossible.' });
+    } finally { client.release(); }
+  });
+
   app.put('/api/marketplace/procurement-organizations/:id/spend-policies', auth, async (req, res) => {
     const currency = String(req.body?.currency || '').trim().toUpperCase();
     const threshold = Number(req.body?.approval_threshold);
