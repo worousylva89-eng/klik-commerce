@@ -1,12 +1,14 @@
 const express = require('express');
 const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote, isValidProcurementReceipt } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
+const { registerProcurementOrganizations, migrateProcurementOrganizations } = require('./marketplace-procurement-org');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
   const reportLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
   const requestLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
   const offerLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+  registerProcurementOrganizations(app, { pool, auth, notifyUser });
 
   async function admin(req, res, next) {
     try {
@@ -1164,6 +1166,7 @@ async function migrateMarketplace(pool) {
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_invoice_events_idx ON klik_marketplace_procurement_invoice_events(invoice_id,created_at ASC);
 
   `);
+  await migrateProcurementOrganizations(pool);
 }
 
 async function expireMarketplaceReservations(pool) {
