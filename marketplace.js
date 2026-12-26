@@ -5,6 +5,7 @@ const { registerProcurementOrganizations, migrateProcurementOrganizations } = re
 const { registerProcurementApprovals, migrateProcurementApprovals } = require('./marketplace-procurement-approvals');
 const { registerProcurementSupplierDossier, migrateProcurementSupplierDossier } = require('./marketplace-procurement-suppliers');
 const { registerProcurementDisputes, migrateProcurementDisputes } = require('./marketplace-procurement-disputes');
+const { registerProcurementPublicProfiles, migrateProcurementPublicProfiles } = require('./marketplace-procurement-public');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -12,6 +13,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const requestLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
   const offerLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
   registerProcurementOrganizations(app, { pool, auth, notifyUser });
+  registerProcurementPublicProfiles(app, { pool, auth });
   registerProcurementApprovals(app, { pool, auth, notifyUser });
 
   async function admin(req, res, next) {
@@ -1208,6 +1210,7 @@ async function migrateMarketplace(pool) {
 
   `);
   await migrateProcurementOrganizations(pool);
+  await migrateProcurementPublicProfiles(pool);
   await migrateProcurementApprovals(pool);
   await migrateProcurementSupplierDossier(pool);
   await migrateProcurementDisputes(pool);
