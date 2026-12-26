@@ -24,7 +24,7 @@ test('public link management is owner-only and private link metadata is not cach
   const source = fs.readFileSync(require.resolve('../marketplace-procurement-public'), 'utf8');
   assert.match(source, /function requireOwner/);
   assert.match(source, /member\.rows\[0\]\.role !== 'owner'/);
-  assert.match(source, /public, max-age=60/);
+  assert.match(source, /res\.set\('Cache-Control', 'no-store'\)/);
   assert.match(source, /private, no-store/);
   assert.match(source, /SELECT name,sector,country_code FROM klik_procurement_organizations WHERE public_slug=\$1 AND public_profile_enabled=true/);
   assert.doesNotMatch(source, /SELECT \* FROM klik_procurement_organizations/);
