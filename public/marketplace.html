@@ -978,7 +978,7 @@ function setupMarketplaceShell(){
 populateMarketCategories();setupCategoryDetails();setupMarketplaceShell();setupRequestBoard();
 loadPaymentConfig();
 const resumeBusinessBuilder=new URLSearchParams(location.search).get('resumeBusinessBuilder')==='1';
-refreshMe().then(async()=>{if(resumeBusinessBuilder){let draft=null;try{draft=JSON.parse(sessionStorage.getItem('klik_business_builder_draft')||'null')}catch{}if(draft&&typeof draft==='object')await restoreBusinessBuilderDraft();else await openBusinessBuilder()}});
+refreshMe().then(async()=>{let hasDraft=false;try{const draft=JSON.parse(sessionStorage.getItem('klik_business_builder_draft')||'null');hasDraft=!!draft&&typeof draft==='object'}catch{}if(resumeBusinessBuilder)await restoreBusinessBuilderDraft();if(resumeBusinessBuilder&&!hasDraft)await openBusinessBuilder()});
 loadPublic();
 const sharedSellerId=new URLSearchParams(location.search).get('seller');
 if(sharedSellerId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedSellerId))openSeller(sharedSellerId);
