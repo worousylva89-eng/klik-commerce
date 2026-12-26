@@ -49,7 +49,7 @@ test('business builder explains legal registration limits and does not activate 
   assert.match(html, /name="businessGoal"/);
   assert.match(html, /Votre première activité commence maintenant/);
   assert.match(html, /Préparer ma première annonce/);
-  assert.match(html, /Trouver des fournisseurs \/ organiser mes achats/);
+  assert.match(html, /Créer ma première demande fournisseur/);
   assert.match(html, /filter\(el=>!el\.closest\('\.field'\)\?\.classList\.contains\('hidden'\)\)/);
 });
 
