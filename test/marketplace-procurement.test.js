@@ -33,6 +33,9 @@ test('accepting a supplier offer creates a separate procurement order with quote
   assert.match(source,/ADD COLUMN IF NOT EXISTS recurrence/);
   assert.match(source,/destination_country_name/);
   assert.match(source,/Aucun paiement n’a été effectué/);
+  assert.match(source,/const isService=x\.listing_condition==='service'/);
+  assert.match(source,/available_quantity/);
+  assert.match(source,/recurrence/);
   assert.match(source,/app\.get\('\/api\/marketplace\/procurement-orders\/mine'/);
   assert.match(source,/app\.patch\('\/api\/marketplace\/procurement-orders\/:id'/);
 });
@@ -44,6 +47,7 @@ test('Marketplace UI exposes professional procurement order actions and currency
   assert.match(html,/data-procurement-action/);
   assert.match(html,/offerAvailableQuantity/);
   assert.match(html,/available_quantity:Number/);
+  assert.match(html,/Total estimé/);
   assert.match(html,/procurement-timeline/);
   assert.match(html,/Historique/);
   assert.match(html,/ne convertit pas automatiquement les devises/i);
