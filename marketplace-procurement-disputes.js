@@ -37,7 +37,6 @@ async function migrateProcurementDisputes(pool) {
 function registerProcurementDisputes(app, { pool, auth, notifyUser }) {
   async function disputeAccess(client, dispute, userId, side) {
     if (side === 'supplier') return dispute.seller_id === userId;
-    if (dispute.buyer_id === userId) return true;
     if (dispute.organization_id) {
       const member = await client.query(
         'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',
@@ -45,7 +44,7 @@ function registerProcurementDisputes(app, { pool, auth, notifyUser }) {
       );
       return member.rowCount > 0 && ['owner','approver','requester'].includes(member.rows[0].role);
     }
-    return false;
+    return dispute.buyer_id === userId;
   }
 
   app.post('/api/marketplace/procurement-invoices/:id/disputes', auth, async (req, res) => {
@@ -117,10 +116,12 @@ function registerProcurementDisputes(app, { pool, auth, notifyUser }) {
       );
       if (!invoice.rowCount) return res.status(404).json({ error: 'Facture introuvable.' });
       const row = invoice.rows[0];
-      let allowed = row.buyer_id === req.session.userId || row.seller_id === req.session.userId;
-      if (!allowed && row.organization_id) {
+      let allowed = row.seller_id === req.session.userId;
+      if (row.organization_id) {
         const member = await pool.query('SELECT 1 FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',[row.organization_id,req.session.userId]);
-        allowed = member.rowCount > 0;
+        allowed = allowed || member.rowCount > 0;
+      } else {
+        allowed = allowed || row.buyer_id === req.session.userId;
       }
       if (!allowed) return res.status(404).json({ error: 'Facture introuvable.' });
       const disputes = await pool.query(
