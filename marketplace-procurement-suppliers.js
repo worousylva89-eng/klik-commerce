@@ -239,6 +239,20 @@ function registerProcurementSupplierDossier(app, { pool, auth, admin, rate }) {
     }
   });
 
+  app.get('/api/marketplace/admin/procurement-suppliers/:id/documents', auth, admin, async (req, res) => {
+    try {
+      const result = await pool.query(
+        'SELECT id,document_type,file_name,mime_type,file_size,sha256,status,review_note,uploaded_at,reviewed_at FROM klik_procurement_supplier_documents WHERE profile_id=$1 ORDER BY uploaded_at DESC',
+        [req.params.id]
+      );
+      res.set('Cache-Control', 'private, no-store');
+      res.json({ documents: result.rows });
+    } catch (error) {
+      console.error('KLIK admin supplier documents list:', error.message);
+      res.status(500).json({ error: 'Liste des justificatifs indisponible.' });
+    }
+  });
+
   app.get('/api/marketplace/admin/procurement-supplier-documents/:id', auth, admin, async (req, res) => {
     const key = getDocumentEncryptionKey();
     if (!key) return res.status(503).json({ error: 'La clé de déchiffrement des justificatifs n’est pas configurée.' });
