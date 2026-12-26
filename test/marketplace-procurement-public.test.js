@@ -46,3 +46,15 @@ test('Marketplace registers and runs the organization public profile migration',
   const server = fs.readFileSync(require.resolve('../server'), 'utf8');
   assert.match(server, /app\.get\('\/b\/:slug'/);
 });
+
+test('public business pages expose social preview metadata and use server-rendered business identity', () => {
+  const html = fs.readFileSync(require.resolve('../public/business.html'), 'utf8');
+  const server = fs.readFileSync(require.resolve('../server'), 'utf8');
+  assert.match(html, /property="og:title" content="__BUSINESS_TITLE__"/);
+  assert.match(html, /property="og:description" content="__BUSINESS_DESCRIPTION__"/);
+  assert.match(html, /property="og:url" content="__BUSINESS_URL__"/);
+  assert.match(server, /app\.get\('\/b\/:slug',async\(req,res\)=>/);
+  assert.match(server, /public_profile_enabled=true/);
+  assert.match(server, /escapeMeta/);
+  assert.match(server, /Cache-Control','no-store/);
+});
