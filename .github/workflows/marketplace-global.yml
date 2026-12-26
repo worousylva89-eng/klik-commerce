@@ -29,6 +29,7 @@ on:
       - 'test/**'
       - 'public/app.js'
       - 'public/marketplace.html'
+      - 'public/business.html'
       - '.github/workflows/marketplace-global.yml'
 jobs:
   syntax:
@@ -149,7 +150,7 @@ jobs:
           business_scripts = re.findall(r"<script>(.*?)</script>", business, re.S)
           if not business_scripts:
               raise SystemExit("No inline public business page script found")
-          Path("/tmp/business-inline.js").write_text("\\n".join(business_scripts), encoding="utf-8")
+          Path("/tmp/business-inline.js").write_text("\n".join(business_scripts), encoding="utf-8")
           PY
           node --check /tmp/marketplace-inline.js
           node --check /tmp/business-inline.js
