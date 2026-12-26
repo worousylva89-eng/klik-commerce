@@ -37,6 +37,16 @@ async function migrateProcurementApprovals(pool) {
     );
     CREATE INDEX IF NOT EXISTS klik_procurement_request_approvals_org_idx
       ON klik_procurement_request_approvals(organization_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_procurement_invoice_approvals (
+      id bigserial PRIMARY KEY,
+      invoice_id uuid NOT NULL REFERENCES klik_marketplace_procurement_invoices(id) ON DELETE RESTRICT,
+      organization_id uuid NOT NULL REFERENCES klik_procurement_organizations(id) ON DELETE RESTRICT,
+      approver_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(invoice_id,approver_id)
+    );
+    CREATE INDEX IF NOT EXISTS klik_procurement_invoice_approvals_org_idx
+      ON klik_procurement_invoice_approvals(organization_id,created_at DESC);
   `);
 }
 
