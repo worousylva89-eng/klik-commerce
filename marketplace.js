@@ -1,5 +1,5 @@
 const express = require('express');
-const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote } = require('./marketplace-validation');
+const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote, isValidProcurementReceipt } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
@@ -159,9 +159,37 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
 
   app.get('/api/marketplace/procurement-orders/mine',auth,async(req,res)=>{
     try{
-      const r=await pool.query("SELECT p.id,p.purchase_order_number,p.purchase_order_issued_at,p.request_id,p.offer_id,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.recurrence,p.delivery_location,p.region_label,p.destination_country_code,p.destination_country_name,p.needed_by,p.status,p.supplier_note,p.supplier_confirmed_quantity,p.created_at,p.updated_at,COALESCE((SELECT jsonb_agg(jsonb_build_object('previous_status',ev.previous_status,'new_status',ev.new_status,'note',ev.note,'created_at',ev.created_at,'actor_name',au.display_name) ORDER BY ev.created_at ASC) FROM klik_marketplace_procurement_order_events ev LEFT JOIN klik_users au ON au.id=ev.actor_id WHERE ev.procurement_order_id=p.id),'[]'::jsonb) AS events,CASE WHEN p.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id WHERE p.buyer_id=$1 OR p.seller_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.session.userId]);
+      const r=await pool.query("SELECT p.id,p.purchase_order_number,p.purchase_order_issued_at,p.request_id,p.offer_id,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.recurrence,p.delivery_location,p.region_label,p.destination_country_code,p.destination_country_name,p.needed_by,p.status,p.supplier_note,p.supplier_confirmed_quantity,p.created_at,p.updated_at,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rc.id,'received_quantity',rc.received_quantity,'accepted_quantity',rc.accepted_quantity,'damaged_quantity',rc.damaged_quantity,'rejected_quantity',rc.rejected_quantity,'note',rc.note,'received_at',rc.received_at) ORDER BY rc.received_at ASC) FROM klik_marketplace_procurement_receipts rc WHERE rc.procurement_order_id=p.id),'[]'::jsonb) AS receipts,COALESCE((SELECT jsonb_agg(jsonb_build_object('previous_status',ev.previous_status,'new_status',ev.new_status,'note',ev.note,'created_at',ev.created_at,'actor_name',au.display_name) ORDER BY ev.created_at ASC) FROM klik_marketplace_procurement_order_events ev LEFT JOIN klik_users au ON au.id=ev.actor_id WHERE ev.procurement_order_id=p.id),'[]'::jsonb) AS events,CASE WHEN p.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id WHERE p.buyer_id=$1 OR p.seller_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.session.userId]);
       res.set('Cache-Control','private, no-store');res.json({orders:r.rows});
     }catch(e){console.error('Marketplace procurement orders:',e.message);res.status(500).json({error:'Chargement des commandes d’approvisionnement impossible.'})}
+  });
+
+  app.post('/api/marketplace/procurement-orders/:id/receipts',auth,async(req,res)=>{
+    const received=Number(req.body.received_quantity),accepted=Number(req.body.accepted_quantity),damaged=Number(req.body.damaged_quantity||0),rejected=Number(req.body.rejected_quantity||0),note=cleanText(req.body.note,500);
+    const client=await pool.connect();let supplierId=null,orderTitle='',finalReceipt=false;
+    try{
+      await client.query('BEGIN');
+      const found=await client.query('SELECT * FROM klik_marketplace_procurement_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+      if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      const order=found.rows[0];
+      if(order.buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Commande d’approvisionnement introuvable.'})}
+      if(!(order.status==='delivered'||(order.status==='ready'&&order.delivery_mode!=='delivery'))){await client.query('ROLLBACK');return res.status(409).json({error:'La réception ne peut être enregistrée qu’après la livraison ou la mise à disposition pour retrait.'})}
+      const prior=await client.query('SELECT COALESCE(sum(received_quantity),0)::int AS received FROM klik_marketplace_procurement_receipts WHERE procurement_order_id=$1',[order.id]);
+      const previouslyReceived=Number(prior.rows[0].received||0);
+      if(!isValidProcurementReceipt(Number(order.quantity),previouslyReceived,received,accepted,damaged,rejected,note)){await client.query('ROLLBACK');return res.status(400).json({error:'Quantités incohérentes. Les quantités acceptées, endommagées et refusées doivent correspondre au reçu. Un motif est obligatoire pour une réception partielle ou un écart.'})}
+      const receipt=await client.query("INSERT INTO klik_marketplace_procurement_receipts(procurement_order_id,received_quantity,accepted_quantity,damaged_quantity,rejected_quantity,note,received_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,received_quantity,accepted_quantity,damaged_quantity,rejected_quantity,note,received_at",[order.id,received,accepted,damaged,rejected,note,req.session.userId]);
+      const totalReceived=previouslyReceived+received;finalReceipt=totalReceived===Number(order.quantity);
+      if(finalReceipt)await client.query("UPDATE klik_marketplace_procurement_orders SET status='completed',updated_at=now() WHERE id=$1",[order.id]);
+      const eventNote='Réception '+(finalReceipt?'complète':'partielle')+' : '+received+' reçu(s), '+accepted+' accepté(s), '+damaged+' endommagé(s), '+rejected+' refusé(s). Cumul reçu : '+totalReceived+'/'+order.quantity+'.'+(note?' Motif : '+note:'');
+      await client.query("INSERT INTO klik_marketplace_procurement_order_events(procurement_order_id,actor_id,previous_status,new_status,note) VALUES($1,$2,$3,$4,$5)",[order.id,req.session.userId,order.status,finalReceipt?'completed':order.status,eventNote]);
+      supplierId=order.seller_id;orderTitle=order.title_snapshot;
+      const notificationTitle=finalReceipt?'Réception complète confirmée':'Réception partielle enregistrée';
+      const notificationBody='La réception de « '+orderTitle+' » : '+totalReceived+'/'+order.quantity+' unité(s) réceptionnée(s).';
+      await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement',$3,$4,'/marketplace')",[supplierId,req.session.userId,notificationTitle,notificationBody]);
+      await client.query('COMMIT');
+      if(notifyUser)await notifyUser(supplierId,'KLIK · '+notificationTitle,notificationBody,'/marketplace','klik-procurement-'+order.id);
+      res.status(201).json({receipt:receipt.rows[0],total_received:totalReceived,ordered_quantity:Number(order.quantity),completed:finalReceipt,message:notificationTitle+'.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace procurement receipt:',e.message);res.status(500).json({error:'Enregistrement de la réception impossible.'})}finally{client.release()}
   });
 
   app.patch('/api/marketplace/procurement-orders/:id',auth,async(req,res)=>{
@@ -984,6 +1012,20 @@ async function migrateMarketplace(pool) {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_order_events_order_idx ON klik_marketplace_procurement_order_events(procurement_order_id,created_at ASC);
+    CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_receipts (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      procurement_order_id uuid NOT NULL REFERENCES klik_marketplace_procurement_orders(id) ON DELETE RESTRICT,
+      received_quantity integer NOT NULL CHECK(received_quantity BETWEEN 1 AND 1000000),
+      accepted_quantity integer NOT NULL CHECK(accepted_quantity BETWEEN 0 AND 1000000),
+      damaged_quantity integer NOT NULL DEFAULT 0 CHECK(damaged_quantity BETWEEN 0 AND 1000000),
+      rejected_quantity integer NOT NULL DEFAULT 0 CHECK(rejected_quantity BETWEEN 0 AND 1000000),
+      note text NOT NULL DEFAULT '' CHECK(length(note)<=500),
+      received_by uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
+      received_at timestamptz NOT NULL DEFAULT now(),
+      CHECK(received_quantity=accepted_quantity+damaged_quantity+rejected_quantity)
+    );
+    CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_receipts_order_idx ON klik_marketplace_procurement_receipts(procurement_order_id,received_at ASC);
+
   `);
 }
 
