@@ -21,6 +21,7 @@ test('business builder creates a private workspace through the existing authenti
   assert.match(html, /api\('\/marketplace\/procurement-organizations'/);
   assert.match(html, /country_code:\$\('businessBuilderCountry'\)\.value/);
   assert.match(html, /if\(!currentUser\)/);
+  assert.match(html, /saveBusinessBuilderDraft\(\);\s*setBusinessBuilderStep\(1\);\s*\$\('businessBuilderAccountGate'\)\.classList\.remove\('hidden'\)/);
   assert.match(html, /businessBuilderAccountGate/);
   assert.match(html, /créez votre compte professionnel KLIK/);
   assert.match(html, /procurement-organizations\/mine/);
