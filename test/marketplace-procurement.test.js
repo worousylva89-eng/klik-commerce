@@ -168,3 +168,12 @@ test('procurement dashboard is private, currency-aware and exposes quality discr
   assert.match(html,/État du contrôle de réception/);
   assert.doesNotMatch(html,/data-procurement-action="completed"/);
 });
+
+
+test('supplier invoice reconciliation uses cumulative invoiced quantity, not each invoice in isolation', () => {
+  const source=fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/alreadyInvoiced\+invoiceQuantity<=acceptedQuantity/);
+  assert.match(source,/SUM\(invoice_quantity\) OVER \(PARTITION BY procurement_order_id ORDER BY created_at,id\)/);
+  assert.match(source,/r\.cumulative_quantity<=\$2/);
+  assert.match(source,/UPDATE klik_marketplace_procurement_orders p SET receipt_quality_status=CASE/);
+});
