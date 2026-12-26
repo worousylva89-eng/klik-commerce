@@ -249,6 +249,18 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
  <p id="supplierDossierNote" class="muted">Les documents restent privés. Aucun badge « vérifié » n’est affiché avant examen des justificatifs par KLIK.</p>
 </section>
 
+<section id="pmeJourneyPanel" class="panel section hidden" aria-labelledby="pmeJourneyTitle">
+ <div class="topline"><div><span class="pill">PARCOURS PME · KLIK</span><h2 id="pmeJourneyTitle">Organisez les achats de votre entreprise</h2><p class="muted">Un espace professionnel pour trouver des fournisseurs, publier vos besoins, comparer les offres et suivre vos commandes.</p></div></div>
+ <div class="grid">
+  <article class="request-card"><h3>1. Créez ou retrouvez votre espace PME</h3><p class="muted">Créez l'espace de votre entreprise ou rejoignez un espace existant avec une invitation. Vos rôles et autorisations sont respectés.</p></article>
+  <article class="request-card"><h3>2. Définissez vos besoins</h3><p class="muted">Précisez les produits, quantités, budget, devise, lieu et fréquence d'approvisionnement.</p></article>
+  <article class="request-card"><h3>3. Travaillez avec les fournisseurs</h3><p class="muted">Recevez et comparez les propositions, échangez avec les fournisseurs et appliquez les validations internes.</p></article>
+  <article class="request-card"><h3>4. Suivez commandes et factures</h3><p class="muted">Suivez la confirmation, la réception, les factures et les éventuels litiges. KLIK ne déclenche pas de paiement automatique.</p></article>
+ </div>
+ <div class="notice"><b>Vous gardez le contrôle.</b> Les demandes et validations restent soumises aux rôles de votre espace. Les justificatifs fournisseurs restent désactivés tant que les protections de sécurité requises ne sont pas configurées.</div>
+ <div class="actions"><button type="button" id="startPmeJourney">Accéder à mon espace PME / Commencer</button><button type="button" class="secondary" id="backFromPmeJourney">Retour à Marketplace</button></div>
+ <p id="pmeLoginHint" class="muted hidden">Connectez-vous ou créez un compte KLIK pour créer un espace PME et enregistrer vos opérations.</p>
+</section>
 <section id="requestsPanel" class="panel section hidden">
  <div class="topline"><div><span class="pill">ACHAT INVERSÉ · KLIK</span><h2>Je recherche un produit ou un service</h2><p class="muted">Décrivez votre besoin, y compris une panne ou une réparation. Les vendeurs et professionnels peuvent répondre avec une offre ou un devis dans KLIK.</p></div><button type="button" class="secondary" id="refreshRequests">Actualiser</button></div>
  <div id="requestLoginHint" class="notice hidden">Connectez-vous à votre compte KLIK pour publier une demande et recevoir les propositions des vendeurs.</div>
@@ -833,6 +845,8 @@ function renderBusinessBuilderSummary(){
 }
 async function openBusinessBuilder(){
  const panel=$('businessBuilderPanel');if(!panel)return;
+ ['browsePanel','listingsPanel','sellerPanel','accountPanel','requestsPanel','pmeJourneyPanel'].forEach(id=>$(id)?.classList.add('hidden'));
+ document.querySelectorAll('[data-market-tab]').forEach(tab=>tab.classList.remove('active'));
  panel.classList.remove('hidden');$('businessBuilderResult').classList.add('hidden');$('businessBuilderForm').classList.remove('hidden');$('businessBuilderAccountGate').classList.add('hidden');
  $('businessBuilderWorkspaceChoice').classList.add('hidden');$('businessBuilderExistingWrap').classList.add('hidden');
  if(currentUser){
@@ -879,7 +893,9 @@ async function restoreBusinessBuilderDraft(){
 }
 $('businessBuilderAccountLink')?.addEventListener('click',saveBusinessBuilderDraft);
 $('openBusinessBuilder')?.addEventListener('click',openBusinessBuilder);
-$('closeBusinessBuilder')?.addEventListener('click',()=>{$('businessBuilderPanel').classList.add('hidden')});
+$('closeBusinessBuilder')?.addEventListener('click',()=>{$('businessBuilderPanel').classList.add('hidden');window.klikMarketplaceTab?.('browse')});
+$('startPmeJourney')?.addEventListener('click',()=>window.klikMarketplaceTab?.('pme-workspace'));
+$('backFromPmeJourney')?.addEventListener('click',()=>window.klikMarketplaceTab?.('browse'));
 $('businessBuilderBack')?.addEventListener('click',()=>setBusinessBuilderStep(businessBuilderStep-1));
 $('businessBuilderNext')?.addEventListener('click',()=>{
  const step=document.querySelector('[data-business-step="'+businessBuilderStep+'"]');
@@ -944,10 +960,16 @@ function setupMarketplaceShell(){
  if(mine)account.append(mine);if(orders)account.append(orders);
  const tabs=[...document.querySelectorAll('[data-market-tab]')];
  function show(name){
-  const isBrowse=name==='browse'||name==='favorites';const isRequests=name==='requests'||name==='pme';const requests=$('requestsPanel');if(requests)requests.classList.toggle('hidden',!isRequests);
+  const isPmeLanding=name==='pme';const isPmeWorkspace=name==='pme-workspace';const isBrowse=name==='browse'||name==='favorites';const isRequests=name==='requests'||isPmeWorkspace';const requests=$('requestsPanel');
+  $('businessBuilderPanel')?.classList.add('hidden');
+  $('pmeJourneyPanel')?.classList.toggle('hidden',!isPmeLanding);
+  if(requests)requests.classList.toggle('hidden',!isRequests);
   browse.classList.toggle('hidden',!isBrowse);listings.classList.toggle('hidden',!isBrowse);
   seller.classList.toggle('hidden',name!=='sell');account.classList.toggle('hidden',name!=='account');
-  tabs.forEach(t=>t.classList.toggle('active',t.dataset.marketTab===name));
+  tabs.forEach(t=>t.classList.toggle('active',t.dataset.marketTab===(isPmeWorkspace?'pme':name)));
+  if(isPmeLanding){$('pmeLoginHint')?.classList.toggle('hidden',!!currentUser)}
+  if(isPmeWorkspace){const heading=$('requestsPanel')?.querySelector('h2');if(heading)heading.textContent='Espace PME · Approvisionnement professionnel';}
+  else if(name==='requests'){const heading=$('requestsPanel')?.querySelector('h2');if(heading)heading.textContent='Je recherche un produit ou un service';}
   if(name==='favorites'){view='favorites';loadFavorites()}
   if(isRequests){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
   if(name==='browse'){view='all';loadPublic()}
