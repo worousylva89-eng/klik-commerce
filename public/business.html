@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#38246f">
+<title>__BUSINESS_TITLE__</title>
+<meta name="description" content="__BUSINESS_DESCRIPTION__">
+<link rel="canonical" href="__BUSINESS_URL__">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KLIK">
+<meta property="og:title" content="__BUSINESS_TITLE__">
+<meta property="og:description" content="__BUSINESS_DESCRIPTION__">
+<meta property="og:url" content="__BUSINESS_URL__">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="__BUSINESS_TITLE__">
+<meta name="twitter:description" content="__BUSINESS_DESCRIPTION__">
+<style>
+:root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#211d32;background:#f5f3fa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px}
+main{width:min(100%,680px);background:#fff;border:1px solid #e8e2f2;border-radius:22px;padding:clamp(22px,5vw,42px);box-shadow:0 16px 48px #21133b12}
+.brand{font-weight:900;letter-spacing:.04em;color:#5c3eb2}.eyebrow{font-size:12px;letter-spacing:.12em;color:#756b8b;font-weight:800;margin-top:34px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.12;margin:10px 0;color:#2e2159;overflow-wrap:anywhere}
+p{line-height:1.65;color:#625b70}.meta{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}.tag{padding:8px 12px;border-radius:999px;background:#f0ecfa;color:#48327e;font-size:13px;font-weight:700}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}button,a.cta{border:0;border-radius:12px;padding:13px 17px;font-weight:800;font-size:14px;cursor:pointer;text-decoration:none;background:#5a3bb0;color:#fff}button.secondary,a.secondary{background:#f0edf7;color:#39266e}
+.notice{margin-top:22px;padding:13px 15px;background:#f7f5fb;border-radius:12px;font-size:12px;color:#716a7d;line-height:1.5}
+#error{color:#a32e45}button:disabled{opacity:.6;cursor:wait}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">KLIK · Votre commerce, plus simple</div>
+<div id="content" aria-live="polite">
+<div class="eyebrow">PRÉSENTATION PROFESSIONNELLE</div>
+<h1>Chargement de l’entreprise…</h1>
+<p>Nous préparons sa page publique KLIK.</p>
+</div>
+</main>
+<script>
+'use strict';
+(async()=>{
+ const slug=location.pathname.split('/').filter(Boolean).pop()||'';
+ const root=document.getElementById('content');
+ try{
+  const response=await fetch('/api/marketplace/public-business/'+encodeURIComponent(slug),{headers:{Accept:'application/json'}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.business)throw new Error(data.error||'Cette page d’entreprise n’est pas disponible.');
+  const business=data.business;
+  const title=document.createElement('h1');title.textContent=business.name;
+  const intro=document.createElement('p');intro.textContent='Découvrez cette entreprise et retrouvez sa présentation professionnelle sur KLIK.';
+  const meta=document.createElement('div');meta.className='meta';
+  if(business.sector){const sector=document.createElement('span');sector.className='tag';sector.textContent=business.sector;meta.append(sector)}
+  if(business.country_code){const country=document.createElement('span');country.className='tag';country.textContent='Pays : '+business.country_code;meta.append(country)}
+  const actions=document.createElement('div');actions.className='actions';
+  const copy=document.createElement('button');copy.type='button';copy.textContent='Copier le lien de cette entreprise';
+  const share=document.createElement('button');share.type='button';share.className='secondary';share.textContent='Partager…';
+  const marketplace=document.createElement('a');marketplace.className='cta secondary';marketplace.href='/marketplace';marketplace.textContent='Découvrir KLIK';
+  const url=location.href;
+  copy.addEventListener('click',async()=>{
+   try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);copy.textContent='Lien copié !'}else{window.prompt('Copiez le lien public :',url)}}catch{window.prompt('Copiez le lien public :',url)}
+  });
+  share.addEventListener('click',async()=>{
+   if(navigator.share){try{await navigator.share({title:business.name,text:'Découvrez cette entreprise sur KLIK',url})}catch(error){if(error.name!=='AbortError')window.prompt('Copiez le lien pour le partager :',url)}}
+   else{try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);share.textContent='Lien copié !'}else{window.prompt('Copiez le lien pour le partager :',url)}}catch{window.prompt('Copiez le lien pour le partager :',url)}}
+  });
+  actions.append(copy,share,marketplace);
+  const note=document.createElement('div');note.className='notice';note.textContent='Cette page est publique. Toute personne disposant du lien peut consulter les informations de présentation affichées ici. Les espaces d’approvisionnement, les commandes et les informations des collaborateurs restent privés.';
+  root.replaceChildren();
+  const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent='PRÉSENTATION PROFESSIONNELLE';
+  root.append(eyebrow,title,intro,meta,actions,note);
+  document.title=business.name+' · KLIK';
+ }catch(error){
+  root.replaceChildren();
+  const heading=document.createElement('h1');heading.textContent='Page indisponible';
+  const message=document.createElement('p');message.id='error';message.textContent=error.message;
+  const link=document.createElement('a');link.className='cta';link.href='/marketplace';link.textContent='Retourner sur KLIK';
+  root.append(heading,message,link);
+ }
+})();
+</script>
+</body>
+</html>

@@ -1,27 +1,36 @@
 name: Marketplace global syntax checks
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'marketplace.js'
       - 'marketplace-validation.js'
+      - 'marketplace-procurement-*.js'
+      - 'procurement-malware-scan.js'
+      - 'docs/klik-pme-procurement-security.md'
       - 'cinetpay.js'
       - 'server.js'
       - 'package.json'
       - 'test/**'
       - 'public/app.js'
       - 'public/marketplace.html'
+      - 'public/business.html'
       - '.github/workflows/marketplace-global.yml'
   push:
-    branches: [main]
+    branches: [main, feature/pme-approvisionnement]
     paths:
       - 'marketplace.js'
       - 'marketplace-validation.js'
+      - 'marketplace-procurement-*.js'
+      - 'procurement-malware-scan.js'
+      - 'docs/klik-pme-procurement-security.md'
       - 'cinetpay.js'
       - 'server.js'
       - 'package.json'
       - 'test/**'
       - 'public/app.js'
       - 'public/marketplace.html'
+      - 'public/business.html'
       - '.github/workflows/marketplace-global.yml'
 jobs:
   syntax:
@@ -39,6 +48,12 @@ jobs:
         run: |
           node --check marketplace.js
           node --check marketplace-validation.js
+          node --check marketplace-procurement-org.js
+          node --check marketplace-procurement-approvals.js
+          node --check marketplace-procurement-suppliers.js
+          node --check marketplace-procurement-disputes.js
+          node --check marketplace-procurement-public.js
+          node --check procurement-malware-scan.js
           node --check cinetpay.js
           node --check server.js
           node --check public/app.js
@@ -132,5 +147,104 @@ jobs:
           if not scripts:
               raise SystemExit("No inline Marketplace script found")
           Path("/tmp/marketplace-inline.js").write_text(scripts[-1], encoding="utf-8")
+          business = Path("public/business.html").read_text(encoding="utf-8")
+          business_scripts = re.findall(r"<script>(.*?)</script>", business, re.S)
+          if not business_scripts:
+              raise SystemExit("No inline public business page script found")
+          Path("/tmp/business-inline.js").write_text("\n".join(business_scripts), encoding="utf-8")
           PY
           node --check /tmp/marketplace-inline.js
+          node --check /tmp/business-inline.js
+
+
+  database-migrations:
+    name: PostgreSQL migration smoke test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: klik_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d klik_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/klik_test
+      SESSION_SECRET: klik-ci-only-session-secret-not-for-production
+      PORT: 10000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install server dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Start KLIK and execute all startup migrations
+        run: |
+          npm start > /tmp/klik-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          READY=0
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:10000/api/healthz; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat /tmp/klik-server.log
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$READY" -ne 1 ]; then
+            cat /tmp/klik-server.log
+            echo "KLIK did not become healthy after startup migrations."
+            exit 1
+          fi
+          node <<'NODE'
+          const { Pool } = require('pg');
+          (async () => {
+            const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+            try {
+              const expected = [
+                'klik_marketplace_requests',
+                'klik_marketplace_request_offers',
+                'klik_marketplace_procurement_orders',
+                'klik_marketplace_procurement_order_events',
+                'klik_marketplace_procurement_receipts',
+                'klik_marketplace_procurement_invoices',
+                'klik_marketplace_procurement_invoice_events',
+                'klik_procurement_organizations',
+                'klik_procurement_organization_members',
+                'klik_procurement_organization_invites',
+                'klik_procurement_spend_policies',
+                'klik_procurement_organization_audit',
+                'klik_procurement_request_approvals',
+                'klik_procurement_invoice_approvals',
+                'klik_procurement_supplier_profiles',
+                'klik_procurement_supplier_documents',
+                'klik_procurement_supplier_audit',
+                'klik_marketplace_procurement_invoice_disputes',
+                'klik_marketplace_procurement_invoice_dispute_messages'
+              ];
+              const result = await pool.query(
+                'SELECT tablename FROM pg_tables WHERE schemaname = $1 AND tablename = ANY($2::text[])',
+                ['public', expected]
+              );
+              const present = new Set(result.rows.map(row => row.tablename));
+              const missing = expected.filter(name => !present.has(name));
+              if (missing.length) throw new Error('Missing migrated tables: ' + missing.join(', '));
+              console.log('PASS: all ' + expected.length + ' Entrepreneur/PME tables exist after a clean PostgreSQL startup.');
+            } finally {
+              await pool.end();
+            }
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+          cat /tmp/klik-server.log
