@@ -940,48 +940,6 @@ async function migrateMarketplace(pool) {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
-  `);
-}
-
-async function expireMarketplaceReservations(pool) {
-  const result = await pool.query(`
-    WITH expired AS (
-      UPDATE klik_marketplace_orders
-      SET status='cancelled',tracking_note='Demande expirée après 48 heures sans réponse du vendeur.',reservation_expires_at=NULL,stock_reserved=false,updated_at=now()
-      WHERE status='pending' AND stock_reserved=true AND reservation_expires_at IS NOT NULL AND reservation_expires_at<=now()
-      RETURNING listing_id,quantity
-    ), totals AS (
-      SELECT listing_id,sum(quantity)::int AS quantity FROM expired GROUP BY listing_id
-    ), restored AS (
-      UPDATE klik_marketplace_listings l
-      SET stock_quantity=LEAST(10000,l.stock_quantity+t.quantity),
-          availability=CASE WHEN l.availability='sold' THEN 'sold' WHEN l.stock_quantity+t.quantity>0 THEN 'available' ELSE 'reserved' END,
-          updated_at=now()
-      FROM totals t WHERE l.id=t.listing_id
-      RETURNING l.id
-    )
-    SELECT (SELECT count(*)::int FROM expired) AS expired_count,
-           (SELECT count(*)::int FROM restored) AS restored_count
-  `);
-  return result.rows[0] || { expired_count: 0, restored_count: 0 };
-}
-
-module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceReservations };
-),
-      lead_time_days integer CHECK(lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365),
-      delivery_mode text NOT NULL CHECK(delivery_mode IN ('pickup','delivery','flexible')),
-      recurrence text NOT NULL DEFAULT 'one_time' CHECK(recurrence IN ('one_time','weekly','monthly','quarterly')),
-      delivery_location text NOT NULL DEFAULT '',
-      region_label text,
-      destination_country_code char(2),
-      destination_country_name text NOT NULL DEFAULT '',
-      needed_by date,
-      status text NOT NULL DEFAULT 'awaiting_supplier_confirmation' CHECK(status IN ('awaiting_supplier_confirmation','confirmed','preparing','ready','shipped','delivered','completed','cancelled','rejected')),
-      supplier_note text,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      updated_at timestamptz NOT NULL DEFAULT now(),
-      CHECK(buyer_id<>seller_id)
-    );
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS recurrence text NOT NULL DEFAULT 'one_time' CHECK(recurrence IN ('one_time','weekly','monthly','quarterly'));
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS delivery_location text NOT NULL DEFAULT '';
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS region_label text;
@@ -1000,35 +958,6 @@ module.exports = { registerMarketplace, migrateMarketplace, expireMarketplaceRes
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_order_events_order_idx ON klik_marketplace_procurement_order_events(procurement_order_id,created_at ASC);
-    CREATE TABLE IF NOT EXISTS klik_marketplace_service_calendar (seller_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',updated_at timestamptz NOT NULL DEFAULT now());
-    CREATE TABLE IF NOT EXISTS klik_marketplace_service_hours (seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,weekday smallint NOT NULL CHECK(weekday BETWEEN 1 AND 7),start_time time NOT NULL,end_time time NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(seller_id,weekday),CHECK(start_time<end_time));
-    CREATE TABLE IF NOT EXISTS klik_marketplace_appointments (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      offer_id uuid NOT NULL UNIQUE REFERENCES klik_marketplace_request_offers(id) ON DELETE CASCADE,
-      request_id uuid NOT NULL REFERENCES klik_marketplace_requests(id) ON DELETE CASCADE,
-      buyer_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
-      seller_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
-      scheduled_at timestamptz NOT NULL,
-      time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo',
-      location_label text NOT NULL CHECK(length(location_label) BETWEEN 2 AND 180),
-      buyer_note text NOT NULL DEFAULT '' CHECK(length(buyer_note)<=500),
-      status text NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','confirmed','declined','cancelled','completed')),
-      created_at timestamptz NOT NULL DEFAULT now(),
-      updated_at timestamptz NOT NULL DEFAULT now(),
-      CHECK(buyer_id<>seller_id)
-    );
-    ALTER TABLE klik_marketplace_appointments ADD COLUMN IF NOT EXISTS time_zone text NOT NULL DEFAULT 'Africa/Porto-Novo';
-    CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_buyer_idx ON klik_marketplace_appointments(buyer_id,scheduled_at);
-    CREATE INDEX IF NOT EXISTS klik_marketplace_appointments_seller_idx ON klik_marketplace_appointments(seller_id,scheduled_at,status);
-    CREATE TABLE IF NOT EXISTS klik_marketplace_moderation_log (
-      id bigserial PRIMARY KEY,
-      listing_id uuid NOT NULL REFERENCES klik_marketplace_listings(id) ON DELETE CASCADE,
-      admin_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE RESTRICT,
-      action text NOT NULL CHECK(action IN ('approved','rejected','needs_changes','suspended')),
-      note text,
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE INDEX IF NOT EXISTS klik_marketplace_log_listing_idx ON klik_marketplace_moderation_log(listing_id,created_at DESC);
   `);
 }
 
