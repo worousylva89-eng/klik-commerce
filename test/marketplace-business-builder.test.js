@@ -29,6 +29,19 @@ test('business builder creates a private workspace through the existing authenti
   assert.match(html, /Vos accès et votre rôle existants sont conservés/);
 });
 
+
+test('new entrepreneurs use the existing KLIK seller signup and return to the saved business draft', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  assert.match(html, /register=business&amp;return=%2Fmarketplace/);
+  assert.match(html, /klik_business_builder_draft/);
+  assert.match(html, /resumeBusinessBuilder/);
+  assert.match(app, /register=business/);
+  assert.match(app, /accountType\\]\[value="seller"\\]/);
+  assert.match(app, /return')==='\\/marketplace'/);
+  assert.match(app, /shopName:accountType==='seller'\?\$\('#shopname'\)\.value/);
+});
+
 test('business builder explains legal registration limits and does not activate payments', () => {
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
   assert.match(html, /ne constitue pas une immatriculation légale/);
