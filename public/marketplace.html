@@ -341,6 +341,30 @@ async function showProcurementApprovals(orgId){
  const root=$('procurementPendingApprovals');if(!root)return;root.innerHTML='<p class="muted">Chargement des demandes à valider…</p>';
  try{const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/pending-approvals');root.innerHTML='<h4>Demandes en attente de validation</h4>'+(d.requests||[]).map(r=>'<article class="request-card"><b>'+esc(r.title)+'</b><p class="muted">Demandeur : '+esc(r.requester_name)+' · '+Number(r.quantity)+' · Budget : '+(r.budget_max===null?'Non indiqué':money(r.budget_max,r.currency))+'</p><p class="muted">Validations : '+Number(r.approvals_count)+' / '+Number(r.required_approvals)+(r.already_voted?' · Vous avez déjà voté':'')+'</p>'+(!r.already_voted?'<div class="request-offer-actions"><button type="button" data-approval-decision="approved" data-request-id="'+esc(r.id)+'" data-org-id="'+esc(orgId)+'">Approuver</button><button type="button" class="danger" data-approval-decision="rejected" data-request-id="'+esc(r.id)+'" data-org-id="'+esc(orgId)+'">Refuser</button></div>':'')+'</article>').join('')||'<p class="muted">Aucune demande en attente.</p>'}catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
 }
+function startBusinessListing(org){
+ window.klikMarketplaceTab?.('sell');
+ const country=$('countryCreate');
+ if(country&&org.country_code&&[...country.options].some(option=>option.value===org.country_code))country.value=org.country_code;
+ $('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>{$('title')?.focus();say('Préparez votre première annonce. Elle sera publiée sous votre profil vendeur ou votre boutique KLIK après validation.')},250);
+}
+async function startBusinessProcurement(org,canCreate){
+ window.klikMarketplaceTab?.('requests');
+ $('procurementOrgPanel')?.classList.remove('hidden');
+ $('requestForm')?.classList.toggle('hidden',!currentUser);
+ if(!canCreate){$('procurementOrgPanel')?.scrollIntoView({behavior:'smooth',block:'start'});say('Votre rôle actuel ne permet pas de publier une demande pour cet espace. Demandez au propriétaire de vous attribuer le rôle Demandeur.');return;}
+ await loadProcurementOrganizations();
+ const select=$('requestOrganizationId');
+ if(!select||![...select.options].some(option=>option.value===org.id)){say('Impossible de rattacher la demande à cet espace. Actualisez vos espaces puis réessayez.');return;}
+ $('requestBuyerKind').value='business';
+ $('requestOrganization').value=org.name||'';
+ $('requestSector').value=org.sector||'';
+ select.value=org.id;
+ const country=$('requestCountry');
+ if(country&&org.country_code&&[...country.options].some(option=>option.value===org.country_code))country.value=org.country_code;
+ $('requestForm')?.scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>{$('requestTitle')?.focus();say('Votre demande sera rattachée à '+org.name+'. Complétez le besoin, la quantité, le budget et le lieu avant publication.')},250);
+}
 async function shareProcurementBusiness(orgId){
  const profile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link');
  if(!profile.slug)throw Error('Lien public non disponible.');
@@ -842,16 +866,19 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
  }
  const button=$('businessBuilderCreate');button.disabled=true;button.textContent=$('businessBuilderWorkspaceMode')?.value==='existing'?'Ouverture…':'Création en cours…';
  try{
-  let org;
+  let org,orgRole=null;
   if($('businessBuilderWorkspaceMode')?.value==='existing'){
    org=procurementOrganizations.find(o=>o.id===$('businessBuilderExistingOrg').value);
    if(!org)throw Error('Choisissez un espace entreprise existant valide.');
+   orgRole=org.role;
   }else{
    const payload={name:$('businessBuilderName').value.trim(),legal_name:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country_code:$('businessBuilderCountry').value};
    const created=await api('/marketplace/procurement-organizations',{method:'POST',body:JSON.stringify(payload)});
-   org=created.organization;
+   org=created.organization;orgRole=created.role||'owner';
   }
   await loadProcurementOrganizations();
+  org=procurementOrganizations.find(item=>item.id===org.id)||{...org,role:orgRole};
+  orgRole=org.role||orgRole;
   let publicBusinessUrl=null,publicBusinessName=org.name;
   try{
    const publicProfile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link');
@@ -865,11 +892,12 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
   const goals=[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value);
   $('businessBuilderResult').classList.remove('hidden');
   const reused=$('businessBuilderWorkspaceMode')?.value==='existing';
-  $('businessBuilderResult').innerHTML='<div class="notice"><h3>'+(reused?'Vous êtes de retour dans votre espace entreprise !':'Votre espace entreprise est créé !')+'</h3><p><b>'+esc(org.name)+'</b> est disponible dans KLIK. '+(reused?'Vos accès et votre rôle existants sont conservés.':'Vous en êtes le propriétaire.')+'</p><p><b>Votre première activité commence maintenant.</b> Choisissez une action concrète : présenter votre première offre, rechercher un fournisseur ou organiser vos achats professionnels.</p><ol><li>Préparez une offre claire avec description, prix et photos.</li><li>Envoyez-la à la validation KLIK avant publication.</li><li>Suivez les demandes et commandes depuis votre activité.</li></ol></div>'+(publicBusinessUrl?'<div class="notice"><h3>Votre lien public KLIK</h3><p>Partagez la page publique propre à cette entreprise. Chaque espace possède son propre lien. Toute personne qui le reçoit peut consulter les informations de présentation affichées.</p><p><a href="'+esc(publicBusinessUrl)+'" target="_blank" rel="noopener">'+esc(publicBusinessUrl)+'</a></p><div class="business-builder-result-actions"><button type="button" id="businessBuilderCopyLink">Copier le lien de mon entreprise</button><button type="button" class="secondary" id="businessBuilderShareLink">Partager…</button></div><p class="muted">Après copie, collez ce lien dans Facebook, Instagram, TikTok, WhatsApp, vos messages ou votre site web.</p></div>':'<div class="notice"><b>Votre espace professionnel est prêt.</b><p>Le lien public est géré par le propriétaire de l’espace. Si vous n’avez pas ce rôle, demandez au propriétaire de générer et partager le lien.</p></div>')+'<div class="business-builder-result-actions"><button type="button" id="businessBuilderGoSell">Préparer ma première annonce</button><button type="button" class="secondary" id="businessBuilderGoProcurement">Trouver des fournisseurs / organiser mes achats</button><button type="button" class="secondary" id="businessBuilderGoAccount">Voir mon activité</button></div><p class="muted">Vos priorités sélectionnées : '+(goals.length?goals.map(x=>esc(({shop:'boutique',sales:'ventes',suppliers:'fournisseurs',procurement:'approvisionnement',team:'collaborateurs'}[x]||x))).join(' · '):'à définir')+'. Elles servent de repère pour votre parcours ; aucun service externe ni paiement n’a été activé.</p>';
+  const canCreateProcurementRequest=['owner','requester'].includes(orgRole);
+  $('businessBuilderResult').innerHTML='<div class="notice"><h3>'+(reused?'Vous êtes de retour dans votre espace entreprise !':'Votre espace entreprise est créé !')+'</h3><p><b>'+esc(org.name)+'</b> est disponible dans KLIK. '+(reused?'Vos accès et votre rôle existants sont conservés.':'Vous en êtes le propriétaire.')+'</p><p><b>Votre première activité commence maintenant.</b> Vous pouvez préparer une première annonce commerciale ou, si votre rôle le permet, envoyer directement une demande d’approvisionnement liée à cet espace.</p><ol><li>Préparez une offre claire avec description, prix et photos.</li><li>Pour un achat professionnel, décrivez le produit, la quantité, le budget et le lieu de livraison.</li><li>Suivez les réponses, validations et commandes dans KLIK.</li></ol></div>'+(publicBusinessUrl?'<div class="notice"><h3>Votre lien public KLIK</h3><p>Partagez la page publique propre à cette entreprise. Chaque espace possède son propre lien. Toute personne qui le reçoit peut consulter les informations de présentation affichées.</p><p><a href="'+esc(publicBusinessUrl)+'" target="_blank" rel="noopener">'+esc(publicBusinessUrl)+'</a></p><div class="business-builder-result-actions"><button type="button" id="businessBuilderCopyLink">Copier le lien de mon entreprise</button><button type="button" class="secondary" id="businessBuilderShareLink">Partager…</button></div><p class="muted">Après copie, collez ce lien dans Facebook, Instagram, TikTok, WhatsApp, vos messages ou votre site web.</p></div>':'<div class="notice"><b>Votre espace professionnel est prêt.</b><p>Le lien public est géré par le propriétaire de l’espace. Si vous n’avez pas ce rôle, demandez au propriétaire de générer et partager le lien.</p></div>')+'<div class="business-builder-result-actions"><button type="button" id="businessBuilderGoSell">Préparer ma première annonce</button>'+(canCreateProcurementRequest?'<button type="button" class="secondary" id="businessBuilderGoProcurement">Créer ma première demande fournisseur</button>':'<button type="button" class="secondary" id="businessBuilderGoProcurement">Consulter l’espace approvisionnement</button>')+'<button type="button" class="secondary" id="businessBuilderGoAccount">Voir mon activité</button></div><p class="muted">Vos priorités sélectionnées : '+(goals.length?goals.map(x=>esc(({shop:'boutique',sales:'ventes',suppliers:'fournisseurs',procurement:'approvisionnement',team:'collaborateurs'}[x]||x))).join(' · '):'à définir')+'. Elles servent de repère pour votre parcours ; aucun service externe ni paiement n’a été activé.</p>';
   $('businessBuilderCopyLink')?.addEventListener('click',async()=>{if(!publicBusinessUrl)return;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(publicBusinessUrl);say('Lien public copié ! Collez-le sur Facebook, Instagram, TikTok, WhatsApp ou ailleurs.')}else{window.prompt('Copiez le lien public de votre entreprise :',publicBusinessUrl)}}catch(error){window.prompt('Copiez le lien public de votre entreprise :',publicBusinessUrl)}});
   $('businessBuilderShareLink')?.addEventListener('click',async()=>{if(!publicBusinessUrl)return;if(navigator.share){try{await navigator.share({title:publicBusinessName,text:'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl})}catch(error){if(error?.name!=='AbortError')window.prompt('Copiez le lien public de votre entreprise :',publicBusinessUrl)}}else{try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(publicBusinessUrl);say('Lien copié. Collez-le dans le réseau social de votre choix.')}else window.prompt('Copiez le lien public de votre entreprise :',publicBusinessUrl)}catch(error){window.prompt('Copiez le lien public de votre entreprise :',publicBusinessUrl)}}});
-  $('businessBuilderGoSell').addEventListener('click',()=>{window.klikMarketplaceTab?.('sell');$('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'})});
-  $('businessBuilderGoProcurement').addEventListener('click',()=>{window.klikMarketplaceTab?.('requests');$('procurementOrgPanel')?.scrollIntoView({behavior:'smooth',block:'start'})});
+  $('businessBuilderGoSell').addEventListener('click',()=>startBusinessListing(org));
+  $('businessBuilderGoProcurement').addEventListener('click',()=>startBusinessProcurement(org,canCreateProcurementRequest));
   $('businessBuilderGoAccount').addEventListener('click',()=>{window.klikMarketplaceTab?.('account');$('accountPanel')?.scrollIntoView({behavior:'smooth',block:'start'})});
   say('Espace entreprise créé. Vous pouvez poursuivre la configuration de votre activité.');
  }catch(error){say(error.message||'La création de votre espace entreprise a échoué.');}
