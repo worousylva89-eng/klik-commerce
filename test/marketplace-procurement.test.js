@@ -92,3 +92,17 @@ test('procurement cancellation and rejection require an auditable reason', () =>
   assert.match(html,/Motif de la décision/);
   assert.match(html,/payload\.supplier_note=reason\.trim\(\)/);
 });
+
+test('professional purchase order receives a unique reference and is private to its parties', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/CREATE SEQUENCE IF NOT EXISTS klik_marketplace_procurement_po_seq/);
+  assert.match(source,/purchase_order_number SET DEFAULT/);
+  assert.match(source,/klik_marketplace_procurement_po_number_idx/);
+  assert.match(source,/\/api\/marketplace\/procurement-orders\/:id\/document/);
+  assert.match(source,/p\.buyer_id=\$2 OR p\.seller_id=\$2/);
+  assert.match(source,/Cache-Control','private, no-store/);
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
+  assert.match(html,/data-procurement-document/);
+  assert.match(html,/Imprimer le bon de commande/);
+  assert.match(html,/Enregistrer en PDF/);
+});
