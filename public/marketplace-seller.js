@@ -128,7 +128,7 @@
   let refreshInFlight=false;
   async function refresh() {
     if(refreshInFlight) return;
-    if(typeof currentUser!=='undefined' && !currentUser) { const root=ensurePanel(); if(root) root.innerHTML='<div class="sc-empty">Connectez-vous pour accéder à votre espace vendeur et suivre vos ventes.</div>'; return; }
+    if(typeof currentUser!=='undefined' && (!currentUser || currentUser.accountType!=='seller')) { const root=ensurePanel(); if(root) root.innerHTML='<div class="sc-empty">Connectez-vous avec un compte vendeur pour suivre vos ventes.</div>'; return; }
     refreshInFlight=true;
     try {
       const [mine,orders,demand]=await Promise.all([api('/marketplace/mine'),api('/marketplace/orders'),api('/marketplace/requests')]);
@@ -155,10 +155,6 @@
     if(event.target.closest('[data-market-tab="account"]')) refresh();
     if(event.target.closest('[data-sc-open-requests]')) { const tab=document.querySelector('[data-market-tab="requests"]'); if(tab) tab.click(); }
   });
-  // The original page starts its first account refresh before this enhancement loads.
-  if (typeof window.refreshMe==='function') {
-    const original=window.refreshMe;
-    window.refreshMe=async function(...args){const result=await original.apply(this,args);await refresh();return result;};
-  }
-  refresh();
+  // The cockpit loads only when a seller opens Vendre or Mon compte.
+  // Avoid three private API requests during the initial Marketplace visit.
 })();
