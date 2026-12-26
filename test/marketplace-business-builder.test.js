@@ -1,0 +1,103 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+test('public business builder is visible and guides visitors through three steps', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /id="openBusinessBuilder"/);
+  assert.match(html, /id="businessBuilderPanel"/);
+  assert.match(html, /data-business-step="1"/);
+  assert.match(html, /data-business-step="2"/);
+  assert.match(html, /data-business-step="3"/);
+  assert.match(html, /businessBuilderNext/);
+  assert.match(html, /businessBuilderBack/);
+  assert.match(html, /businessBuilderWorkspaceMode/);
+  assert.match(html, /businessBuilderExistingOrg/);
+});
+
+test('business builder creates a private workspace through the existing authenticated organization API', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /api\('\/marketplace\/procurement-organizations'/);
+  assert.match(html, /country_code:\$\('businessBuilderCountry'\)\.value/);
+  assert.match(html, /if\(!currentUser\)/);
+  assert.match(html, /saveBusinessBuilderDraft\(\);\s*setBusinessBuilderStep\(1\);\s*\$\('businessBuilderAccountGate'\)\.classList\.remove\('hidden'\)/);
+  assert.match(html, /businessBuilderAccountGate/);
+  assert.match(html, /créez votre compte professionnel KLIK/);
+  assert.match(html, /procurement-organizations\/mine/);
+  assert.match(html, /WorkspaceMode.*existing/s);
+  assert.match(html, /Vous en êtes le propriétaire/);
+  assert.match(html, /Vos accès et votre rôle existants sont conservés/);
+});
+
+
+test('new entrepreneurs use the existing KLIK seller signup and return to the saved business draft', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  assert.match(html, /register=business&amp;return=%2Fmarketplace/);
+  assert.match(html, /klik_business_builder_draft/);
+  assert.match(html, /resumeBusinessBuilder/);
+  assert.ok(app.includes("get('register')==='business'"));
+  assert.ok(app.includes('input[name="accountType"][value="seller"]'));
+  assert.ok(app.includes("get('return')==='/marketplace'"));
+  assert.ok(app.includes("shopName:accountType==='seller'?$('#shopname').value"));
+});
+
+test('business builder explains legal registration limits and does not activate payments', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /ne constitue pas une immatriculation légale/);
+  assert.match(html, /aucun service externe ni paiement n’a été activé/);
+  assert.match(html, /name="businessGoal"/);
+  assert.match(html, /Votre première activité commence maintenant/);
+  assert.match(html, /Préparer ma première annonce/);
+  assert.match(html, /Créer ma première demande fournisseur/);
+  assert.match(html, /filter\(el=>!el\.closest\('\.field'\)\?\.classList\.contains\('hidden'\)\)/);
+});
+
+test('each launched seller business receives a public storefront link with copy and share actions', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /procurement-organizations\/'.*public-link/s);
+  assert.match(html, /location\.origin\+'\/b\/'\+encodeURIComponent\(publicProfile\.slug\)/);
+  assert.match(html, /businessBuilderCopyLink/);
+  assert.match(html, /businessBuilderShareLink/);
+  assert.match(html, /navigator\.clipboard\.writeText\(publicBusinessUrl\)/);
+  assert.match(html, /navigator\.share\(\{title:publicBusinessName,text:'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl\}\)/);
+  assert.match(html, /Facebook, Instagram, TikTok, WhatsApp/);
+  assert.match(html, /Chaque espace possède son propre lien/);
+  assert.match(html, /data-procurement-org-action="public-copy"/);
+  assert.match(html, /data-procurement-org-action="public-share"/);
+  assert.match(html, /async function copyProcurementBusinessLink\(orgId\)/);
+  assert.match(html, /async function shareProcurementBusiness\(orgId\)/);
+  assert.match(html, /getShareableProcurementBusiness\(orgId\)/);
+});
+
+test('business builder launches the first procurement request with the selected organization prefilled and role-gated', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /const canCreateProcurementRequest=\['owner','requester'\]\.includes\(orgRole\)/);
+  assert.match(html, /async function startBusinessProcurement\(org,canCreate\)/);
+  assert.match(html, /\$\('requestBuyerKind'\)\.value='business'/);
+  assert.match(html, /select\.value=org\.id/);
+  assert.match(html, /\$\('requestOrganization'\)\.value=org\.name/);
+  assert.match(html, /Votre demande sera rattachée à /);
+  assert.match(html, /Votre rôle actuel ne permet pas de publier une demande pour cet espace/);
+});
+
+test('business builder directs the first listing to the seller form without claiming it is an organization-owned catalogue', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /function startBusinessListing\(org\)/);
+  assert.match(html, /Préparez votre première annonce/);
+  assert.match(html, /profil vendeur ou votre boutique KLIK après validation/);
+});
+
+test('business onboarding draft survives both new signup and existing-account login', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /function saveBusinessBuilderDraft\(\)/);
+  assert.match(html, /saveBusinessBuilderDraft\(\);\s*setBusinessBuilderStep\(1\);\s*\$\('businessBuilderAccountGate'\)/);
+  assert.match(html, /async function restoreBusinessBuilderDraft\(\)/);
+  assert.match(html, /await refreshMe\(\);await restoreBusinessBuilderDraft\(\)/);
+  assert.match(html, /resumeBusinessBuilder\)await restoreBusinessBuilderDraft\(\)/);
+  assert.match(html, /sessionStorage\.removeItem\('klik_business_builder_draft'\)/);
+  assert.match(html, /workspaceMode:\$\('businessBuilderWorkspaceMode'\)\?\.value\|\|'new'/);
+  assert.match(html, /existingOrgId:\$\('businessBuilderExistingOrg'\)\?\.value\|\|''/);
+  assert.match(html, /draft\.existingOrgId&&\$\('businessBuilderExistingOrg'\)/);
+});
