@@ -63,6 +63,11 @@ test('each launched seller business receives a public storefront link with copy 
   assert.match(html, /navigator\.share\(\{title:publicBusinessName,text:'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl\}\)/);
   assert.match(html, /Facebook, Instagram, TikTok, WhatsApp/);
   assert.match(html, /Chaque espace possède son propre lien/);
+  assert.match(html, /data-procurement-org-action="public-copy"/);
+  assert.match(html, /data-procurement-org-action="public-share"/);
+  assert.match(html, /async function copyProcurementBusinessLink\(orgId\)/);
+  assert.match(html, /async function shareProcurementBusiness\(orgId\)/);
+  assert.match(html, /getShareableProcurementBusiness\(orgId\)/);
 });
 
 test('business builder launches the first procurement request with the selected organization prefilled and role-gated', () => {
