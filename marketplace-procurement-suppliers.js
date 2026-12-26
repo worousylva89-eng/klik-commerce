@@ -279,21 +279,34 @@ function registerProcurementSupplierDossier(app, { pool, auth, admin, rate }) {
     if (!['accepted','rejected'].includes(decision) || (decision === 'rejected' && note.length < 5)) {
       return res.status(400).json({ error: 'Décision invalide ou motif de refus trop court.' });
     }
+    const client = await pool.connect();
     try {
-      const result = await pool.query(
+      await client.query('BEGIN');
+      const result = await client.query(
         'UPDATE klik_procurement_supplier_documents SET status=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4 RETURNING seller_id,profile_id',
         [decision, note || null, req.session.userId, req.params.id]
       );
-      if (!result.rowCount) return res.status(404).json({ error: 'Justificatif introuvable.' });
-      await pool.query(
+      if (!result.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Justificatif introuvable.' });
+      }
+      if (decision === 'rejected') {
+        await client.query(
+          "UPDATE klik_procurement_supplier_profiles SET status='draft',review_note=$2,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE id=$1 AND status='verified'",
+          [result.rows[0].profile_id, note]
+        );
+      }
+      await client.query(
         "INSERT INTO klik_procurement_supplier_audit(seller_id,actor_id,action,details) VALUES($1,$2,'document_reviewed',$3::jsonb)",
         [result.rows[0].seller_id, req.session.userId, JSON.stringify({ document_id: req.params.id, status: decision, note })]
       );
-      res.json({ reviewed: true, status: decision });
+      await client.query('COMMIT');
+      res.json({ reviewed: true, status: decision, verification_revoked: decision === 'rejected' });
     } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
       console.error('KLIK admin supplier document review:', error.message);
       res.status(500).json({ error: 'Vérification du justificatif impossible.' });
-    }
+    } finally { client.release(); }
   });
 
   app.patch('/api/marketplace/admin/procurement-suppliers/:id/review', auth, admin, async (req, res) => {
