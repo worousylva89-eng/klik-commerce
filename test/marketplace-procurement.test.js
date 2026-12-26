@@ -87,5 +87,5 @@ test('procurement cancellation and rejection require an auditable reason', () =>
   assert.equal(isValidProcurementDecisionNote('x'.repeat(501)), false);
   const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');
   assert.match(source,/isValidProcurementDecisionNote\(note\)/);
-  assert.match(source,/Motif : '\\+note\\.trim\(\)/);
+  assert.ok(source.includes("Motif : '+note.trim()"));
 });
