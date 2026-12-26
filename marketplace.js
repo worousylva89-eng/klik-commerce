@@ -2,6 +2,7 @@ const express = require('express');
 const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderEligible, validCategoryAttributes, canTransitionProcurementOrder, isValidSupplierQuantityConfirmation, isValidProcurementDecisionNote, isValidProcurementReceipt } = require('./marketplace-validation');
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 const { registerProcurementOrganizations, migrateProcurementOrganizations } = require('./marketplace-procurement-org');
+const { registerProcurementApprovals, migrateProcurementApprovals } = require('./marketplace-procurement-approvals');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -9,6 +10,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const requestLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
   const offerLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
   registerProcurementOrganizations(app, { pool, auth, notifyUser });
+  registerProcurementApprovals(app, { pool, auth, notifyUser });
 
   async function admin(req, res, next) {
     try {
@@ -71,17 +73,37 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   // Buyer demand board: buyers publish what they need; sellers reply with a real, available listing.
   app.get('/api/marketplace/requests', async (req,res)=>{
     try{
-      const r=await pool.query("SELECT r.id,r.title,r.description,r.image_data,r.image_gallery,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.buyer_kind,r.organization_name,r.business_sector,r.unit_label,r.needed_by,r.recurrence,r.delivery_mode,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
+      const r=await pool.query("SELECT r.id,r.title,r.description,r.image_data,r.image_gallery,r.category,r.condition_preference,r.quantity,r.budget_max,r.currency,r.country_code,r.country_name,r.region_label,r.location_label,r.buyer_kind,r.organization_name,r.business_sector,r.unit_label,r.needed_by,r.recurrence,r.delivery_mode,r.created_at,r.expires_at,u.display_name AS buyer_name FROM klik_marketplace_requests r JOIN klik_users u ON u.id=r.buyer_id WHERE r.status='open' AND r.expires_at>now() AND r.approval_status IN ('not_required','approved') AND ($1::uuid IS NULL OR r.buyer_id<>$1) ORDER BY r.created_at DESC LIMIT 100",[req.session?.userId||null]);
       res.set('Cache-Control','private, no-store');res.json({requests:r.rows});
     }catch(e){console.error('Marketplace requests:',e.message);res.status(500).json({error:'Demandes d’achat indisponibles.'})}
   });
   app.post('/api/marketplace/requests',auth,requestLimiter,async(req,res)=>{
     const title=cleanText(req.body.title,120),description=cleanText(req.body.description,1200),image=validImage(req.body.image_data),images=validImages(req.body.images_data),category=cleanText(req.body.category,60),condition=cleanText(req.body.condition_preference,20),quantity=Number(req.body.quantity===undefined?1:req.body.quantity),budget=req.body.budget_max===''||req.body.budget_max===null||req.body.budget_max===undefined?null:Number(req.body.budget_max),currency=cleanText(req.body.currency||'XOF',3).toUpperCase(),countryCode=cleanText(req.body.country_code,2).toUpperCase(),countryName=cleanText(req.body.country_name,100),region=cleanText(req.body.region_label,100),location=cleanText(req.body.location_label,120),buyerKind=cleanText(req.body.buyer_kind||'individual',20),organization=cleanText(req.body.organization_name,120),sector=cleanText(req.body.business_sector,80),unit=cleanText(req.body.unit_label||'unité',24),neededBy=cleanText(req.body.needed_by,10),recurrence=cleanText(req.body.recurrence||'one_time',20),deliveryMode=cleanText(req.body.delivery_mode||'flexible',20);
     if(image===undefined||images===undefined||title.length<3||description.length<5||!category||!Number.isInteger(quantity)||quantity<1||quantity>1000000||(budget!==null&&(!Number.isFinite(budget)||budget<0||budget>999999999999.99))||! /^[A-Z]{3}$/.test(currency)||!/^[A-Z]{2}$/.test(countryCode)||!countryName||location.length<2||!['','new','like_new','good','fair'].includes(condition)||!['individual','business'].includes(buyerKind)||(buyerKind==='business'&&organization.length<2)||unit.length<1||!['one_time','weekly','monthly','quarterly'].includes(recurrence)||!['pickup','delivery','flexible'].includes(deliveryMode)||!isValidDateOnly(neededBy)||(neededBy&&neededBy<new Date().toISOString().slice(0,10)))return res.status(400).json({error:'Vérifiez le produit recherché, la catégorie, la quantité, le pays et la localisation.'});
+    const organizationId=String(req.body.organization_id||'').trim();
+    if(organizationId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(organizationId))return res.status(400).json({error:'Espace entreprise invalide.'});
+    if(organizationId&&buyerKind!=='business')return res.status(400).json({error:'Une demande liée à une entreprise doit être de type professionnel.'});
+    const client=await pool.connect();
     try{
-      const r=await pool.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,image_data,image_gallery,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,buyer_kind,organization_name,business_sector,unit_label,needed_by,recurrence,delivery_mode,expires_at) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now()+interval '30 days') RETURNING id,title,status,created_at,expires_at",[req.session.userId,title,description,image||(images&&images[0])||null,JSON.stringify(images||(image?[image]:[])),category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location,buyerKind,organization||null,sector||null,unit,neededBy||null,recurrence,deliveryMode]);
-      res.status(201).json({request:r.rows[0],message:'Votre demande est publiée. Les vendeurs peuvent maintenant vous proposer un produit correspondant.'});
-    }catch(e){console.error('Marketplace request create:',e.message);res.status(500).json({error:'Publication de votre demande impossible.'})}
+      await client.query('BEGIN');
+      let organizationName=organization,organizationSector=sector,approvalStatus='not_required',requiredApprovals=0;
+      if(organizationId){
+        const member=await client.query("SELECT m.role,o.name,o.sector FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.organization_id=$1 AND m.user_id=$2 FOR SHARE OF m",[organizationId,req.session.userId]);
+        if(!member.rowCount||!['owner','requester'].includes(member.rows[0].role)){await client.query('ROLLBACK');return res.status(403).json({error:'Seul le propriétaire ou un demandeur habilité peut publier une demande pour cette entreprise.'})}
+        organizationName=member.rows[0].name;
+        organizationSector=member.rows[0].sector||organizationSector;
+        const policy=await client.query('SELECT approval_threshold,required_approvals FROM klik_procurement_spend_policies WHERE organization_id=$1 AND currency=$2',[organizationId,currency]);
+        const threshold=policy.rowCount?Number(policy.rows[0].approval_threshold):-1;
+        const belowThreshold=budget!==null&&policy.rowCount&&budget<=threshold;
+        requiredApprovals=belowThreshold?0:(policy.rowCount?Number(policy.rows[0].required_approvals):1);
+        if(requiredApprovals<0||requiredApprovals>5)throw new Error('Invalid organization approval policy');
+        approvalStatus=requiredApprovals>0?'pending':'not_required';
+      }
+      const r=await client.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,image_data,image_gallery,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,buyer_kind,organization_name,business_sector,unit_label,needed_by,recurrence,delivery_mode,expires_at,organization_id,approval_status,required_approvals) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now()+interval '30 days',$22,$23,$24) RETURNING id,title,status,approval_status,required_approvals,created_at,expires_at",[req.session.userId,title,description,image||(images&&images[0])||null,JSON.stringify(images||(image?[image]:[])),category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location,buyerKind,organizationName||null,organizationSector||null,unit,neededBy||null,recurrence,deliveryMode,organizationId||null,approvalStatus,requiredApprovals]);
+      if(organizationId)await client.query("INSERT INTO klik_procurement_organization_audit(organization_id,actor_id,action,details) VALUES($1,$2,'procurement_request_created',$3::jsonb)",[organizationId,req.session.userId,JSON.stringify({request_id:r.rows[0].id,approval_status:approvalStatus,required_approvals:requiredApprovals,currency,budget_max:budget})]);
+      await client.query('COMMIT');
+      res.status(201).json({request:r.rows[0],message:approvalStatus==='pending'?'Votre demande est enregistrée dans l’espace entreprise et attend les approbations requises avant publication aux fournisseurs.':'Votre demande est publiée. Les vendeurs peuvent maintenant vous proposer un produit correspondant.'});
+    }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace request create:',e.message);res.status(500).json({error:'Publication de votre demande impossible.'})}finally{client.release()}
   });
   app.get('/api/marketplace/requests/mine',auth,async(req,res)=>{
     try{
@@ -118,9 +140,11 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     let notify=null,order=null;
     try{
       await client.query('BEGIN');
-      const result=await client.query("SELECT o.id,o.request_id,o.seller_id,o.listing_id,o.price,o.currency,o.delivery_fee,o.lead_time_days,o.minimum_quantity,o.available_quantity,o.valid_until,o.status AS offer_status,r.buyer_id,r.title AS request_title,r.quantity,r.unit_label,r.needed_by,r.delivery_mode,r.recurrence,r.location_label,r.region_label,r.country_code,r.country_name,r.status AS request_status,r.expires_at AS request_expires_at,l.title AS listing_title,l.category AS listing_category,l.item_condition AS listing_condition,l.status AS listing_status,l.availability,l.stock_quantity,l.deleted_at FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r,l",[req.params.offerId,req.params.requestId]);
-      if(!result.rowCount||result.rows[0].buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
+      const result=await client.query("SELECT o.id,o.request_id,o.seller_id,o.listing_id,o.price,o.currency,o.delivery_fee,o.lead_time_days,o.minimum_quantity,o.available_quantity,o.valid_until,o.status AS offer_status,r.buyer_id,r.organization_id,r.approval_status,r.title AS request_title,r.quantity,r.unit_label,r.needed_by,r.delivery_mode,r.recurrence,r.location_label,r.region_label,r.country_code,r.country_name,r.status AS request_status,r.expires_at AS request_expires_at,l.title AS listing_title,l.category AS listing_category,l.item_condition AS listing_condition,l.status AS listing_status,l.availability,l.stock_quantity,l.deleted_at FROM klik_marketplace_request_offers o JOIN klik_marketplace_requests r ON r.id=o.request_id JOIN klik_marketplace_listings l ON l.id=o.listing_id WHERE o.id=$1 AND o.request_id=$2 FOR UPDATE OF o,r,l",[req.params.offerId,req.params.requestId]);
+      if(!result.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
       const x=result.rows[0];
+      if(x.organization_id){const member=await client.query('SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',[x.organization_id,req.session.userId]);if(!member.rowCount||!['owner','requester'].includes(member.rows[0].role)){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}}else if(x.buyer_id!==req.session.userId){await client.query('ROLLBACK');return res.status(404).json({error:'Proposition introuvable.'})}
+      if(x.approval_status==='pending'||x.approval_status==='rejected'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande professionnelle doit obtenir toutes ses approbations avant toute acceptation fournisseur.'})}
       if(x.request_status!=='open'||new Date(x.request_expires_at)<=new Date()){await client.query('ROLLBACK');return res.status(409).json({error:'Cette demande est clôturée ou a expiré. Publiez une nouvelle demande si le besoin est toujours actuel.'})}
       if(x.offer_status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'Cette proposition a déjà reçu une réponse.'})}
       if(status==='accepted'){
@@ -1167,6 +1191,7 @@ async function migrateMarketplace(pool) {
 
   `);
   await migrateProcurementOrganizations(pool);
+  await migrateProcurementApprovals(pool);
 }
 
 async function expireMarketplaceReservations(pool) {
