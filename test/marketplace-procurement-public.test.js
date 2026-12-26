@@ -1,0 +1,48 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { slugBase } = require('../marketplace-procurement-public');
+
+test('public business slug is readable, normalized and bounded', () => {
+  assert.equal(slugBase('Épicerie du Marché'), 'epicerie-du-marche');
+  assert.equal(slugBase('  Atelier / Central  '), 'atelier-central');
+  assert.equal(slugBase('東京'), 'entreprise');
+  assert.ok(slugBase('x'.repeat(100)).length <= 48);
+});
+
+test('organization public profile migration is additive and keeps each public slug unique', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace-procurement-public'), 'utf8');
+  assert.match(source, /ADD COLUMN IF NOT EXISTS public_slug text/);
+  assert.match(source, /ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT true/);
+  assert.match(source, /CREATE UNIQUE INDEX IF NOT EXISTS klik_procurement_organizations_public_slug_idx/);
+  assert.doesNotMatch(source.slice(source.indexOf('async function migrateProcurementPublicProfiles'), source.indexOf('function registerProcurementPublicProfiles')), /DROP TABLE|TRUNCATE|DELETE FROM/);
+});
+
+test('public link management is owner-only and private link metadata is not cached', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace-procurement-public'), 'utf8');
+  assert.match(source, /function requireOwner/);
+  assert.match(source, /member\.rows\[0\]\.role !== 'owner'/);
+  assert.match(source, /public, max-age=60/);
+  assert.match(source, /private, no-store/);
+  assert.match(source, /SELECT name,sector,country_code FROM klik_procurement_organizations WHERE public_slug=\$1 AND public_profile_enabled=true/);
+  assert.doesNotMatch(source, /SELECT \* FROM klik_procurement_organizations/);
+});
+
+test('public business page renders safely and offers copy and native share actions', () => {
+  const html = fs.readFileSync(require.resolve('../public/business.html'), 'utf8');
+  assert.match(html, /api\/marketplace\/public-business/);
+  assert.match(html, /title\.textContent=business\.name/);
+  assert.match(html, /navigator\.clipboard\.writeText\(url\)/);
+  assert.match(html, /navigator\.share\(\{title:business\.name/);
+  assert.match(html, /espaces d’approvisionnement, les commandes et les informations des collaborateurs restent privés/);
+});
+
+test('Marketplace registers and runs the organization public profile migration', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace'), 'utf8');
+  assert.match(source, /registerProcurementPublicProfiles\(app, \{ pool, auth \}\)/);
+  assert.match(source, /await migrateProcurementPublicProfiles\(pool\)/);
+  const server = fs.readFileSync(require.resolve('../server'), 'utf8');
+  assert.match(server, /app\.get\('\/b\/:slug'/);
+});
