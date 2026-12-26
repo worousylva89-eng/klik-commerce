@@ -3,6 +3,7 @@ const { parseStockQuantity, isSafeTrackingUrl, isValidDateOnly, isCinetPayOrderE
 const { getCinetPayConfig, getCinetPayClient, CINETPAY_COUNTRY_CURRENCIES, hashNotifyToken, verifyNotifyTokenHash, isCinetPayPaymentUrl, makeMerchantTransactionId, splitBuyerName } = require('./cinetpay');
 const { registerProcurementOrganizations, migrateProcurementOrganizations } = require('./marketplace-procurement-org');
 const { registerProcurementApprovals, migrateProcurementApprovals } = require('./marketplace-procurement-approvals');
+const { registerProcurementSupplierDossier, migrateProcurementSupplierDossier } = require('./marketplace-procurement-suppliers');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -26,6 +27,8 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       res.status(500).json({ error: 'Vérification administrative impossible.' });
     }
   }
+
+  registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
 
   function cleanText(value, max) {
     return String(value ?? '').trim().slice(0, max);
@@ -1192,6 +1195,7 @@ async function migrateMarketplace(pool) {
   `);
   await migrateProcurementOrganizations(pool);
   await migrateProcurementApprovals(pool);
+  await migrateProcurementSupplierDossier(pool);
 }
 
 async function expireMarketplaceReservations(pool) {
