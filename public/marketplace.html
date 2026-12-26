@@ -979,7 +979,7 @@ function setupMarketplaceShell(){
   else if(name==='requests'){const heading=$('requestsPanel')?.querySelector('h2');if(heading)heading.textContent='Je recherche un produit ou un service';}
   if(name==='favorites'){view='favorites';loadFavorites()}
   if(name==='sell'&&currentUser)loadMine();
-  if(name==='account'&&currentUser){loadMarketplaceOrders();loadAdmin().catch(()=> $('adminPanel').classList.add('hidden'));}
+  if(name==='account'&&currentUser){loadMine();loadMarketplaceOrders();loadAdmin().catch(()=> $('adminPanel').classList.add('hidden'));}
   if(isRequests){loadRequestFeed();if(currentUser){loadMyRequests();loadProcurementOrganizations()}$('procurementOrgPanel').classList.toggle('hidden',!currentUser);$('requestForm').classList.toggle('hidden',!currentUser);$('requestLoginHint').classList.toggle('hidden',!!currentUser)}
   if(name==='browse'){view='all';loadPublic()}
   if(name==='account'&&!currentUser)say('Connectez-vous depuis « Vendre » pour accéder à vos ventes et achats.');
