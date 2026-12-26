@@ -51,9 +51,8 @@ function canTransitionProcurementOrder(role, currentStatus, nextStatus, delivery
   };
   const buyerTransitions = {
     awaiting_supplier_confirmation: ['cancelled'],
-    ready: deliveryMode !== 'delivery' ? ['completed'] : [],
-    delivered: ['completed'],
-    confirmed: [], preparing: [], shipped: [], completed: [], cancelled: [], rejected: []
+    ready: [], delivered: [], confirmed: [], preparing: [], shipped: [],
+    completed: [], cancelled: [], rejected: []
   };
   if (role !== 'buyer' && role !== 'seller') return false;
   const transitions = role === 'seller' ? sellerTransitions : buyerTransitions;
