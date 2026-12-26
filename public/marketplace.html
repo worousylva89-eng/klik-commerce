@@ -891,6 +891,7 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
  if(businessBuilderStep!==3)return;
  if(!currentUser){
   saveBusinessBuilderDraft();
+  setBusinessBuilderStep(1);
   $('businessBuilderAccountGate').classList.remove('hidden');
   say('Connectez-vous ou créez d’abord un compte KLIK pour enregistrer votre parcours.');
   $('sellerPanel')?.classList.remove('hidden');$('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'});$('identifier')?.focus();return;
