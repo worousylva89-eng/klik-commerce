@@ -99,7 +99,7 @@ test('professional purchase order receives a unique reference and is private to 
   assert.match(source,/purchase_order_number SET DEFAULT/);
   assert.match(source,/klik_marketplace_procurement_po_number_idx/);
   assert.match(source,/\/api\/marketplace\/procurement-orders\/:id\/document/);
-  assert.match(source,/p\.buyer_id=\$2 OR p\.seller_id=\$2/);
+  assert.match(source,/p\.organization_id IS NULL AND p\.buyer_id=\$2[\s\S]*?p\.seller_id=\$2/);
   assert.match(source,/Cache-Control','private, no-store/);
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'),'utf8');
   assert.match(html,/data-procurement-document/);
