@@ -38,6 +38,8 @@ test('supplier dossier endpoints keep documents private and require admin review
   const source = require('node:fs').readFileSync(require.resolve('../marketplace-procurement-suppliers'), 'utf8');
   assert.match(source, /app\.post\('\/api\/marketplace\/procurement-suppliers\/mine\/documents', auth, uploadLimiter/);
   assert.match(source, /app\.get\('\/api\/marketplace\/admin\/procurement-supplier-documents\/:id', auth, admin/);
+  assert.match(source, /app\.get\('\/api\/marketplace\/procurement-suppliers\/mine\/documents\/:id', auth/);
+  assert.match(source, /FOR UPDATE/);
   assert.match(source, /app\.patch\('\/api\/marketplace\/admin\/procurement-suppliers\/:id\/review', auth, admin/);
   assert.match(source, /status='verified'/);
   assert.match(source, /status='accepted'/);
