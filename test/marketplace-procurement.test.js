@@ -77,4 +77,15 @@ test('Marketplace UI exposes professional procurement order actions and currency
   assert.match(html,/ne convertit pas automatiquement les devises/i);
   assert.match(html,/Montant du devis/);
 });
-\n\ntest('procurement cancellation and rejection require an auditable reason', () => {\n  assert.equal(isValidProcurementDecisionNote('Stock indisponible'), true);\n  assert.equal(isValidProcurementDecisionNote('   motif valable   '), true);\n  assert.equal(isValidProcurementDecisionNote('non'), false);\n  assert.equal(isValidProcurementDecisionNote(''), false);\n  assert.equal(isValidProcurementDecisionNote('x'.repeat(501)), false);\n  const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');\n  assert.match(source,/isValidProcurementDecisionNote\\(note\\)/);\n  assert.match(source,/Motif : '\\+note\\.trim\\(\\)/);\n});\n
+
+
+test('procurement cancellation and rejection require an auditable reason', () => {
+  assert.equal(isValidProcurementDecisionNote('Stock indisponible'), true);
+  assert.equal(isValidProcurementDecisionNote('   motif valable   '), true);
+  assert.equal(isValidProcurementDecisionNote('non'), false);
+  assert.equal(isValidProcurementDecisionNote(''), false);
+  assert.equal(isValidProcurementDecisionNote('x'.repeat(501)), false);
+  const source = fs.readFileSync(require.resolve('../marketplace'),'utf8');
+  assert.match(source,/isValidProcurementDecisionNote\(note\)/);
+  assert.match(source,/Motif : '\\+note\\.trim\(\)/);
+});
