@@ -219,7 +219,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       supplierId=invoice.seller_id;
       await client.query("INSERT INTO klik_user_notifications(user_id,actor_id,kind,title,body,target_url) VALUES($1,$2,'marketplace_procurement_invoice_review','Mise à jour de votre facture',$3,'/marketplace')",[supplierId,req.session.userId,decision==='approved'?'Votre facture a été vérifiée et approuvée dans KLIK.':decision==='disputed'?'Votre facture fait l’objet d’une demande de vérification : '+note:decision==='void'?'Votre facture a été annulée par l’acheteur. Motif : '+note:'La facture a été marquée comme annulée.']);
       await client.query('COMMIT');
-      if(notifyUser)await notifyUser(supplierId,'KLIK · Facture mise à jour',decision==='approved'?'Votre facture a été approuvée.':decision==='disputed'?'Votre facture nécessite une correction : '+note:'La facture a été annulée.','/marketplace','klik-procurement-invoice-review-'+invoice.id);
+      if(notifyUser)await notifyUser(supplierId,'KLIK · Facture mise à jour',decision==='approved'?'Votre facture a été approuvée.':decision==='disputed'?'Votre facture nécessite une correction : '+note:decision==='void'?'Votre facture a été annulée par l’acheteur. Motif : '+note:'La facture a été annulée.','/marketplace','klik-procurement-invoice-review-'+invoice.id);
       res.json({invoice:updated.rows[0],message:decision==='approved'?'Facture approuvée. Aucun paiement n’a été effectué.':decision==='disputed'?'Écart signalé au fournisseur.':'Facture annulée.'});
     }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace procurement invoice review:',e.message);res.status(500).json({error:'Vérification de la facture impossible.'})}finally{client.release()}
   });
