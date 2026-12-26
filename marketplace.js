@@ -203,7 +203,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   app.patch('/api/marketplace/procurement-invoices/:id/review',auth,async(req,res)=>{
     const decision=String(req.body.status||''),note=cleanText(req.body.note,500);
     if(!['approved','disputed','void'].includes(decision))return res.status(400).json({error:'Décision de facture invalide.'});
-    if(decision==='disputed'&&!isValidProcurementDecisionNote(note))return res.status(400).json({error:'Ajoutez un motif précis pour signaler un écart.'});
+    if(['disputed','void'].includes(decision)&&!isValidProcurementDecisionNote(note))return res.status(400).json({error:decision==='void'?'Ajoutez un motif précis pour annuler cette facture.':'Ajoutez un motif précis pour signaler un écart.'});
     const client=await pool.connect();let supplierId=null;
     try{
       await client.query('BEGIN');
