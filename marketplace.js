@@ -148,9 +148,18 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace offer decision:',e.message);res.status(500).json({error:'Mise à jour de la proposition impossible.'})}finally{client.release()}
   });
 
+  app.get('/api/marketplace/procurement-orders/:id/document',auth,async(req,res)=>{
+    try{
+      const r=await pool.query("SELECT p.id,p.purchase_order_number,p.purchase_order_issued_at,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.delivery_location,p.region_label,p.destination_country_name,p.needed_by,p.status,p.supplier_confirmed_quantity,bu.display_name AS buyer_name,su.display_name AS supplier_name,req.buyer_kind,req.organization_name,req.business_sector FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id JOIN klik_marketplace_requests req ON req.id=p.request_id WHERE p.id=$1 AND (p.buyer_id=$2 OR p.seller_id=$2)",[req.params.id,req.session.userId]);
+      if(!r.rowCount)return res.status(404).json({error:'Bon de commande introuvable.'});
+      res.set('Cache-Control','private, no-store');
+      res.json({document:r.rows[0],terms:'Conditions de paiement et modalités finales à convenir directement entre les parties. Ce bon ne constitue pas une preuve de paiement.'});
+    }catch(e){console.error('Marketplace purchase order document:',e.message);res.status(500).json({error:'Génération du bon de commande impossible.'})}
+  });
+
   app.get('/api/marketplace/procurement-orders/mine',auth,async(req,res)=>{
     try{
-      const r=await pool.query("SELECT p.id,p.request_id,p.offer_id,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.recurrence,p.delivery_location,p.region_label,p.destination_country_code,p.destination_country_name,p.needed_by,p.status,p.supplier_note,p.supplier_confirmed_quantity,p.created_at,p.updated_at,COALESCE((SELECT jsonb_agg(jsonb_build_object('previous_status',ev.previous_status,'new_status',ev.new_status,'note',ev.note,'created_at',ev.created_at,'actor_name',au.display_name) ORDER BY ev.created_at ASC) FROM klik_marketplace_procurement_order_events ev LEFT JOIN klik_users au ON au.id=ev.actor_id WHERE ev.procurement_order_id=p.id),'[]'::jsonb) AS events,CASE WHEN p.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id WHERE p.buyer_id=$1 OR p.seller_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.session.userId]);
+      const r=await pool.query("SELECT p.id,p.purchase_order_number,p.purchase_order_issued_at,p.request_id,p.offer_id,p.title_snapshot,p.quantity,p.unit_label,p.total_amount,p.delivery_fee,p.currency,p.lead_time_days,p.delivery_mode,p.recurrence,p.delivery_location,p.region_label,p.destination_country_code,p.destination_country_name,p.needed_by,p.status,p.supplier_note,p.supplier_confirmed_quantity,p.created_at,p.updated_at,COALESCE((SELECT jsonb_agg(jsonb_build_object('previous_status',ev.previous_status,'new_status',ev.new_status,'note',ev.note,'created_at',ev.created_at,'actor_name',au.display_name) ORDER BY ev.created_at ASC) FROM klik_marketplace_procurement_order_events ev LEFT JOIN klik_users au ON au.id=ev.actor_id WHERE ev.procurement_order_id=p.id),'[]'::jsonb) AS events,CASE WHEN p.buyer_id=$1 THEN 'buyer' ELSE 'seller' END AS my_role,bu.display_name AS buyer_name,su.display_name AS seller_name FROM klik_marketplace_procurement_orders p JOIN klik_users bu ON bu.id=p.buyer_id JOIN klik_users su ON su.id=p.seller_id WHERE p.buyer_id=$1 OR p.seller_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.session.userId]);
       res.set('Cache-Control','private, no-store');res.json({orders:r.rows});
     }catch(e){console.error('Marketplace procurement orders:',e.message);res.status(500).json({error:'Chargement des commandes d’approvisionnement impossible.'})}
   });
@@ -955,6 +964,13 @@ async function migrateMarketplace(pool) {
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS destination_country_code char(2);
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS destination_country_name text NOT NULL DEFAULT '';
     ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS supplier_confirmed_quantity integer CHECK(supplier_confirmed_quantity IS NULL OR supplier_confirmed_quantity BETWEEN 1 AND 1000000);
+    CREATE SEQUENCE IF NOT EXISTS klik_marketplace_procurement_po_seq;
+    ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS purchase_order_number text;
+    ALTER TABLE klik_marketplace_procurement_orders ALTER COLUMN purchase_order_number SET DEFAULT ('KLIK-PO-' || to_char(now(),'YYYY') || '-' || lpad(nextval('klik_marketplace_procurement_po_seq')::text,6,'0'));
+    UPDATE klik_marketplace_procurement_orders SET purchase_order_number='KLIK-PO-' || to_char(created_at,'YYYY') || '-' || lpad(nextval('klik_marketplace_procurement_po_seq')::text,6,'0') WHERE purchase_order_number IS NULL;
+    ALTER TABLE klik_marketplace_procurement_orders ALTER COLUMN purchase_order_number SET NOT NULL;
+    ALTER TABLE klik_marketplace_procurement_orders ADD COLUMN IF NOT EXISTS purchase_order_issued_at timestamptz NOT NULL DEFAULT now();
+    CREATE UNIQUE INDEX IF NOT EXISTS klik_marketplace_procurement_po_number_idx ON klik_marketplace_procurement_orders(purchase_order_number);
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_orders_buyer_idx ON klik_marketplace_procurement_orders(buyer_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_orders_seller_idx ON klik_marketplace_procurement_orders(seller_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS klik_marketplace_procurement_orders_status_idx ON klik_marketplace_procurement_orders(status,updated_at DESC);
