@@ -205,3 +205,11 @@ test('buyer invoice cancellation requires a reason and remains audited', () => {
   assert.match(html,/data-invoice-review="void"/);
   assert.match(html,/Motif obligatoire pour annuler cette facture/);
 });
+
+test('receipt quality backfill runs only after the receipt table exists on first migration', () => {
+  const source = fs.readFileSync(require.resolve('../marketplace'), 'utf8');
+  const tablePosition = source.indexOf('CREATE TABLE IF NOT EXISTS klik_marketplace_procurement_receipts');
+  const backfillPosition = source.indexOf('UPDATE klik_marketplace_procurement_orders p SET receipt_quality_status=');
+  assert.ok(tablePosition >= 0, 'receipt table migration must exist');
+  assert.ok(backfillPosition > tablePosition, 'receipt quality backfill must follow receipt table creation');
+});
