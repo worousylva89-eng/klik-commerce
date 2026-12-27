@@ -181,3 +181,19 @@ test('public buyer signup returns to Marketplace without reopening the entrepren
   assert.match(app, /signupMode==='business',buyerSignup=signupMode==='buyer'/);
   assert.match(app, /const resume=new URLSearchParams\(location\.search\)\.get\('register'\)==='business';location\.replace\(resume\?'\/marketplace\?resumeBusinessBuilder=1':'\/marketplace'\)/);
 });
+
+test('enterprise and business spaces expose owner-only edit and guarded delete controls', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  const org = fs.readFileSync(require.resolve('../marketplace-procurement-org'), 'utf8');
+  assert.match(html, /data-procurement-org-action="edit"/);
+  assert.match(html, /data-procurement-org-action="delete"/);
+  assert.match(html, /async function editProcurementOrganization/);
+  assert.match(html, /async function deleteProcurementOrganization/);
+  assert.match(html, /Saisissez exactement/);
+  assert.match(html, /activity_type==='business'\?'Modifier mon business':'Modifier mon entreprise'/);
+  assert.match(org, /app\.put\('\/api\/marketplace\/procurement-organizations\/:id'/);
+  assert.match(org, /app\.delete\('\/api\/marketplace\/procurement-organizations\/:id'/);
+  assert.match(org, /Seul le propriétaire peut modifier cet espace/);
+  assert.match(org, /Seul le propriétaire peut supprimer cet espace/);
+  assert.match(org, /error\.code === '23503'/);
+});
