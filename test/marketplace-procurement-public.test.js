@@ -60,3 +60,13 @@ test('public business pages expose social preview metadata and use server-render
   assert.match(server, /escapeMeta/);
   assert.match(server, /Cache-Control','no-store/);
 });
+
+test('Marketplace verifies public page activation and only exposes the canonical API URL', () => {
+  const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
+  assert.match(html, /async function ensureProcurementPublicProfile/);
+  assert.match(html, /profile=await api\(endpoint\)/);
+  assert.match(html, /if\(!profile\.enabled\)throw Error/);
+  assert.match(html, /publicBusinessUrl=profile\.public_url/);
+  assert.match(html, /Activation du lien public KLIK/);
+  assert.doesNotMatch(html, /publicProfile\.public_url\|\|location\.origin/);
+});
