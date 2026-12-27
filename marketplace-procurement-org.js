@@ -88,7 +88,8 @@ async function migrateProcurementOrganizations(pool) {
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS activity_type text NOT NULL DEFAULT 'enterprise';
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_slug text;
-    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;\n    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;
+    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
   `);
 }
 
