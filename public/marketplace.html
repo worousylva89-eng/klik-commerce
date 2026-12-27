@@ -385,7 +385,7 @@ async function getShareableProcurementBusiness(orgId){
   if(!confirm('La page publique est désactivée. Voulez-vous la rendre visible pour partager cette entreprise ?'))return null;
   await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
  }
- const type=profile.activity_type||'enterprise';return {name:profile.name,type,url:location.origin+'/'+(type==='business'?'business':'entreprise')+'/'+encodeURIComponent(profile.slug)};
+ const type=profile.activity_type||'enterprise';return {name:profile.name,type,url:profile.public_url||location.origin+'/'+(type==='business'?'business':'entreprise')+'/'+encodeURIComponent(profile.slug)};
 }
 async function copyProcurementBusinessLink(orgId){
  const business=await getShareableProcurementBusiness(orgId);if(!business)return;
@@ -962,7 +962,7 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
   let publicBusinessUrl=null,publicBusinessName=org.name,publicActivityType=org.activity_type||document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
   try{
    const publicProfile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link');
-   if(publicProfile.slug&&publicProfile.enabled){publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);}
+   if(publicProfile.slug&&publicProfile.enabled){publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=publicProfile.public_url||location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);}
    else if(publicProfile.slug&&confirm('La page publique de '+org.name+' est désactivée. Voulez-vous l’activer pour partager votre entreprise ?')){
     await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
     publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);
