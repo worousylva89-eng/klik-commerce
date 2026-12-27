@@ -26,7 +26,8 @@ test('public link management is owner-only and private link metadata is not cach
   assert.match(source, /member\.rows\[0\]\.role !== 'owner'/);
   assert.match(source, /res\.set\('Cache-Control', 'no-store'\)/);
   assert.match(source, /private, no-store/);
-  assert.match(source, /SELECT name,sector,country_code FROM klik_procurement_organizations WHERE public_slug=\$1 AND public_profile_enabled=true/);
+  assert.match(source, /SELECT name,sector,country_code,activity_type,description FROM klik_procurement_organizations WHERE public_slug=\$1 AND public_profile_enabled=true/);
+  assert.match(source, /public_url: publicOrigin \? new URL\(publicPath, publicOrigin\)\.toString\(\) : null/);
   assert.doesNotMatch(source, /SELECT \* FROM klik_procurement_organizations/);
 });
 
@@ -54,6 +55,7 @@ test('public business pages expose social preview metadata and use server-render
   assert.match(html, /property="og:description" content="__BUSINESS_DESCRIPTION__"/);
   assert.match(html, /property="og:url" content="__BUSINESS_URL__"/);
   assert.match(server, /app\.get\('\/b\/:slug',async\(req,res\)=>/);
+  assert.match(server, /app\.get\('\/:activityType\(entreprise\|business\)\/:slug'/);
   assert.match(server, /public_profile_enabled=true/);
   assert.match(server, /escapeMeta/);
   assert.match(server, /Cache-Control','no-store/);
