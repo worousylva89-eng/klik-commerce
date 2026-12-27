@@ -168,6 +168,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 <nav class="market-nav" id="marketplaceNav" aria-label="Navigation Marketplace"><button type="button" class="active" data-market-tab="browse">⌂ Explorer</button><button type="button" data-market-tab="sell" class="nav-sell">＋ Vendre</button><button type="button" data-market-tab="requests">🔎 Demandes d’achat <span class="tab-count" id="requestTabCount" hidden></span></button><button type="button" data-market-tab="pme">🏢 Espace PME / Approvisionnement</button><button type="button" data-market-tab="account">▤ Mes ventes & achats</button><button type="button" data-market-tab="favorites">♡ Favoris</button></nav>
 <section id="businessBuilderPanel" class="panel section hidden" aria-labelledby="businessBuilderTitle">
  <div class="topline"><div><span class="pill">PARCOURS ENTREPRENEUR KLIK</span><h2 id="businessBuilderTitle">Choisissez votre parcours</h2><p class="muted">Une entreprise et un business ne suivent pas les mêmes démarches. Choisissez le parcours adapté à votre projet.</p><div class="business-goals" role="group" aria-label="Type de parcours"><label><input type="radio" name="businessActivityType" value="enterprise" checked> <span><b>Créer mon entreprise</b><br><small class="muted">Pour structurer une entreprise, avec raison sociale et informations professionnelles.</small></span></label><label><input type="radio" name="businessActivityType" value="business"> <span><b>Lancer mon business</b><br><small class="muted">Pour démarrer rapidement une activité, même sans immatriculation.</small></span></label></div></div><button type="button" class="secondary" id="closeBusinessBuilder">← Retour à Marketplace</button></div>
+ <section id="businessBuilderOwnedSpaces" class="notice" aria-live="polite"><h3>Mes entreprises et mes business</h3><p class="muted">Retrouvez ici vos espaces déjà créés, ouvrez leur page et copiez leur lien de partage.</p><div id="businessBuilderOwnedSpacesList"><p class="muted">Connectez-vous pour afficher vos espaces.</p></div></section>
  <div class="wizard-progress" aria-label="Étapes du parcours"><span class="active" data-business-progress="1"></span><span data-business-progress="2"></span><span data-business-progress="3"></span></div>
  <form id="businessBuilderForm">
   <div class="business-builder-step" data-business-step="1">
@@ -887,12 +888,24 @@ function renderBusinessBuilderSummary(){
  const goals=[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>({shop:'Boutique et catalogue',sales:'Développement des ventes',suppliers:'Recherche de fournisseurs',procurement:'Approvisionnement professionnel',team:'Collaborateurs et validations'}[el.value]));
  $('businessBuilderSummary').innerHTML='<b>'+esc(name)+'</b><br>'+esc(activityType==='business'?'Business':'Entreprise')+' · '+esc(sector)+' · '+esc(country)+'<br>'+esc(stage==='idea'?'Projet à démarrer':'Activité existante à développer')+(activityType==='enterprise'&&legal?'<br>Raison sociale : '+esc(legal):'')+(activityType==='business'?'<br><small>Une immatriculation n’est pas exigée pour lancer ce business sur KLIK.</small>':'')+(description?'<br>'+esc(description):'')+'<br><br><b>Vos priorités</b><ul>'+goals.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
 }
+async function loadBusinessBuilderOwnedSpaces(){
+ const root=$('businessBuilderOwnedSpacesList');if(!root)return;
+ if(!currentUser){root.innerHTML='<p class="muted">Connectez-vous à votre compte KLIK pour retrouver vos entreprises et business.</p>';return;}
+ root.innerHTML='<p class="muted">Recherche de vos espaces…</p>';
+ try{
+  const d=await api('/marketplace/procurement-organizations/mine');
+  procurementOrganizations=d.organizations||[];
+  if(!procurementOrganizations.length){root.innerHTML='<p class="muted">Aucun espace existant associé à ce compte pour le moment.</p>';return;}
+  root.innerHTML=procurementOrganizations.map(o=>'<article class="request-card"><div class="topline"><div><b>'+esc(o.name)+'</b><div class="muted">'+(o.activity_type==='business'?'Business':'Entreprise')+' · '+esc(o.sector||'Secteur non renseigné')+' · Rôle : '+esc(o.role)+'</div></div><span class="pill">'+(o.activity_type==='business'?'Mon business':'Mon entreprise')+'</span></div><div class="request-offer-actions">'+(o.role==='owner'?'<button type="button" data-procurement-org-action="open" data-org-id="'+esc(o.id)+'">Ouvrir mon '+(o.activity_type==='business'?'business':'entreprise')+'</button><button type="button" class="secondary" data-procurement-org-action="public-copy" data-org-id="'+esc(o.id)+'">Copier le lien</button><button type="button" class="secondary" data-procurement-org-action="public-share" data-org-id="'+esc(o.id)+'">Partager</button>':'<span class="muted">Espace partagé · accès : '+esc(o.role)+'</span>')+'</div></article>').join('');
+ }catch(error){root.innerHTML='<p class="muted">Impossible de charger vos espaces : '+esc(error.message)+'</p>';}
+}
 async function openBusinessBuilder(){
  const panel=$('businessBuilderPanel');if(!panel)return;
  ['browsePanel','listingsPanel','sellerPanel','accountPanel','requestsPanel','pmeJourneyPanel','marketplaceIntro','marketplaceNav'].forEach(id=>$(id)?.classList.add('hidden'));
  document.querySelectorAll('[data-market-tab]').forEach(tab=>tab.classList.remove('active'));
  panel.classList.remove('hidden');updateBusinessBuilderActivityType();$('businessBuilderResult').classList.add('hidden');$('businessBuilderForm').classList.remove('hidden');$('businessBuilderAccountGate').classList.add('hidden');
  $('businessBuilderWorkspaceChoice').classList.add('hidden');$('businessBuilderExistingWrap').classList.add('hidden');
+ await loadBusinessBuilderOwnedSpaces();
  if(currentUser){
   try{
    const d=await api('/marketplace/procurement-organizations/mine');procurementOrganizations=d.organizations||[];
