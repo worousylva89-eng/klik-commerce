@@ -28,7 +28,7 @@ test('enterprise operation routes are authenticated and membership scoped', () =
 
 test('finance entries are positive and currency-separated; documents are metadata-only', () => {
   const source = fs.readFileSync(require.resolve('../marketplace-enterprise-operations'), 'utf8');
-  assert.match(source, /amount\\s*>\\s*0/);
+  assert.match(source, /amount>0/);
   assert.match(source, /CURRENCIES = \/\^\[A-Z\]\{3\}\$\//);
   assert.match(source, /uploads_enabled: false/);
   assert.match(source, /Les écritures financières sont saisies manuellement/);
