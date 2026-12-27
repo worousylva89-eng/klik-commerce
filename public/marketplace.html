@@ -179,7 +179,8 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
    <div class="field"><label for="businessBuilderName" id="businessBuilderNameLabel">Nom de l’entreprise</label><input id="businessBuilderName" maxlength="120" minlength="2" required placeholder="Ex. Atelier Central"></div>
    <div class="field" id="businessBuilderLegalNameWrap"><label for="businessBuilderLegalName">Raison sociale (facultatif)</label><input id="businessBuilderLegalName" maxlength="160" placeholder="Nom légal, si déjà enregistré"></div>
    <div class="field"><label for="businessBuilderSector">Secteur d’activité</label><select id="businessBuilderSector" required><option value="">Choisir un secteur</option><option>Commerce et distribution</option><option>Alimentation et restauration</option><option>Agriculture et élevage</option><option>Mode et textile</option><option>Artisanat et fabrication</option><option>Construction et immobilier</option><option>Transport et logistique</option><option>Technologie et numérique</option><option>Services professionnels</option><option>Éducation et formation</option><option>Santé et bien-être</option><option>Autre activité</option></select></div>
-   <div class="field"><label for="businessBuilderCountry">Pays d’activité principal</label><select id="businessBuilderCountry" required><option value="BJ">Bénin</option><option value="TG">Togo</option><option value="CI">Côte d’Ivoire</option><option value="GH">Ghana</option><option value="NG">Nigeria</option><option value="SN">Sénégal</option><option value="FR">France</option><option value="MX">Mexique</option><option value="US">États-Unis</option></select></div>
+   <div class="field"><label for="businessBuilderDescription" id="businessBuilderDescriptionLabel">Présentez votre entreprise</label><textarea id="businessBuilderDescription" maxlength="1000" rows="3" placeholder="Décrivez votre activité, vos produits ou vos services."></textarea><small class="muted" id="businessBuilderDescriptionHint">Cette présentation pourra apparaître sur votre page publique.</small></div>
+  <div class="field"><label for="businessBuilderCountry">Pays d’activité principal</label><select id="businessBuilderCountry" required><option value="BJ">Bénin</option><option value="TG">Togo</option><option value="CI">Côte d’Ivoire</option><option value="GH">Ghana</option><option value="NG">Nigeria</option><option value="SN">Sénégal</option><option value="FR">France</option><option value="MX">Mexique</option><option value="US">États-Unis</option></select></div>
   </div>
   <div class="business-builder-step hidden" data-business-step="2">
    <h3 id="businessBuilderStepTwoTitle">2. Quels sont les objectifs de votre entreprise ?</h3>
@@ -834,7 +835,7 @@ function setBusinessBuilderStep(step){
 }
 function renderBusinessBuilderSummary(){
  const activityType=document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
- const name=$('businessBuilderName').value.trim(),legal=$('businessBuilderLegalName').value.trim();
+ const name=$('businessBuilderName').value.trim(),legal=$('businessBuilderLegalName').value.trim(),description=$('businessBuilderDescription').value.trim();
  const sector=$('businessBuilderSector').value,country=$('businessBuilderCountry').selectedOptions[0]?.textContent||'';
  const stage=$('businessBuilderStage').value;
  const useExisting=$('businessBuilderWorkspaceMode')?.value==='existing';
@@ -842,7 +843,7 @@ function renderBusinessBuilderSummary(){
  if(useExisting&&selectedOrg){$('businessBuilderSummary').innerHTML='<b>'+esc(selectedOrg.name)+'</b><br>Espace KLIK existant · Rôle : '+esc(selectedOrg.role)+'<br><br>Vous poursuivrez dans cet espace sans créer de doublon.';return;}
 
  const goals=[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>({shop:'Boutique et catalogue',sales:'Développement des ventes',suppliers:'Recherche de fournisseurs',procurement:'Approvisionnement professionnel',team:'Collaborateurs et validations'}[el.value]));
- $('businessBuilderSummary').innerHTML='<b>'+esc(name)+'</b><br>'+esc(activityType==='business'?'Business':'Entreprise')+' · '+esc(sector)+' · '+esc(country)+'<br>'+esc(stage==='idea'?'Projet à démarrer':'Activité existante à développer')+(activityType==='enterprise'&&legal?'<br>Raison sociale : '+esc(legal):'')+(activityType==='business'?'<br><small>Une immatriculation n’est pas exigée pour lancer ce business sur KLIK.</small>':'')+'<br><br><b>Vos priorités</b><ul>'+goals.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+ $('businessBuilderSummary').innerHTML='<b>'+esc(name)+'</b><br>'+esc(activityType==='business'?'Business':'Entreprise')+' · '+esc(sector)+' · '+esc(country)+'<br>'+esc(stage==='idea'?'Projet à démarrer':'Activité existante à développer')+(activityType==='enterprise'&&legal?'<br>Raison sociale : '+esc(legal):'')+(activityType==='business'?'<br><small>Une immatriculation n’est pas exigée pour lancer ce business sur KLIK.</small>':'')+(description?'<br>'+esc(description):'')+'<br><br><b>Vos priorités</b><ul>'+goals.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
 }
 async function openBusinessBuilder(){
  const panel=$('businessBuilderPanel');if(!panel)return;
@@ -874,6 +875,10 @@ function updateBusinessBuilderActivityType(){
  $('businessBuilderTitle').textContent=business?'Lancer mon business avec KLIK':'Créer mon entreprise avec KLIK';
  $('businessBuilderStepOneTitle').textContent=business?'1. Présentez votre business':'1. Présentez votre entreprise';
  $('businessBuilderNameLabel').textContent=business?'Nom du business':'Nom de l’entreprise';
+ $('businessBuilderDescriptionLabel').textContent=business?'Présentez votre business':'Présentez votre entreprise';
+ $('businessBuilderDescription').placeholder=business?'Que proposez-vous ? À qui s’adresse votre offre ?':'Décrivez votre entreprise, ses activités et ses services.';
+ $('businessBuilderDescription').required=business;
+ $('businessBuilderDescriptionHint').textContent=business?'Une courte présentation est nécessaire pour lancer votre business.':'Une présentation claire aidera les visiteurs à comprendre votre entreprise.';
  $('businessBuilderLegalNameWrap').classList.toggle('hidden',business);
  $('businessBuilderStepTwoTitle').textContent=business?'2. Comment souhaitez-vous démarrer ?':'2. Quels sont les objectifs de votre entreprise ?';
  $('businessBuilderStepThreeTitle').textContent=business?'3. Vérifiez avant de lancer votre business':'3. Vérifiez avant de créer votre entreprise';
@@ -890,7 +895,7 @@ function updateBusinessBuilderWorkspaceMode(){
 }
 $('businessBuilderWorkspaceMode')?.addEventListener('change',updateBusinessBuilderWorkspaceMode);
 function saveBusinessBuilderDraft(){
- try{sessionStorage.setItem('klik_business_builder_draft',JSON.stringify({stage:$('businessBuilderStage').value,name:$('businessBuilderName').value.trim(),legalName:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country:$('businessBuilderCountry').value,goals:[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value),activityType:document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise',workspaceMode:$('businessBuilderWorkspaceMode')?.value||'new',existingOrgId:$('businessBuilderExistingOrg')?.value||''}));return true}
+ try{sessionStorage.setItem('klik_business_builder_draft',JSON.stringify({stage:$('businessBuilderStage').value,name:$('businessBuilderName').value.trim(),legalName:$('businessBuilderLegalName').value.trim(),sector:$('businessBuilderSector').value,country:$('businessBuilderCountry').value,goals:[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value),activityType:document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise',description:$('businessBuilderDescription').value.trim(),workspaceMode:$('businessBuilderWorkspaceMode')?.value||'new',existingOrgId:$('businessBuilderExistingOrg')?.value||''}));return true}
  catch(error){console.warn('KLIK business draft could not be saved',error);return false}
 }
 async function restoreBusinessBuilderDraft(){
@@ -900,6 +905,7 @@ async function restoreBusinessBuilderDraft(){
  if(draft.activityType&&document.querySelector('input[name="businessActivityType"][value="'+draft.activityType+'"]'))document.querySelector('input[name="businessActivityType"][value="'+draft.activityType+'"]').checked=true;
  updateBusinessBuilderActivityType();
  if(draft.name)$('businessBuilderName').value=draft.name;
+ if(draft.description)$('businessBuilderDescription').value=draft.description;
  if(draft.legalName)$('businessBuilderLegalName').value=draft.legalName;
  if(draft.sector)$('businessBuilderSector').value=draft.sector;
  if(draft.country)$('businessBuilderCountry').value=draft.country;
@@ -946,7 +952,7 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
    orgRole=org.role;
   }else{
    const activityType=document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
-   const payload={name:$('businessBuilderName').value.trim(),legal_name:activityType==='enterprise'?$('businessBuilderLegalName').value.trim():'',sector:$('businessBuilderSector').value,country_code:$('businessBuilderCountry').value,activity_type:activityType};
+   const payload={name:$('businessBuilderName').value.trim(),legal_name:activityType==='enterprise'?$('businessBuilderLegalName').value.trim():'',sector:$('businessBuilderSector').value,country_code:$('businessBuilderCountry').value,activity_type:activityType,description:$('businessBuilderDescription').value.trim()};
    const created=await api('/marketplace/procurement-organizations',{method:'POST',body:JSON.stringify(payload)});
    org=created.organization;orgRole=created.role||'owner';
   }
