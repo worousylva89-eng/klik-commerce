@@ -189,7 +189,7 @@ test('enterprise and business spaces expose owner-only edit and guarded delete c
   assert.match(html, /data-procurement-org-action="delete"/);
   assert.match(html, /async function editProcurementOrganization/);
   assert.match(html, /async function deleteProcurementOrganization/);
-  assert.match(html, /Saisissez exactement/);
+  assert.match(html, /saisissez exactement/);
   assert.match(html, /activity_type==='business'\?'Modifier mon business':'Modifier mon entreprise'/);
   assert.match(org, /app\.put\('\/api\/marketplace\/procurement-organizations\/:id'/);
   assert.match(org, /app\.delete\('\/api\/marketplace\/procurement-organizations\/:id'/);
