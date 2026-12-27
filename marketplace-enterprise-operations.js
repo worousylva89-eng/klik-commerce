@@ -74,12 +74,11 @@ function registerEnterpriseOperations(app, { pool, auth }) {
     try {
       const memberRole = await role(req, res, req.params.id);
       if (!memberRole) return;
-      const [org, finance, clients, documents, commerce, procurement] = await Promise.all([
+      const [org, finance, clients, documents] = await Promise.all([
         pool.query('SELECT id,name,activity_type,sector,country_code,created_by FROM klik_procurement_organizations WHERE id=$1 AND deleted_at IS NULL', [req.params.id]),
         pool.query("SELECT currency,COALESCE(sum(amount) FILTER(WHERE entry_type='income'),0)::numeric(14,2) AS income,COALESCE(sum(amount) FILTER(WHERE entry_type='expense'),0)::numeric(14,2) AS expense,count(*)::int AS entries FROM klik_enterprise_finance_entries WHERE organization_id=$1 GROUP BY currency ORDER BY currency", [req.params.id]),
         pool.query('SELECT count(*)::int AS count FROM klik_enterprise_clients WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id]),
-        pool.query('SELECT count(*)::int AS count FROM klik_enterprise_documents WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id]),
-pool.query('SELECT count(*)::int AS count FROM klik_enterprise_clients WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id])
+        pool.query('SELECT count(*)::int AS count FROM klik_enterprise_documents WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id])
       ]);
       // Commerce is linked to the account that owns the enterprise; never aggregate another member's private account.
       const owner = await pool.query("SELECT created_by FROM klik_procurement_organizations WHERE id=$1", [req.params.id]);
