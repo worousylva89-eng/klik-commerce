@@ -143,6 +143,75 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
     } finally { client.release(); }
   });
 
+  app.put('/api/marketplace/procurement-organizations/:id', auth, async (req, res) => {
+    const name = String(req.body?.name || '').trim();
+    const legalName = String(req.body?.legal_name || '').trim();
+    const sector = String(req.body?.sector || '').trim();
+    const description = String(req.body?.description || '').trim();
+    if (!validOrganizationName(name) || legalName.length > 160 || sector.length > 100 || description.length > 1000) {
+      return res.status(400).json({ error: 'Nom, raison sociale, secteur ou description invalide.' });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const current = await client.query(
+        'SELECT o.activity_type,m.role FROM klik_procurement_organizations o JOIN klik_procurement_organization_members m ON m.organization_id=o.id WHERE o.id=$1 AND m.user_id=$2 FOR UPDATE OF o,m',
+        [req.params.id, req.session.userId]
+      );
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Espace introuvable ou accès non autorisé.' });
+      }
+      if (current.rows[0].role !== 'owner') {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'Seul le propriétaire peut modifier cet espace.' });
+      }
+      const updated = await client.query(
+        'UPDATE klik_procurement_organizations SET name=$1,legal_name=$2,sector=$3,description=$4,updated_at=now() WHERE id=$5 RETURNING id,name,legal_name,sector,country_code,activity_type,description',
+        [name, legalName || null, sector, description, req.params.id]
+      );
+      await client.query(
+        "INSERT INTO klik_procurement_organization_audit(organization_id,actor_id,action,details) VALUES($1,$2,'organization_updated',$3::jsonb)",
+        [req.params.id, req.session.userId, JSON.stringify({ name, activity_type: current.rows[0].activity_type })]
+      );
+      await client.query('COMMIT');
+      res.json({ organization: updated.rows[0] });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      console.error('KLIK procurement organization update:', error.message);
+      res.status(500).json({ error: 'Modification de l’espace impossible.' });
+    } finally { client.release(); }
+  });
+
+  app.delete('/api/marketplace/procurement-organizations/:id', auth, async (req, res) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const current = await client.query(
+        'SELECT o.activity_type,o.name,m.role FROM klik_procurement_organizations o JOIN klik_procurement_organization_members m ON m.organization_id=o.id WHERE o.id=$1 AND m.user_id=$2 FOR UPDATE OF o,m',
+        [req.params.id, req.session.userId]
+      );
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Espace introuvable ou accès non autorisé.' });
+      }
+      if (current.rows[0].role !== 'owner') {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'Seul le propriétaire peut supprimer cet espace.' });
+      }
+      await client.query('DELETE FROM klik_procurement_organizations WHERE id=$1', [req.params.id]);
+      await client.query('COMMIT');
+      res.json({ deleted: true, activity_type: current.rows[0].activity_type });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      if (error.code === '23503') {
+        return res.status(409).json({ error: 'Cet espace possède déjà des demandes ou des données professionnelles liées. Pour protéger cet historique, KLIK refuse sa suppression.' });
+      }
+      console.error('KLIK procurement organization delete:', error.message);
+      res.status(500).json({ error: 'Suppression de l’espace impossible.' });
+    } finally { client.release(); }
+  });
+
   app.get('/api/marketplace/procurement-organizations/mine', auth, async (req, res) => {
     try {
       const result = await pool.query(
