@@ -60,8 +60,11 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
         );
       }
       res.set('Cache-Control', 'private, no-store');
+      const publicOrigin = process.env.KLIK_PUBLIC_ORIGIN || (process.env.RENDER_EXTERNAL_HOSTNAME ? 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME : '');
+      const publicPath = '/' + (result.rows[0].activity_type === 'business' ? 'business' : 'entreprise') + '/' + encodeURIComponent(result.rows[0].public_slug);
       res.json({
         slug: result.rows[0].public_slug,
+        public_url: publicOrigin ? new URL(publicPath, publicOrigin).toString() : null,
         enabled: result.rows[0].public_profile_enabled,
         name: result.rows[0].name,
         activity_type: result.rows[0].activity_type
