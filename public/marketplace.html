@@ -407,6 +407,9 @@ async function openProcurementBusiness(orgId){
  else say('Votre espace est introuvable dans cette session. Actualisez la liste et réessayez.');
 }
 async function showProcurementOrganizationSettings(orgId){
+ if(typeof window.klikMarketplaceTab==='function')window.klikMarketplaceTab('pme-workspace');
+ const panel=$('procurementOrgPanel');if(panel)panel.classList.remove('hidden');
+ await loadProcurementOrganizations();
  const root=$('procurementOrgActions');if(!root)return;
  const org=procurementOrganizations.find(item=>item.id===orgId);if(!org||org.role!=='owner'){say('Seul le propriétaire peut modifier ces paramètres.');return;}
  root.innerHTML='<h4>Paramètres de '+esc(org.activity_type==='business'?'mon business':'mon entreprise')+' · '+esc(org.name)+'</h4><p class="muted">Choisissez ce que les visiteurs peuvent consulter. Votre espace de gestion reste privé.</p><p class="muted">Chargement de la visibilité publique…</p>';
@@ -414,7 +417,8 @@ async function showProcurementOrganizationSettings(orgId){
   const profile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link');
   const enabled=!!profile.enabled;
   root.innerHTML='<h4>Paramètres de '+esc(org.activity_type==='business'?'mon business':'mon entreprise')+' · '+esc(org.name)+'</h4><section class="request-card"><b>Page publique</b><p class="muted">Autorisez ou non les visiteurs à consulter la page publique de votre espace. Désactivée, votre page n’est pas visible publiquement ; votre espace et ses données privées restent accessibles selon les rôles.</p><p><span class="pill">'+(enabled?'Page publique activée':'Page publique désactivée')+'</span></p><button type="button" class="secondary" data-procurement-public-toggle="'+esc(orgId)+'" data-enabled="'+(!enabled)+'">'+(enabled?'Désactiver la page publique':'Autoriser la page publique')+'</button>'+(enabled&&profile.public_url?'<p class="muted">Lien public : <a href="'+esc(profile.public_url)+'" target="_blank" rel="noopener noreferrer">'+esc(profile.public_url)+'</a></p>':'')+'</section><p class="muted">Les autres autorisations (collaborateurs, validations et dépenses) sont gérées séparément selon les rôles de l’espace. KLIK n’active pas de permission supplémentaire sans action du propriétaire.</p>';
- }catch(error){root.innerHTML='<p class="muted">Impossible de charger les paramètres : '+esc(error.message)+'</p>';}
+ root.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(error){root.innerHTML='<p class="muted">Impossible de charger les paramètres : '+esc(error.message)+'</p>';root.scrollIntoView({behavior:'smooth',block:'center'});}
 }
 async function toggleProcurementPublicVisibility(orgId,enabled){
  const org=procurementOrganizations.find(item=>item.id===orgId);if(!org||org.role!=='owner')return;
