@@ -859,6 +859,7 @@ async function openBusinessBuilder(){
    }
   }catch(error){say('Impossible de vérifier vos espaces existants : '+error.message);}
  }
+ updateBusinessBuilderActivityType();
  updateBusinessBuilderWorkspaceMode();
  setBusinessBuilderStep(1);panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
