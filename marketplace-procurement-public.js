@@ -64,7 +64,6 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
         slug: result.rows[0].public_slug,
         enabled: result.rows[0].public_profile_enabled,
         name: result.rows[0].name,
-        activity_type: result.rows[0].activity_type,
         activity_type: result.rows[0].activity_type
       });
     } catch (error) {
