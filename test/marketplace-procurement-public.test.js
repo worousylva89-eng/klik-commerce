@@ -66,7 +66,7 @@ test('Marketplace verifies public page activation and only exposes the canonical
   assert.match(html, /async function ensureProcurementPublicProfile/);
   assert.match(html, /profile=await api\(endpoint\)/);
   assert.match(html, /if\(!profile\.enabled\)throw Error/);
-  assert.match(html, /publicBusinessUrl=profile\.public_url/);
+  assert.match(html, /publicBusinessUrl=publicProfile/);
   assert.match(html, /Activation du lien public KLIK/);
   assert.doesNotMatch(html, /publicProfile\.public_url\|\|location\.origin/);
 });
