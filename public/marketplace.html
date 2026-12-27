@@ -920,9 +920,11 @@ document.addEventListener('click',async event=>{
  if(tile){
   const id=tile.dataset.orgId,kind=tile.dataset.procurementDashboard,org=procurementOrganizations.find(o=>o.id===id);
   if(!org)return;
-  if(kind==='members'||kind==='permissions'){await showProcurementMembers(id);$('procurementOrgActions')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+  if(kind==='members'){await showProcurementMembers(id);$('procurementOrgActions')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+  if(kind==='permissions'){await showEnterprisePermissions(id);$('procurementOrgActions')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
   if(kind==='approvals'){await showProcurementApprovals(id);$('procurementPendingApprovals')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
-  if(kind==='settings'||kind==='public'){await showProcurementOrganizationSettings(id);return;}
+  if(kind==='settings'){await showEnterpriseSettings(id);return;}
+  if(kind==='public'){await showProcurementOrganizationSettings(id);return;}
   if(kind==='policy'){const action=document.querySelector('[data-procurement-org-action="policy"][data-org-id="'+CSS.escape(id)+'"]');action?.click();return;}
   if(kind==='overview'){await showEnterpriseWorkspace(id);return;}
   if(kind==='policy'){const action=document.querySelector('[data-procurement-org-action="policy"][data-org-id="'+CSS.escape(id)+'"]');action?.click();return;}
@@ -933,6 +935,10 @@ document.addEventListener('click',async event=>{
   if(kind==='orders'){window.klikMarketplaceTab?.('account');$('marketOrders')?.scrollIntoView({behavior:'smooth',block:'start'});say('Commandes et ventes : consultez les commandes du compte propriétaire.');return;}
   return;
  }
+ const back=event.target.closest('[data-enterprise-back]');if(back){await showEnterpriseWorkspace(back.dataset.enterpriseBack);return;}
+ const spendPolicy=event.target.closest('[data-enterprise-spend-policy]');if(spendPolicy){const action=document.querySelector('[data-procurement-org-action="policy"][data-org-id="'+CSS.escape(spendPolicy.dataset.enterpriseSpendPolicy)+'"]');if(action)action.click();else say('Les règles de dépenses ne sont pas disponibles pour ce rôle.');return;}
+ const editEnterprise=event.target.closest('[data-enterprise-edit]');if(editEnterprise){const action=document.querySelector('[data-procurement-org-action="edit"][data-org-id="'+CSS.escape(editEnterprise.dataset.enterpriseEdit)+'"]');if(action)action.click();return;}
+ const publicSettings=event.target.closest('[data-enterprise-public-settings]');if(publicSettings){await showProcurementOrganizationSettings(publicSettings.dataset.enterprisePublicSettings);return;}
  const financeAdd=event.target.closest('[data-enterprise-finance-add]');if(financeAdd){await addEnterpriseFinance(financeAdd.dataset.enterpriseFinanceAdd);return;}
  const clientAdd=event.target.closest('[data-enterprise-client-add]');if(clientAdd){await addEnterpriseClient(clientAdd.dataset.enterpriseClientAdd);return;}
  const clientArchive=event.target.closest('[data-enterprise-client-archive]');if(clientArchive){await archiveEnterpriseClient(clientArchive.dataset.orgId,clientArchive.dataset.enterpriseClientArchive);return;}
