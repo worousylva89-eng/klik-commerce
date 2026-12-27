@@ -378,14 +378,24 @@ async function startBusinessProcurement(org,canCreate){
  $('requestForm')?.scrollIntoView({behavior:'smooth',block:'start'});
  setTimeout(()=>{$('requestTitle')?.focus();say('Votre demande sera rattachée à '+org.name+'. Complétez le besoin, la quantité, le budget et le lieu avant publication.')},250);
 }
-async function getShareableProcurementBusiness(orgId){
- const profile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link');
- if(!profile.slug)throw Error('Lien public non disponible.');
+async function ensureProcurementPublicProfile(orgId,{askBeforeEnable=false,name='cet espace'}={}){
+ const endpoint='/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link';
+ let profile=await api(endpoint);
+ if(!profile.slug)throw Error('Le serveur n’a pas généré de lien public.');
  if(!profile.enabled){
-  if(!confirm('La page publique est désactivée. Voulez-vous la rendre visible pour partager cette entreprise ?'))return null;
-  await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
+  if(askBeforeEnable&&!confirm('La page publique de '+name+' est désactivée. Voulez-vous l’activer pour partager votre entreprise ?'))return null;
+  await api(endpoint,{method:'PATCH',body:JSON.stringify({enabled:true})});
+  profile=await api(endpoint);
  }
- const type=profile.activity_type||'enterprise';return {name:profile.name,type,url:profile.public_url||location.origin+'/'+(type==='business'?'business':'entreprise')+'/'+encodeURIComponent(profile.slug)};
+ if(!profile.enabled)throw Error('Le serveur confirme que la page publique est toujours désactivée. Réessayez depuis vos espaces.');
+ if(!profile.public_url)throw Error('Le lien public a été créé, mais son adresse officielle est indisponible. Contactez le support KLIK.');
+ return profile;
+}
+async function getShareableProcurementBusiness(orgId){
+ const profile=await ensureProcurementPublicProfile(orgId,{askBeforeEnable:true});
+ if(!profile)return null;
+ const type=profile.activity_type||'enterprise';
+ return {name:profile.name,type,url:profile.public_url};
 }
 async function copyProcurementBusinessLink(orgId){
  const business=await getShareableProcurementBusiness(orgId);if(!business)return;
@@ -963,13 +973,15 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
   orgRole=org.role||orgRole;
   let publicBusinessUrl=null,publicBusinessName=org.name,publicActivityType=org.activity_type||document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
   try{
-   const publicProfile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link');
-   if(publicProfile.slug&&publicProfile.enabled){publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=publicProfile.public_url||location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);}
-   else if(publicProfile.slug&&confirm('La page publique de '+org.name+' est désactivée. Voulez-vous l’activer pour partager votre entreprise ?')){
-    await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
-    publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=publicProfile.public_url||location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);
+   const publicProfile=await ensureProcurementPublicProfile(org.id,{askBeforeEnable:true,name:org.name});
+   if(publicProfile){
+    publicActivityType=publicProfile.activity_type||publicActivityType;
+    publicBusinessUrl=publicProfile.public_url;
    }
-  }catch(error){console.info('Lien public indisponible pour cet espace (droits propriétaire requis).',error.message);}
+  }catch(error){
+   console.error('Activation du lien public KLIK:',error);
+   window.alert('Votre espace a bien été créé, mais KLIK n’a pas pu activer son lien public : '+error.message+'. Vous pourrez réessayer depuis la liste de vos espaces.');
+  }
   $('businessBuilderForm').classList.add('hidden');
   const goals=[...document.querySelectorAll('input[name="businessGoal"]:checked')].map(el=>el.value);
   $('businessBuilderResult').classList.remove('hidden');
