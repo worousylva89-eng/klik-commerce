@@ -196,5 +196,7 @@ test('enterprise and business spaces expose owner-only edit and guarded delete c
   assert.match(org, /app\.delete\('\/api\/marketplace\/procurement-organizations\/:id'/);
   assert.match(org, /Seul le propriétaire peut modifier cet espace/);
   assert.match(org, /Seul le propriétaire peut supprimer cet espace/);
-  assert.match(org, /error\.code === '23503'/);
+  assert.match(org, /SET deleted_at=now\(\),public_profile_enabled=false/);
+  assert.match(org, /o\.deleted_at IS NULL/);
+  assert.match(org, /ADD COLUMN IF NOT EXISTS deleted_at timestamptz/);
 });
