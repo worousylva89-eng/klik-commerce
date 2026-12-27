@@ -55,7 +55,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
           [req.params.id, slug]
         );
         result = await pool.query(
-          'SELECT id,name,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
+          'SELECT id,name,activity_type,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
           [req.params.id]
         );
       }
@@ -63,7 +63,8 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
       res.json({
         slug: result.rows[0].public_slug,
         enabled: result.rows[0].public_profile_enabled,
-        name: result.rows[0].name
+        name: result.rows[0].name,
+        activity_type: result.rows[0].activity_type
       });
     } catch (error) {
       console.error('KLIK procurement public link:', error.message);
