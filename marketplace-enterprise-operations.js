@@ -96,7 +96,7 @@ function registerEnterpriseOperations(app, { pool, auth }) {
       res.set('Cache-Control', 'private, no-store');
       res.json({
         organization: org.rows[0], role: memberRole,
-        finance: finance.rows,
+        finance: memberRole === 'requester' ? [] : finance.rows,
         clients_count: clients.rows[0].count,
         documents_count: documents.rows[0].count,
         commerce: commerceStats,
