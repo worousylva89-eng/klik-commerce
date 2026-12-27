@@ -6,6 +6,7 @@ const { registerProcurementApprovals, migrateProcurementApprovals } = require('.
 const { registerProcurementSupplierDossier, migrateProcurementSupplierDossier } = require('./marketplace-procurement-suppliers');
 const { registerProcurementDisputes, migrateProcurementDisputes } = require('./marketplace-procurement-disputes');
 const { registerProcurementPublicProfiles, migrateProcurementPublicProfiles } = require('./marketplace-procurement-public');
+const { registerEnterpriseOperations, migrateEnterpriseOperations } = require('./marketplace-enterprise-operations');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -33,6 +34,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
 
   registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
   registerProcurementDisputes(app, { pool, auth, notifyUser });
+  registerEnterpriseOperations(app, { pool, auth });
 
   function cleanText(value, max) {
     return String(value ?? '').trim().slice(0, max);
@@ -1214,6 +1216,7 @@ async function migrateMarketplace(pool) {
   await migrateProcurementApprovals(pool);
   await migrateProcurementSupplierDossier(pool);
   await migrateProcurementDisputes(pool);
+  await migrateEnterpriseOperations(pool);
 }
 
 async function expireMarketplaceReservations(pool) {

@@ -6,6 +6,7 @@ on:
       - 'marketplace.js'
       - 'marketplace-validation.js'
       - 'marketplace-procurement-*.js'
+      - 'marketplace-enterprise-operations.js'
       - 'procurement-malware-scan.js'
       - 'docs/klik-pme-procurement-security.md'
       - 'cinetpay.js'
@@ -53,6 +54,7 @@ jobs:
           node --check marketplace-procurement-suppliers.js
           node --check marketplace-procurement-disputes.js
           node --check marketplace-procurement-public.js
+          node --check marketplace-enterprise-operations.js
           node --check procurement-malware-scan.js
           node --check cinetpay.js
           node --check server.js
@@ -232,7 +234,10 @@ jobs:
                 'klik_procurement_supplier_documents',
                 'klik_procurement_supplier_audit',
                 'klik_marketplace_procurement_invoice_disputes',
-                'klik_marketplace_procurement_invoice_dispute_messages'
+                'klik_marketplace_procurement_invoice_dispute_messages',
+                'klik_enterprise_finance_entries',
+                'klik_enterprise_clients',
+                'klik_enterprise_documents'
               ];
               const result = await pool.query(
                 'SELECT tablename FROM pg_tables WHERE schemaname = $1 AND tablename = ANY($2::text[])',
