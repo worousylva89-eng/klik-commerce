@@ -88,14 +88,14 @@ async function migrateProcurementOrganizations(pool) {
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS activity_type text NOT NULL DEFAULT 'enterprise';
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_slug text;
-    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;
+    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;\n    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
   `);
 }
 
 function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
   async function membership(req, res, organizationId, allowedRoles) {
     const result = await pool.query(
-      'SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2',
+      'SELECT m.role FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.organization_id=$1 AND m.user_id=$2 AND o.deleted_at IS NULL',
       [organizationId, req.session.userId]
     );
     if (!result.rowCount) {
@@ -155,7 +155,7 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
     try {
       await client.query('BEGIN');
       const current = await client.query(
-        'SELECT o.activity_type,m.role FROM klik_procurement_organizations o JOIN klik_procurement_organization_members m ON m.organization_id=o.id WHERE o.id=$1 AND m.user_id=$2 FOR UPDATE OF o,m',
+        'SELECT o.activity_type,m.role FROM klik_procurement_organizations o JOIN klik_procurement_organization_members m ON m.organization_id=o.id WHERE o.id=$1 AND m.user_id=$2 AND o.deleted_at IS NULL FOR UPDATE OF o,m',
         [req.params.id, req.session.userId]
       );
       if (!current.rowCount) {
@@ -199,7 +199,7 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'Seul le propriétaire peut supprimer cet espace.' });
       }
-      await client.query('DELETE FROM klik_procurement_organizations WHERE id=$1', [req.params.id]);
+      await client.query('UPDATE klik_procurement_organizations SET deleted_at=now(),public_profile_enabled=false,updated_at=now() WHERE id=$1', [req.params.id]);
       await client.query('COMMIT');
       res.json({ deleted: true, activity_type: current.rows[0].activity_type });
     } catch (error) {
@@ -215,7 +215,7 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
   app.get('/api/marketplace/procurement-organizations/mine', auth, async (req, res) => {
     try {
       const result = await pool.query(
-        'SELECT o.id,o.name,o.legal_name,o.sector,o.country_code,o.activity_type,o.description,m.role,m.joined_at FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.user_id=$1 ORDER BY o.name',
+        'SELECT o.id,o.name,o.legal_name,o.sector,o.country_code,o.activity_type,o.description,m.role,m.joined_at FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.user_id=$1 AND o.deleted_at IS NULL ORDER BY o.name',
         [req.session.userId]
       );
       res.set('Cache-Control', 'private, no-store');
