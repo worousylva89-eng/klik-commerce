@@ -965,7 +965,7 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
    if(publicProfile.slug&&publicProfile.enabled){publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=publicProfile.public_url||location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);}
    else if(publicProfile.slug&&confirm('La page publique de '+org.name+' est désactivée. Voulez-vous l’activer pour partager votre entreprise ?')){
     await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
-    publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);
+    publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=publicProfile.public_url||location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);
    }
   }catch(error){console.info('Lien public indisponible pour cet espace (droits propriétaire requis).',error.message);}
   $('businessBuilderForm').classList.add('hidden');
