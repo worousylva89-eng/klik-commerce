@@ -27,6 +27,7 @@ async function migrateProcurementOrganizations(pool) {
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       name text NOT NULL CHECK(length(name) BETWEEN 2 AND 120),
       activity_type text NOT NULL DEFAULT 'enterprise' CHECK(activity_type IN ('enterprise','business')),
+      description text NOT NULL DEFAULT '' CHECK(length(description)<=1000),
       legal_name text CHECK(legal_name IS NULL OR length(legal_name)<=160),
       sector text NOT NULL DEFAULT '' CHECK(length(sector)<=100),
       country_code char(2) NOT NULL CHECK(country_code ~ '^[A-Z]{2}$'),
@@ -85,6 +86,7 @@ async function migrateProcurementOrganizations(pool) {
     CREATE INDEX IF NOT EXISTS klik_procurement_org_audit_idx
       ON klik_procurement_organization_audit(organization_id,created_at DESC);
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS activity_type text NOT NULL DEFAULT 'enterprise';
+    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_slug text;
     ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;
   `);
@@ -112,16 +114,17 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
     const activityType = String(req.body?.activity_type || 'enterprise');
     const legalName = String(req.body?.legal_name || '').trim();
     const sector = String(req.body?.sector || '').trim();
+    const description = String(req.body?.description || '').trim();
     const country = String(req.body?.country_code || '').trim().toUpperCase();
-    if (!validOrganizationName(name) || !['enterprise','business'].includes(activityType) || legalName.length > 160 || sector.length > 100 || !/^[A-Z]{2}$/.test(country)) {
+    if (!validOrganizationName(name) || !['enterprise','business'].includes(activityType) || legalName.length > 160 || sector.length > 100 || description.length > 1000 || !/^[A-Z]{2}$/.test(country)) {
       return res.status(400).json({ error: 'Indiquez un nom (2 à 120 caractères), un secteur facultatif et un code pays valide.' });
     }
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const org = await client.query(
-        'INSERT INTO klik_procurement_organizations(name,legal_name,sector,country_code,created_by,activity_type) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,name,legal_name,sector,country_code,activity_type,created_at',
-        [name, legalName || null, sector, country, req.session.userId, activityType]
+        'INSERT INTO klik_procurement_organizations(name,legal_name,sector,country_code,created_by,activity_type,description) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,name,legal_name,sector,country_code,activity_type,description,created_at',
+        [name, legalName || null, sector, country, req.session.userId, activityType, description]
       );
       await client.query(
         "INSERT INTO klik_procurement_organization_members(organization_id,user_id,role) VALUES($1,$2,'owner')",
@@ -143,7 +146,7 @@ function registerProcurementOrganizations(app, { pool, auth, notifyUser }) {
   app.get('/api/marketplace/procurement-organizations/mine', auth, async (req, res) => {
     try {
       const result = await pool.query(
-        'SELECT o.id,o.name,o.legal_name,o.sector,o.country_code,o.activity_type,m.role,m.joined_at FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.user_id=$1 ORDER BY o.name',
+        'SELECT o.id,o.name,o.legal_name,o.sector,o.country_code,o.activity_type,o.description,m.role,m.joined_at FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.user_id=$1 ORDER BY o.name',
         [req.session.userId]
       );
       res.set('Cache-Control', 'private, no-store');
