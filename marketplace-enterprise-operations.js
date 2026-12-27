@@ -79,8 +79,7 @@ function registerEnterpriseOperations(app, { pool, auth }) {
         pool.query("SELECT currency,COALESCE(sum(amount) FILTER(WHERE entry_type='income'),0)::numeric(14,2) AS income,COALESCE(sum(amount) FILTER(WHERE entry_type='expense'),0)::numeric(14,2) AS expense,count(*)::int AS entries FROM klik_enterprise_finance_entries WHERE organization_id=$1 GROUP BY currency ORDER BY currency", [req.params.id]),
         pool.query('SELECT count(*)::int AS count FROM klik_enterprise_clients WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id]),
         pool.query('SELECT count(*)::int AS count FROM klik_enterprise_documents WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id]),
-        pool.query("SELECT (SELECT count(*)::int FROM klik_marketplace_listings l WHERE l.owner_id=$2 AND l.deleted_at IS NULL) AS listings,(SELECT count(*)::int FROM klik_marketplace_orders o WHERE o.seller_id=$2) AS orders,(SELECT count(*)::int FROM klik_marketplace_orders o WHERE o.seller_id=$2 AND o.status='completed') AS completed_orders", [req.params.id, null]).catch(() => ({ rows: [{ listings: 0, orders: 0, completed_orders: 0 }] })),
-        pool.query("SELECT count(*)::int AS count FROM klik_marketplace_procurement_orders WHERE buyer_id=$2", [req.params.id, null]).catch(() => ({ rows: [{ count: 0 }] }))
+pool.query('SELECT count(*)::int AS count FROM klik_enterprise_clients WHERE organization_id=$1 AND archived_at IS NULL', [req.params.id])
       ]);
       // Commerce is linked to the account that owns the enterprise; never aggregate another member's private account.
       const owner = await pool.query("SELECT created_by FROM klik_procurement_organizations WHERE id=$1", [req.params.id]);
