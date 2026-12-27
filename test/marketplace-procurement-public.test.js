@@ -70,3 +70,13 @@ test('Marketplace verifies public page activation and only exposes the canonical
   assert.match(html, /Activation du lien public KLIK/);
   assert.doesNotMatch(html, /publicProfile\.public_url\|\|location\.origin/);
 });
+
+test('archived enterprise and business pages cannot be opened or managed publicly', () => {
+  const org = fs.readFileSync(require.resolve('../marketplace-procurement-org'), 'utf8');
+  const pub = fs.readFileSync(require.resolve('../marketplace-procurement-public'), 'utf8');
+  assert.match(org, /ADD COLUMN IF NOT EXISTS deleted_at timestamptz/);
+  assert.match(org, /o\.deleted_at IS NULL/);
+  assert.match(org, /SET deleted_at=now\(\),public_profile_enabled=false/);
+  assert.match(pub, /o\.deleted_at IS NULL/);
+  assert.match(pub, /deleted_at IS NULL/);
+});
