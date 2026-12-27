@@ -396,7 +396,7 @@ async function copyProcurementBusinessLink(orgId){
 async function shareProcurementBusiness(orgId){
  const business=await getShareableProcurementBusiness(orgId);if(!business)return;
  try{
-  if(navigator.share){await navigator.share({title:business.name,text:'Découvrez cette entreprise sur KLIK',text:business.type==='business'?'Découvrez mon business sur KLIK':'Découvrez mon entreprise sur KLIK',url:business.url});say('Lien de l’entreprise prêt à être partagé.');}
+  if(navigator.share){await navigator.share({title:business.name,text:business.type==='business'?'Découvrez mon business sur KLIK':'Découvrez mon entreprise sur KLIK',url:business.url});say('Lien de l’entreprise prêt à être partagé.');}
   else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(business.url);say('Lien public copié. Collez-le sur Facebook, Instagram, TikTok, WhatsApp ou ailleurs.');}
   else window.prompt('Copiez le lien public de '+business.name+' :',business.url);
  }catch(error){if(error?.name!=='AbortError')window.prompt('Copiez le lien public de '+business.name+' :',business.url)}
@@ -950,10 +950,10 @@ $('businessBuilderForm')?.addEventListener('submit',async event=>{
   let publicBusinessUrl=null,publicBusinessName=org.name,publicActivityType=org.activity_type||document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
   try{
    const publicProfile=await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link');
-   if(publicProfile.slug&&publicProfile.enabled)publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);
+   if(publicProfile.slug&&publicProfile.enabled){publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);}
    else if(publicProfile.slug&&confirm('La page publique de '+org.name+' est désactivée. Voulez-vous l’activer pour partager votre entreprise ?')){
     await api('/marketplace/procurement-organizations/'+encodeURIComponent(org.id)+'/public-link',{method:'PATCH',body:JSON.stringify({enabled:true})});
-    publicBusinessUrl=location.origin+'/b/'+encodeURIComponent(publicProfile.slug);
+    publicActivityType=publicProfile.activity_type||publicActivityType;publicBusinessUrl=location.origin+'/'+(publicActivityType==='business'?'business':'entreprise')+'/'+encodeURIComponent(publicProfile.slug);
    }
   }catch(error){console.info('Lien public indisponible pour cet espace (droits propriétaire requis).',error.message);}
   $('businessBuilderForm').classList.add('hidden');
