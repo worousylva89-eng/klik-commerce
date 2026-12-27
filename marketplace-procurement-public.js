@@ -95,7 +95,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       const slug = String(req.params.slug || '').slice(0, 80);
       const result = await pool.query(
-        'SELECT name,sector,country_code,activity_type FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
+        'SELECT name,sector,country_code,activity_type,description FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
         [slug]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Cette page d’entreprise n’est pas disponible." });
