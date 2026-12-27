@@ -47,7 +47,8 @@ p{line-height:1.65;color:#625b70}.meta{display:flex;gap:9px;flex-wrap:wrap;margi
   if(!response.ok||!data.business)throw new Error(data.error||'Cette page d’entreprise n’est pas disponible.');
   const business=data.business;
   const title=document.createElement('h1');title.textContent=business.name;
-  const intro=document.createElement('p');intro.textContent='Découvrez cette entreprise et retrouvez sa présentation professionnelle sur KLIK.';
+  const intro=document.createElement('p');const isBusiness=business.activity_type==='business';
+  intro.textContent=isBusiness?'Découvrez ce business et son activité sur KLIK.':'Découvrez cette entreprise et retrouvez sa présentation professionnelle sur KLIK.';
   const meta=document.createElement('div');meta.className='meta';
   if(business.sector){const sector=document.createElement('span');sector.className='tag';sector.textContent=business.sector;meta.append(sector)}
   if(business.country_code){const country=document.createElement('span');country.className='tag';country.textContent='Pays : '+business.country_code;meta.append(country)}
@@ -66,8 +67,13 @@ p{line-height:1.65;color:#625b70}.meta{display:flex;gap:9px;flex-wrap:wrap;margi
   actions.append(copy,share,marketplace);
   const note=document.createElement('div');note.className='notice';note.textContent='Cette page est publique. Toute personne disposant du lien peut consulter les informations de présentation affichées ici. Les espaces d’approvisionnement, les commandes et les informations des collaborateurs restent privés.';
   root.replaceChildren();
-  const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent='PRÉSENTATION PROFESSIONNELLE';
+  const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent=isBusiness?'BUSINESS SUR KLIK':'ENTREPRISE SUR KLIK';
   root.append(eyebrow,title,intro,meta,actions,note);
+  const buyerGate=document.createElement('section');buyerGate.className='notice';
+  const gateTitle=document.createElement('strong');gateTitle.textContent='Vous souhaitez découvrir davantage de boutiques, produits et services sur KLIK ?';
+  const gateText=document.createElement('p');gateText.textContent='Créez gratuitement votre compte acheteur pour accéder à plus de fonctionnalités dans l’application KLIK.';
+  const gateLink=document.createElement('a');gateLink.className='cta';gateLink.href='/?register=buyer&return=%2Fmarketplace';gateLink.textContent='Créer mon compte acheteur';
+  buyerGate.append(gateTitle,gateText,gateLink);root.append(buyerGate);
   document.title=business.name+' · KLIK';
  }catch(error){
   root.replaceChildren();
