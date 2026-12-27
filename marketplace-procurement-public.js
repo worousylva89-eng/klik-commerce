@@ -9,7 +9,7 @@ function slugBase(value) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48) || 'entreprise';
+    .slice(0, 48) || 'activite';
 }
 
 async function migrateProcurementPublicProfiles(pool) {
@@ -44,7 +44,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       if (!await requireOwner(req, res)) return;
       let result = await pool.query(
-        'SELECT id,name,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
+        'SELECT id,name,activity_type,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
         [req.params.id]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Espace entreprise introuvable." });
@@ -94,7 +94,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       const slug = String(req.params.slug || '').slice(0, 80);
       const result = await pool.query(
-        'SELECT name,sector,country_code FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
+        'SELECT name,sector,country_code,activity_type FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
         [slug]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Cette page d’entreprise n’est pas disponible." });
