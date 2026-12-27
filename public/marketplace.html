@@ -868,6 +868,8 @@ function updateBusinessBuilderActivityType(){
  const type=document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
  const business=type==='business';
  const matching=procurementOrganizations.filter(org=>(org.activity_type||'enterprise')===type);
+ document.querySelectorAll('input[name="businessGoal"]').forEach(input=>{const advanced=business&&['procurement','team'].includes(input.value);input.closest('label')?.classList.toggle('hidden',advanced);if(advanced)input.checked=false;});
+ const stageExisting=$('businessBuilderStage')?.querySelector('option[value="existing"]');if(stageExisting)stageExisting.textContent=business?'J’ai déjà un business et je veux le développer':'J’ai déjà une entreprise et je veux la développer';
  if($('businessBuilderWorkspaceMode')?.value==='existing'&&!matching.some(org=>org.id===$('businessBuilderExistingOrg')?.value))$('businessBuilderWorkspaceMode').value='create';
  if($('businessBuilderExistingOrg'))$('businessBuilderExistingOrg').innerHTML=matching.map(org=>'<option value="'+esc(org.id)+'">'+esc(org.name)+' · '+esc(org.role)+'</option>').join('');
  if(!matching.length&&$('businessBuilderWorkspaceMode'))$('businessBuilderWorkspaceMode').value='create';
