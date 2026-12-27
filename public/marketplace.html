@@ -497,6 +497,75 @@ async function showProcurementMembers(orgId){
  }catch(e){root.textContent=e.message}
 }
 
+async function showEnterpriseWorkspace(orgId){
+ const root=$('procurementOrgActions');if(!root)return;root.innerHTML='<p class="muted">Chargement du tableau de bord…</p>';
+ try{
+  const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/workspace');
+  const rows=(d.finance||[]).map(x=>'<div class="mine-row"><b>'+esc(x.currency)+'</b> · Recettes : '+money(x.income,x.currency)+' · Dépenses : '+money(x.expense,x.currency)+' · Solde calculé : '+money(Number(x.income)-Number(x.expense),x.currency)+'</div>').join('')||'<p class="muted">Aucune écriture financière enregistrée.</p>';
+  root.innerHTML='<h4>Tableau de bord · '+esc(d.organization.name)+'</h4><div class="pme-dashboard-grid"><div class="pme-dashboard-tile"><b>'+Number(d.commerce.listings||0)+'</b><small>Annonces du propriétaire</small></div><div class="pme-dashboard-tile"><b>'+Number(d.commerce.orders||0)+'</b><small>Commandes reçues</small></div><div class="pme-dashboard-tile"><b>'+Number(d.commerce.completed_orders||0)+'</b><small>Commandes terminées</small></div><div class="pme-dashboard-tile"><b>'+Number(d.clients_count||0)+'</b><small>Clients enregistrés</small></div><div class="pme-dashboard-tile"><b>'+Number(d.documents_count||0)+'</b><small>Documents répertoriés</small></div><div class="pme-dashboard-tile"><b>'+Number(d.procurement_orders_count||0)+'</b><small>Achats professionnels</small></div></div><h4>Situation financière par devise</h4>'+rows+'<p class="muted">'+esc(d.finance_note||'')+'</p><p class="muted">Les données commerciales proviennent du compte propriétaire de cet espace. Les collaborateurs ne voient pas automatiquement les ventes de leurs comptes personnels.</p>';
+  root.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
+}
+async function showEnterpriseFinance(orgId){
+ const root=$('procurementOrgActions');if(!root)return;root.innerHTML='<p class="muted">Chargement du journal financier…</p>';
+ try{
+  const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/finance');
+  const org=procurementOrganizations.find(x=>x.id===orgId);
+  root.innerHTML='<h4>Finances · Journal de '+esc(org?.name||'l’entreprise')+'</h4><p class="muted">Saisissez les recettes et dépenses réellement constatées. Les montants sont séparés par devise et ne sont pas des soldes bancaires.</p>'+(org?.role==='owner'?'<button type="button" class="secondary" data-enterprise-finance-add="'+esc(orgId)+'">＋ Enregistrer une recette ou une dépense</button>':'')+((d.entries||[]).map(x=>'<div class="mine-row"><b>'+(x.entry_type==='income'?'Recette':'Dépense')+' · '+esc(x.category)+'</b><br>'+money(x.amount,x.currency)+' · '+esc(x.entry_date)+'<br><small>'+esc(x.description||'')+'</small></div>').join('')||'<p class="muted">Aucune opération enregistrée.</p>');
+  root.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
+}
+async function addEnterpriseFinance(orgId){
+ const type=prompt('Type d’opération : saisissez recette ou dépense');if(type===null)return;
+ const entry_type=type.trim().toLowerCase()==='recette'?'income':type.trim().toLowerCase()==='dépense'||type.trim().toLowerCase()==='depense'?'expense':'';
+ if(!entry_type){say('Saisissez exactement recette ou dépense.');return;}
+ const category=prompt('Catégorie (ex. vente, transport, loyer) :');if(category===null)return;
+ const amount=prompt('Montant (nombre uniquement) :');if(amount===null)return;
+ const currency=(prompt('Devise (XOF, EUR, USD…) :','XOF')||'').trim().toUpperCase();if(!currency)return;
+ const description=prompt('Description (facultatif) :','')||'';
+ const entry_date=prompt('Date au format AAAA-MM-JJ :',new Date().toISOString().slice(0,10));if(!entry_date)return;
+ try{await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/finance',{method:'POST',body:JSON.stringify({entry_type,category,amount:Number(amount),currency,description,entry_date})});say('Opération enregistrée.');await showEnterpriseFinance(orgId);}
+ catch(e){say(e.message||'Enregistrement impossible.')}
+}
+async function showEnterpriseClients(orgId){
+ const root=$('procurementOrgActions');if(!root)return;root.innerHTML='<p class="muted">Chargement des clients…</p>';
+ try{
+  const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/clients'),org=procurementOrganizations.find(x=>x.id===orgId);
+  root.innerHTML='<h4>Répertoire clients · '+esc(org?.name||'')+'</h4>'+(org&&['owner','requester'].includes(org.role)?'<button type="button" class="secondary" data-enterprise-client-add="'+esc(orgId)+'">＋ Ajouter un client</button>':'')+((d.clients||[]).map(x=>'<div class="mine-row"><b>'+esc(x.name)+'</b>'+(x.company?' · '+esc(x.company):'')+'<br><small>'+esc(x.email||'')+' · '+esc(x.phone||'')+'</small>'+(x.notes?'<p>'+esc(x.notes)+'</p>':'')+(org?.role==='owner'?'<button type="button" class="danger" data-enterprise-client-archive="'+esc(x.id)+'" data-org-id="'+esc(orgId)+'">Archiver</button>':'')+'</div>').join('')||'<p class="muted">Aucun client enregistré.</p>');
+  root.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
+}
+async function addEnterpriseClient(orgId){
+ const name=prompt('Nom du client :');if(name===null)return;
+ const company=prompt('Entreprise du client (facultatif) :','')||'',email=prompt('Adresse e-mail (facultatif) :','')||'',phone=prompt('Téléphone (facultatif) :','')||'',notes=prompt('Notes (facultatif) :','')||'';
+ try{await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/clients',{method:'POST',body:JSON.stringify({name,company,email,phone,notes})});say('Client ajouté.');await showEnterpriseClients(orgId);}
+ catch(e){say(e.message||'Ajout impossible.')}
+}
+async function archiveEnterpriseClient(orgId,clientId){
+ if(!confirm('Archiver ce client ? Son historique sera conservé.'))return;
+ try{await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/clients/'+encodeURIComponent(clientId),{method:'DELETE',body:'{}'});say('Client archivé.');await showEnterpriseClients(orgId);}
+ catch(e){say(e.message||'Archivage impossible.')}
+}
+async function showEnterpriseDocuments(orgId){
+ const root=$('procurementOrgActions');if(!root)return;root.innerHTML='<p class="muted">Chargement du registre documentaire…</p>';
+ try{
+  const d=await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/documents'),org=procurementOrganizations.find(x=>x.id===orgId);
+  root.innerHTML='<h4>Documents · '+esc(org?.name||'')+'</h4><p class="muted">'+esc(d.notice||'Registre documentaire privé.')+'</p>'+(org?.role==='owner'?'<button type="button" class="secondary" data-enterprise-document-add="'+esc(orgId)+'">＋ Répertorier un document</button>':'')+((d.documents||[]).map(x=>'<div class="mine-row"><b>'+esc(x.title)+'</b> · '+esc(x.document_type)+'<br><small>Référence : '+esc(x.reference||'—')+' · '+esc(x.document_date||'')+'</small>'+(x.notes?'<p>'+esc(x.notes)+'</p>':'')+(org?.role==='owner'?'<button type="button" class="danger" data-enterprise-document-archive="'+esc(x.id)+'" data-org-id="'+esc(orgId)+'">Archiver</button>':'')+'</div>').join('')||'<p class="muted">Aucun document répertorié.</p>');
+  root.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>'}
+}
+async function addEnterpriseDocument(orgId){
+ const title=prompt('Titre du document :');if(title===null)return;
+ const document_type=prompt('Type (facture, contrat, reçu, registre…) :');if(document_type===null)return;
+ const reference=prompt('Référence (facultatif) :','')||'',document_date=prompt('Date AAAA-MM-JJ (facultatif) :','')||'',notes=prompt('Notes (facultatif) :','')||'';
+ try{await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/documents',{method:'POST',body:JSON.stringify({title,document_type,reference,document_date,notes})});say('Document répertorié.');await showEnterpriseDocuments(orgId);}
+ catch(e){say(e.message||'Enregistrement impossible.')}
+}
+async function archiveEnterpriseDocument(orgId,documentId){
+ if(!confirm('Archiver cette référence documentaire ?'))return;
+ try{await api('/marketplace/procurement-organizations/'+encodeURIComponent(orgId)+'/documents/'+encodeURIComponent(documentId),{method:'DELETE',body:'{}'});say('Document archivé.');await showEnterpriseDocuments(orgId);}
+ catch(e){say(e.message||'Archivage impossible.')}
+}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const uiLocale=(navigator.languages&&navigator.languages[0])||navigator.language||'en-US';function money(n,c){try{return new Intl.NumberFormat(uiLocale,{style:'currency',currency:String(c||'XOF').toUpperCase(),maximumFractionDigits:2}).format(Number(n)||0)}catch{return new Intl.NumberFormat(uiLocale).format(Number(n)||0)+' '+c}}function firstImage(x){return (Array.isArray(x.image_gallery)&&x.image_gallery[0])||x.image_data||null}function galleryHtml(x){const imgs=Array.isArray(x.image_gallery)&&x.image_gallery.length?x.image_gallery:(x.image_data?[x.image_data]:[]);return imgs.length?'<div class="gallery-strip">'+imgs.map(src=>'<img src="'+src+'" alt="'+esc(x.title)+'">').join('')+'</div>':''} function requestGalleryHtml(r){const imgs=Array.isArray(r.image_gallery)&&r.image_gallery.length?r.image_gallery:(r.image_data?[r.image_data]:[]);return imgs.length?'<div class="gallery-strip request-gallery">'+imgs.map(src=>'<img src="'+esc(src)+'" alt="Photo de référence : '+esc(r.title)+'" loading="lazy">').join('')+'</div>':''}
 const conditionNames={new:'Neuf',like_new:'Comme neuf',good:'Bon état',fair:'État correct',service:'Service'},availabilityNames={available:'Disponible',reserved:'Réservé',sold:'Vendu'};
@@ -852,11 +921,20 @@ document.addEventListener('click',async event=>{
   if(kind==='approvals'){await showProcurementApprovals(id);$('procurementPendingApprovals')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
   if(kind==='settings'||kind==='public'){await showProcurementOrganizationSettings(id);return;}
   if(kind==='policy'){const action=document.querySelector('[data-procurement-org-action="policy"][data-org-id="'+CSS.escape(id)+'"]');action?.click();return;}
-  if(kind==='overview'){say('Votre espace est actif. Utilisez les raccourcis pour gérer les collaborateurs, validations et paramètres.');$('procurement-org-'+id)?.scrollIntoView({behavior:'smooth',block:'center'});return;}
-  const labels={catalogue:'Produits et stocks',orders:'Commandes et ventes',clients:'Clients',documents:'Documents'};
-  say(labels[kind]+' : ce module doit encore être relié aux données de votre entreprise. Aucun faux chiffre ni aucune donnée fictive ne sera affiché.');
+  if(kind==='overview'){await showEnterpriseWorkspace(id);return;}
+  if(kind==='policy'){const action=document.querySelector('[data-procurement-org-action="policy"][data-org-id="'+CSS.escape(id)+'"]');action?.click();return;}
+  if(kind==='finance'){await showEnterpriseFinance(id);return;}
+  if(kind==='clients'){await showEnterpriseClients(id);return;}
+  if(kind==='documents'){await showEnterpriseDocuments(id);return;}
+  if(kind==='catalogue'){window.klikMarketplaceTab?.('sell');$('sellerPanel')?.scrollIntoView({behavior:'smooth',block:'start'});say('Catalogue et stock : gestion via vos annonces Marketplace existantes.');return;}
+  if(kind==='orders'){window.klikMarketplaceTab?.('account');$('marketOrders')?.scrollIntoView({behavior:'smooth',block:'start'});say('Commandes et ventes : consultez les commandes du compte propriétaire.');return;}
   return;
  }
+ const financeAdd=event.target.closest('[data-enterprise-finance-add]');if(financeAdd){await addEnterpriseFinance(financeAdd.dataset.enterpriseFinanceAdd);return;}
+ const clientAdd=event.target.closest('[data-enterprise-client-add]');if(clientAdd){await addEnterpriseClient(clientAdd.dataset.enterpriseClientAdd);return;}
+ const clientArchive=event.target.closest('[data-enterprise-client-archive]');if(clientArchive){await archiveEnterpriseClient(clientArchive.dataset.orgId,clientArchive.dataset.enterpriseClientArchive);return;}
+ const documentAdd=event.target.closest('[data-enterprise-document-add]');if(documentAdd){await addEnterpriseDocument(documentAdd.dataset.enterpriseDocumentAdd);return;}
+ const documentArchive=event.target.closest('[data-enterprise-document-archive]');if(documentArchive){await archiveEnterpriseDocument(documentArchive.dataset.orgId,documentArchive.dataset.enterpriseDocumentArchive);return;}
  const action=event.target.closest('[data-procurement-org-action]');
  if(action){const id=action.dataset.orgId;try{
   if(action.dataset.procurementOrgAction==='open'){await openProcurementBusiness(id);}if(action.dataset.procurementOrgAction==='settings'){await showProcurementOrganizationSettings(id);}
