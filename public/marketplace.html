@@ -865,6 +865,11 @@ async function openBusinessBuilder(){
 function updateBusinessBuilderActivityType(){
  const type=document.querySelector('input[name="businessActivityType"]:checked')?.value||'enterprise';
  const business=type==='business';
+ const matching=procurementOrganizations.filter(org=>(org.activity_type||'enterprise')===type);
+ if($('businessBuilderWorkspaceMode')?.value==='existing'&&!matching.some(org=>org.id===$('businessBuilderExistingOrg')?.value))$('businessBuilderWorkspaceMode').value='create';
+ if($('businessBuilderExistingOrg'))$('businessBuilderExistingOrg').innerHTML=matching.map(org=>'<option value="'+esc(org.id)+'">'+esc(org.name)+' · '+esc(org.role)+'</option>').join('');
+ if(!matching.length&&$('businessBuilderWorkspaceMode'))$('businessBuilderWorkspaceMode').value='create';
+ $('businessBuilderWorkspaceChoice')?.classList.toggle('hidden',!matching.length);
  $('businessBuilderTitle').textContent=business?'Lancer mon business avec KLIK':'Créer mon entreprise avec KLIK';
  $('businessBuilderStepOneTitle').textContent=business?'1. Présentez votre business':'1. Présentez votre entreprise';
  $('businessBuilderNameLabel').textContent=business?'Nom du business':'Nom de l’entreprise';
