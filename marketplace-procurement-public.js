@@ -44,7 +44,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       if (!await requireOwner(req, res)) return;
       let result = await pool.query(
-        'SELECT id,name,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
+        'SELECT id,name,activity_type,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
         [req.params.id]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Espace entreprise introuvable." });
@@ -55,15 +55,19 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
           [req.params.id, slug]
         );
         result = await pool.query(
-          'SELECT id,name,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
+          'SELECT id,name,activity_type,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
           [req.params.id]
         );
       }
       res.set('Cache-Control', 'private, no-store');
+      const publicOrigin = process.env.KLIK_PUBLIC_ORIGIN || (process.env.RENDER_EXTERNAL_HOSTNAME ? 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME : '');
+      const publicPath = '/' + (result.rows[0].activity_type === 'business' ? 'business' : 'entreprise') + '/' + encodeURIComponent(result.rows[0].public_slug);
       res.json({
         slug: result.rows[0].public_slug,
+        public_url: publicOrigin ? new URL(publicPath, publicOrigin).toString() : null,
         enabled: result.rows[0].public_profile_enabled,
-        name: result.rows[0].name
+        name: result.rows[0].name,
+        activity_type: result.rows[0].activity_type
       });
     } catch (error) {
       console.error('KLIK procurement public link:', error.message);
@@ -94,7 +98,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       const slug = String(req.params.slug || '').slice(0, 80);
       const result = await pool.query(
-        'SELECT name,sector,country_code FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
+        'SELECT name,sector,country_code,activity_type,description FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
         [slug]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Cette page d’entreprise n’est pas disponible." });

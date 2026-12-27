@@ -57,17 +57,22 @@ test('business builder explains legal registration limits and does not activate 
 test('each launched seller business receives a public storefront link with copy and share actions', () => {
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
   assert.match(html, /procurement-organizations\/'.*public-link/s);
-  assert.match(html, /location\.origin\+'\/b\/'\+encodeURIComponent\(publicProfile\.slug\)/);
+  assert.match(html, /location\.origin\+'\/'\+\(publicActivityType==='business'\?'business':'entreprise'\)\+'\/'\+encodeURIComponent\(publicProfile\.slug\)/);
   assert.match(html, /businessBuilderCopyLink/);
   assert.match(html, /businessBuilderShareLink/);
   assert.match(html, /navigator\.clipboard\.writeText\(publicBusinessUrl\)/);
-  assert.match(html, /navigator\.share\(\{title:publicBusinessName,text:'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl\}\)/);
+  assert.match(html, /navigator\.share\(\{title:publicBusinessName,text:publicActivityType==='business'\?'Découvrez mon business sur KLIK':'Découvrez mon entreprise sur KLIK',url:publicBusinessUrl\}\)/);
   assert.match(html, /Facebook, Instagram, TikTok, WhatsApp/);
   assert.match(html, /Chaque espace possède son propre lien/);
   assert.match(html, /data-procurement-org-action="public-copy"/);
   assert.match(html, /data-procurement-org-action="public-share"/);
   assert.match(html, /async function copyProcurementBusinessLink\(orgId\)/);
   assert.match(html, /async function shareProcurementBusiness\(orgId\)/);
+  assert.match(html, /name="businessActivityType" value="enterprise"/);
+  assert.match(html, /name="businessActivityType" value="business"/);
+  assert.match(html, /activity_type:activityType/);
+  assert.match(html, /businessBuilderDescription/);
+  assert.match(html, /Une immatriculation n’est pas exigée pour lancer ce business sur KLIK/);
   assert.match(html, /getShareableProcurementBusiness\(orgId\)/);
 });
 
@@ -155,4 +160,24 @@ test('language catalogue uses its service-worker cache before network', () => {
   const sw = fs.readFileSync(require.resolve('../public/sw.js'), 'utf8');
   assert.match(sw, /url\.pathname==='\/languages\.json'/);
   assert.match(sw, /caches\.match\('\/languages\.json'\)\.then\(cached=>cached\|\|fetch\(request\)/);
+});
+
+
+test('enterprise and business public routes are distinct and visitors can create a buyer account', () => {
+  const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+  const page = fs.readFileSync(require.resolve('../public/business.html'), 'utf8');
+  const org = fs.readFileSync(require.resolve('../marketplace-procurement-org.js'), 'utf8');
+  assert.match(server, /app\.get\('\/:activityType\(entreprise\|business\)\/:slug'/);
+  assert.match(server, /activity_type=\$2/);
+  assert.match(org, /activity_type text NOT NULL DEFAULT 'enterprise'/);
+  assert.match(org, /description text NOT NULL DEFAULT ''/);
+  assert.match(page, /\/?register=buyer&return=%2Fmarketplace/);
+  assert.match(page, /Créer mon compte acheteur/);
+  assert.match(page, /business\.activity_type==='business'/);
+});
+
+test('public buyer signup returns to Marketplace without reopening the entrepreneur builder', () => {
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  assert.match(app, /signupMode==='business',buyerSignup=signupMode==='buyer'/);
+  assert.match(app, /const resume=new URLSearchParams\(location\.search\)\.get\('register'\)==='business';location\.replace\(resume\?'\/marketplace\?resumeBusinessBuilder=1':'\/marketplace'\)/);
 });
