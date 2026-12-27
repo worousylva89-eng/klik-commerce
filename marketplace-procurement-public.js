@@ -16,7 +16,7 @@ async function migrateProcurementPublicProfiles(pool) {
   await pool.query(`
     ALTER TABLE klik_procurement_organizations
       ADD COLUMN IF NOT EXISTS public_slug text,
-      ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;
+      ADD COLUMN IF NOT EXISTS public_profile_enabled boolean NOT NULL DEFAULT false;\n    ALTER TABLE klik_procurement_organizations ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
     CREATE UNIQUE INDEX IF NOT EXISTS klik_procurement_organizations_public_slug_idx
       ON klik_procurement_organizations(public_slug)
       WHERE public_slug IS NOT NULL;
@@ -26,7 +26,7 @@ async function migrateProcurementPublicProfiles(pool) {
 function registerProcurementPublicProfiles(app, { pool, auth }) {
   async function requireOwner(req, res) {
     const member = await pool.query(
-      "SELECT role FROM klik_procurement_organization_members WHERE organization_id=$1 AND user_id=$2",
+      "SELECT m.role FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.organization_id=$1 AND m.user_id=$2 AND o.deleted_at IS NULL",
       [req.params.id, req.session.userId]
     );
     if (!member.rowCount) {
@@ -44,7 +44,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       if (!await requireOwner(req, res)) return;
       let result = await pool.query(
-        'SELECT id,name,activity_type,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1',
+        'SELECT id,name,activity_type,public_slug,public_profile_enabled FROM klik_procurement_organizations WHERE id=$1 AND deleted_at IS NULL',
         [req.params.id]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Espace entreprise introuvable." });
@@ -98,7 +98,7 @@ function registerProcurementPublicProfiles(app, { pool, auth }) {
     try {
       const slug = String(req.params.slug || '').slice(0, 80);
       const result = await pool.query(
-        'SELECT name,sector,country_code,activity_type,description FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true',
+        'SELECT name,sector,country_code,activity_type,description FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true AND deleted_at IS NULL',
         [slug]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Cette page d’entreprise n’est pas disponible." });
