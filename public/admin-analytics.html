@@ -44,7 +44,7 @@ async function secureAdminLogout(){
  const button=$('adminLogout');if(button){button.disabled=true;button.textContent='Déconnexion…'}
  try{
   await api('/api/auth/logout',{method:'POST'});
-  $('loginPassword')?.value='';
+  const passwordField=$('loginPassword');if(passwordField)passwordField.value='';
   $('loginPanel').style.display='block';
   $('cards').replaceChildren();$('daily').textContent='Session administrateur terminée.';
   $('users').replaceChildren();$('globalReports').textContent='Reconnecte-toi pour consulter les signalements.';
