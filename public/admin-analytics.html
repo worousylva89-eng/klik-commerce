@@ -99,7 +99,8 @@ async function loadAdminReports(){
   dossierSection(root,'Litiges professionnels',d.disputes,[['invoice_number','Facture'],['buyer_name','Acheteur'],['seller_name','Vendeur'],['category','Catégorie'],['reason','Motif'],['status','État'],['created_at','Date']]);
  }catch(e){root.textContent=e.message}
 }
-\nasync function loadUserActivity(id){
+
+async function loadUserActivity(id){
  const panel=$('userActivityPanel'),content=$('userActivityContent'),dossierPanel=$('userDossierPanel'),dossierContent=$('userDossierContent');
  panel.hidden=false;dossierPanel.hidden=false;content.textContent='Chargement de l’activité…';dossierContent.textContent='Chargement du dossier complet…';
  panel.scrollIntoView({behavior:'smooth',block:'start'});
@@ -142,7 +143,8 @@ async function loadAdminReports(){
   dossierContent.replaceChildren(root);
  }catch(e){content.textContent=e.message;dossierContent.textContent=e.message}
 }
-$('loadReports').addEventListener('click',loadAdminReports);\n$('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-usersPageSize);loadUsers()});
+$('loadReports').addEventListener('click',loadAdminReports);
+$('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-usersPageSize);loadUsers()});
 $('usersNext').addEventListener('click',()=>{usersOffset+=usersPageSize;loadUsers()});
 $('apply').addEventListener('click',load);$('searchBtn').addEventListener('click',()=>{usersOffset=0;loadUsers()});$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){usersOffset=0;loadUsers()}});init();
 </script>
