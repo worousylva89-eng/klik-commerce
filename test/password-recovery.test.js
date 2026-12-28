@@ -31,6 +31,8 @@ test('password recovery cannot reset the protected administrator account or bypa
 test('login screen exposes password recovery and supports both recovery channels',()=>{
  const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
  assert.match(app,/id="forgotPassword"/);
+ assert.match(app,/id="recoveryContinue" class="btn onboard-submit" type="button"/);
+ assert.match(app,/\$\('#recoveryContinue'\)\.addEventListener\('click',\(\)=>\{\$\('#recoveryRequestForm'\)\.requestSubmit\(\)\}\)/);
  assert.match(app,/showPasswordRecovery/);
  assert.match(app,/\/auth\/recovery\/verify-phone/);
  assert.match(app,/\/auth\/recovery\/reset-email/);
