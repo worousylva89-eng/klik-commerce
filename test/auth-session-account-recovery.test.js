@@ -29,3 +29,15 @@ test('current-user endpoint is not cached between buyer and seller sessions', ()
   const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
   assert.match(server, /app\.get\('\/api\/me',auth,async\(req,res\)=>\{[\s\S]*?res\.set\('Cache-Control','no-store'\);res\.json\(\{user:publicUser/);
 });
+
+
+test('successful login renders with the user returned by the login response without a second /me request', () => {
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  assert.match(app, /if\(isStore&&user\)\{renderStorePage\(\);return\}await start\(result\.user\)/);
+  assert.match(app, /async function start\(authenticatedUser=null\)[\s\S]*?user=authenticatedUser\|\|\(await Promise\.race\(\[api\('\/me'\)/);
+});
+
+test('startup errors after an authenticated login do not replace the login screen or erase form state', () => {
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  assert.match(app, /catch\(error\)\{console\.error\('KLIK app startup:',error\);if\(!authenticatedUser\)renderAuth\(\);else notice\(/);
+});
