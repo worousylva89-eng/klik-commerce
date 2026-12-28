@@ -25,7 +25,9 @@
   <div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail / identifiant</th><th>Type</th><th>Inscription</th><th>Dernière activité</th><th>Suivi</th></tr></thead><tbody id="users"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div><div class="filters" style="justify-content:space-between;margin-top:12px"><span id="usersPageInfo" class="muted">Page 1</span><div><button id="usersPrev" class="secondary" type="button">Précédent</button> <button id="usersNext" class="secondary" type="button">Suivant</button></div></div>
  </section>
  <section id="userActivityPanel" class="section panel" hidden><h2>Activité du compte</h2><div id="userActivityContent" class="muted">Sélectionne un compte.</div></section>
- <p class="muted">Les visites anonymes sont comptabilisées avec un identifiant technique aléatoire, sans enregistrer leur adresse IP. Les noms et e-mails sont visibles uniquement à l'administration autorisée. Les statistiques commencent à être collectées après l'activation de cette version.</p>
+
+ <section id="userDossierPanel" class="section panel" hidden><h2>Dossier complet du compte</h2><div id="userDossierContent"></div></section>
+\n <p class="muted">Les visites anonymes sont comptabilisées avec un identifiant technique aléatoire, sans enregistrer leur adresse IP. Les noms et e-mails sont visibles uniquement à l'administration autorisée. Les statistiques commencent à être collectées après l'activation de cette version.</p>
 </main>
 <script>
 'use strict';
@@ -76,16 +78,57 @@ async function loadUsers(){
   $('usersPrev').disabled=usersOffset===0;$('usersNext').disabled=usersOffset+usersPageSize>=d.total;
  }catch(e){$('users').innerHTML='<tr><td colspan="6">'+e.message+'</td></tr>'}
 }
+
+function dossierSection(root,title,rows,fields){
+ const section=document.createElement('details');section.open=false;
+ const summary=document.createElement('summary');summary.textContent=title+' ('+(rows||[]).length+')';section.append(summary);
+ const wrap=document.createElement('div');wrap.className='tablewrap';
+ if(!rows||!rows.length){const p=document.createElement('p');p.className='muted';p.textContent='Aucun élément enregistré.';wrap.append(p)}
+ else{const table=document.createElement('table');const head=document.createElement('tr');fields.forEach(f=>{const th=document.createElement('th');th.textContent=f[1];head.append(th)});const thead=document.createElement('thead');thead.append(head);const body=document.createElement('tbody');rows.forEach(row=>{const tr=document.createElement('tr');fields.forEach(f=>{const td=document.createElement('td');const value=row[f[0]];td.textContent=value===null||value===undefined?'—':(typeof value==='object'?JSON.stringify(value):String(value));tr.append(td)});body.append(tr)});table.append(thead,body);wrap.append(table)}
+ section.append(wrap);root.append(section);
+}
 async function loadUserActivity(id){
- const panel=$('userActivityPanel'),content=$('userActivityContent');panel.hidden=false;content.textContent='Chargement de l’activité du compte…';panel.scrollIntoView({behavior:'smooth',block:'start'});
+ const panel=$('userActivityPanel'),content=$('userActivityContent'),dossierPanel=$('userDossierPanel'),dossierContent=$('userDossierContent');
+ panel.hidden=false;dossierPanel.hidden=false;content.textContent='Chargement de l’activité…';dossierContent.textContent='Chargement du dossier complet…';
+ panel.scrollIntoView({behavior:'smooth',block:'start'});
  try{
-  const d=await api('/api/marketplace/admin/users/'+encodeURIComponent(id)+'/activity');
+  const [d,full]=await Promise.all([
+   api('/api/marketplace/admin/users/'+encodeURIComponent(id)+'/activity'),
+   api('/api/marketplace/admin/users/'+encodeURIComponent(id)+'/dossier')
+  ]);
   const u=d.account;const heading=document.createElement('p');heading.textContent=(u.display_name||'Compte')+' · '+(u.email||'')+' · '+(u.account_type==='seller'?'Vendeur':'Acheteur')+' · Dernière activité : '+date(u.last_seen_at);
   const list=document.createElement('div');
   (d.activity||[]).forEach(item=>{const line=document.createElement('p');line.textContent=date(item.occurred_at)+' — '+item.event_type+' : '+item.description;list.append(line)});
   if(!(d.activity||[]).length){const empty=document.createElement('p');empty.textContent='Aucune activité enregistrée pour ce compte.';list.append(empty)}
   content.replaceChildren(heading,list);
- }catch(e){content.textContent=e.message}
+  const account=full.account,root=document.createElement('div');
+  const info=document.createElement('p');info.textContent='État : '+(account.moderation_status||'active')+' · Téléphone : '+(account.phone_number||'—')+' · Localisation : '+(account.location_label||'—')+' · Inscription : '+date(account.created_at);root.append(info);
+  if(account.moderation_reason){const reason=document.createElement('p');reason.textContent='Motif de suspension : '+account.moderation_reason;root.append(reason)}
+  const reasonLabel=document.createElement('label');reasonLabel.textContent='Motif obligatoire pour une mesure administrative';
+  const reasonInput=document.createElement('textarea');reasonInput.rows=3;reasonInput.placeholder='Décris les faits vérifiés (5 caractères minimum)…';reasonInput.style.width='100%';reasonInput.style.margin='8px 0';
+  const actions=document.createElement('div');actions.className='filters';
+  const suspend=document.createElement('button');suspend.type='button';suspend.textContent='Suspendre le compte';suspend.disabled=account.moderation_status==='suspended';
+  const reactivate=document.createElement('button');reactivate.type='button';reactivate.className='secondary';reactivate.textContent='Réactiver le compte';reactivate.disabled=account.moderation_status!=='suspended';
+  async function moderate(action){const reason=reasonInput.value.trim();if(reason.length<5){alert('Indique un motif précis de 5 caractères minimum.');return}if(!confirm(action==='suspend'?'Confirmer la suspension réversible de ce compte ?':'Confirmer la réactivation de ce compte ?'))return;const result=await api('/api/marketplace/admin/users/'+encodeURIComponent(id)+'/'+(action==='suspend'?'suspend':'reactivate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason})});alert(result.message);await loadUserActivity(id)}
+  suspend.addEventListener('click',()=>moderate('suspend').catch(e=>alert(e.message)));
+  reactivate.addEventListener('click',()=>moderate('reactivate').catch(e=>alert(e.message)));
+  actions.append(suspend,reactivate);root.append(reasonLabel,reasonInput,actions);
+  dossierSection(root,'Boutique',full.shop,[['name','Nom'],['description','Description'],['contact','Contact'],['location_label','Localisation'],['currency','Devise'],['published','Publiée'],['created_at','Créée le']]);
+  dossierSection(root,'Entreprises et Business',full.organizations,[['name','Nom'],['activity_type','Type'],['role','Rôle'],['legal_name','Nom légal'],['sector','Secteur'],['country_code','Pays'],['public_profile_enabled','Page publique'],['created_at','Créée le']]);
+  dossierSection(root,'Annonces Marketplace',full.listings,[['title','Annonce'],['category','Catégorie'],['price','Prix'],['currency','Devise'],['status','État'],['view_count','Vues'],['created_at','Date']]);
+  dossierSection(root,'Commandes Marketplace',full.orders,[['title_snapshot','Produit'],['role','Rôle'],['buyer_name','Acheteur'],['seller_name','Vendeur'],['quantity','Qté'],['total','Total'],['currency','Devise'],['status','Commande'],['payment_status','Paiement'],['created_at','Date']]);
+  dossierSection(root,'Commandes professionnelles',full.procurement_orders,[['title_snapshot','Commande'],['role','Rôle'],['quantity','Quantité'],['total_amount','Total'],['currency','Devise'],['status','État'],['created_at','Date']]);
+  dossierSection(root,'Données professionnelles · finances',full.professional.finance,[['entry_type','Type'],['category','Catégorie'],['description','Description'],['amount','Montant'],['currency','Devise'],['entry_date','Date']]);
+  dossierSection(root,'Données professionnelles · clients',full.professional.clients,[['name','Nom'],['company','Entreprise'],['email','E-mail'],['phone','Téléphone'],['created_at','Date']]);
+  dossierSection(root,'Données professionnelles · documents',full.professional.documents,[['title','Document'],['document_type','Type'],['reference','Référence'],['document_date','Date'],['created_at','Ajouté le']]);
+  dossierSection(root,'Signalements Marketplace',full.reports,[['title','Annonce'],['reporter_name','Signalant'],['reason','Motif'],['created_at','Date'],['resolved_at','Résolu le']]);
+  dossierSection(root,'Signalements de conversations (métadonnées uniquement)',full.message_reports,[['shop_name','Boutique'],['buyer_name','Acheteur'],['role','Rôle du compte'],['reason','Motif signalé'],['created_at','Date']]);
+  dossierSection(root,'Litiges professionnels',full.disputes,[['invoice_number','Facture'],['category','Catégorie'],['reason','Motif'],['status','État'],['created_at','Date']]);
+  dossierSection(root,'Conversations privées · métadonnées uniquement',full.chats,[['other_user','Interlocuteur'],['message_count','Nombre de messages'],['created_at','Créée le'],['last_message_at','Dernière activité']]);
+  dossierSection(root,'Historique des mesures administratives',full.moderation,[['action','Action'],['reason','Motif'],['created_at','Date']]);
+  const privacy=document.createElement('p');privacy.className='muted';privacy.textContent='Les contenus des conversations privées ne sont pas affichés dans ce dossier. Les signalements montrent les motifs et les métadonnées, sans contourner le chiffrement ni exposer les échanges non signalés.';root.append(privacy);
+  dossierContent.replaceChildren(root);
+ }catch(e){content.textContent=e.message;dossierContent.textContent=e.message}
 }
 $('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-usersPageSize);loadUsers()});
 $('usersNext').addEventListener('click',()=>{usersOffset+=usersPageSize;loadUsers()});
