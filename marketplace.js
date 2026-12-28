@@ -8,6 +8,7 @@ const { registerProcurementDisputes, migrateProcurementDisputes } = require('./m
 const { registerProcurementPublicProfiles, migrateProcurementPublicProfiles } = require('./marketplace-procurement-public');
 const { registerEnterpriseOperations, migrateEnterpriseOperations } = require('./marketplace-enterprise-operations');
 const { registerKLIKAnalytics, migrateKLIKAnalytics } = require('./marketplace-analytics');
+const { registerMarketplaceModeration, migrateMarketplaceModeration } = require('./marketplace-moderation');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -36,6 +37,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   }
 
   registerKLIKAnalytics(app, { pool, auth, admin, rate });
+  registerMarketplaceModeration(app, { pool, admin });
   app.get('/admin-analytics', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'admin-analytics.html')));
   registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
   registerProcurementDisputes(app, { pool, auth, notifyUser });
@@ -100,7 +102,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
-      let organizationName=organization,organizationSector=sector,approvalStatus='not_required',requiredApprovals=0;
+      let organizationName=organization,organizationSector=sector,approvalStatus=organizationId?'pending':'pending',requiredApprovals=0;
       if(organizationId){
         const member=await client.query("SELECT m.role,o.name,o.sector FROM klik_procurement_organization_members m JOIN klik_procurement_organizations o ON o.id=m.organization_id WHERE m.organization_id=$1 AND m.user_id=$2 FOR SHARE OF m",[organizationId,req.session.userId]);
         if(!member.rowCount||!['owner','requester'].includes(member.rows[0].role)){await client.query('ROLLBACK');return res.status(403).json({error:'Seul le propriétaire ou un demandeur habilité peut publier une demande pour cette entreprise.'})}
@@ -116,7 +118,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       const r=await client.query("INSERT INTO klik_marketplace_requests(buyer_id,title,description,image_data,image_gallery,category,condition_preference,quantity,budget_max,currency,country_code,country_name,region_label,location_label,buyer_kind,organization_name,business_sector,unit_label,needed_by,recurrence,delivery_mode,expires_at,organization_id,approval_status,required_approvals) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now()+interval '30 days',$22,$23,$24) RETURNING id,title,status,approval_status,required_approvals,created_at,expires_at",[req.session.userId,title,description,image||(images&&images[0])||null,JSON.stringify(images||(image?[image]:[])),category,condition||null,quantity,budget,currency,countryCode,countryName,region||null,location,buyerKind,organizationName||null,organizationSector||null,unit,neededBy||null,recurrence,deliveryMode,organizationId||null,approvalStatus,requiredApprovals]);
       if(organizationId)await client.query("INSERT INTO klik_procurement_organization_audit(organization_id,actor_id,action,details) VALUES($1,$2,'procurement_request_created',$3::jsonb)",[organizationId,req.session.userId,JSON.stringify({request_id:r.rows[0].id,approval_status:approvalStatus,required_approvals:requiredApprovals,currency,budget_max:budget})]);
       await client.query('COMMIT');
-      res.status(201).json({request:r.rows[0],message:approvalStatus==='pending'?'Votre demande est enregistrée dans l’espace entreprise et attend les approbations requises avant publication aux fournisseurs.':'Votre demande est publiée. Les vendeurs peuvent maintenant vous proposer un produit correspondant.'});
+      res.status(201).json({request:r.rows[0],message:approvalStatus==='pending'?'Votre publication est enregistrée et attend la vérification de l’administration KLIK avant d’être visible sur Marketplace.':'Votre publication est enregistrée et attend la vérification de l’administration KLIK avant d’être visible sur Marketplace.'});
     }catch(e){try{await client.query('ROLLBACK')}catch{}console.error('Marketplace request create:',e.message);res.status(500).json({error:'Publication de votre demande impossible.'})}finally{client.release()}
   });
   app.get('/api/marketplace/requests/mine',auth,async(req,res)=>{
@@ -1223,6 +1225,7 @@ async function migrateMarketplace(pool) {
   await migrateProcurementDisputes(pool);
   await migrateEnterpriseOperations(pool);
   await migrateKLIKAnalytics(pool);
+  await migrateMarketplaceModeration(pool);
 }
 
 async function expireMarketplaceReservations(pool) {
