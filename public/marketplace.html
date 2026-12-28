@@ -162,7 +162,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
 #businessBuilderPanel h2{margin:7px 0;color:#34236e}#businessBuilderPanel h3{color:#433178}
 .business-builder-step{max-width:760px;margin:8px auto}.business-goals{display:grid;gap:10px;margin:14px 0}.business-goals label{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #e5def5;border-radius:12px;background:#fff}.business-goals input{width:auto;margin-top:4px;accent-color:#6338c9}.business-builder-step .field{max-width:760px}.business-builder-step .notice{line-height:1.55}.wizard-controls{margin-top:18px}.wizard-controls button{min-width:120px}#businessBuilderResult{margin-top:16px}.business-builder-result-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}@media(max-width:600px){.wizard-controls button{flex:1}.business-goals label{font-size:14px}}
 </style><link rel="stylesheet" href="/klik-theme.css?v=1">
-</head><body>
+<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KLIK"></head><body>
 <header><a href="/">← KLIK · Votre commerce, plus simple</a><strong>🛍️ Marketplace</strong></header>
 <main class="wrap">
 <section class="intro" id="marketplaceIntro"><h1>Acheter, vendre et bâtir votre entreprise avec KLIK</h1><div class="muted">Achetez, vendez, trouvez des fournisseurs et construisez votre activité étape par étape, que vous partiez d’une idée ou que votre entreprise existe déjà.</div><div class="actions"><button type="button" id="openBusinessBuilder">📣 Promouvoir mon entreprise / mon business</button></div></section>
@@ -1262,4 +1262,4 @@ refreshMe().then(async()=>{let hasDraft=false;try{const draft=JSON.parse(session
 loadPublic();
 const sharedSellerId=new URLSearchParams(location.search).get('seller');
 if(sharedSellerId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedSellerId))openSeller(sharedSellerId);
-</script><script src="/marketplace-seller.js" defer></script></body></html>
+</script><script src="/marketplace-seller.js" defer></script><script src="/install.js?v=2" defer></script></body></html>
