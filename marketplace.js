@@ -33,7 +33,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     }
   }
 
-  registerKLIKAnalytics(app, { pool, auth, admin });
+  registerKLIKAnalytics(app, { pool, auth, admin, rate });
   app.get('/admin-analytics', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'admin-analytics.html')));
   registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
   registerProcurementDisputes(app, { pool, auth, notifyUser });
