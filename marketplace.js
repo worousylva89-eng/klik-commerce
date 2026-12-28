@@ -26,6 +26,8 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
       const result = await pool.query('SELECT id,email FROM klik_users WHERE id=$1', [req.session.userId]);
       if (!result.rowCount) return res.status(401).json({ error: 'Session expirée.' });
       if (String(result.rows[0].id) !== configuredUserId || String(result.rows[0].email).toLowerCase() !== configuredEmail) return res.status(403).json({ error: 'Accès réservé à l’administration KLIK.' });
+      const twoFactor = await pool.query('SELECT enabled FROM klik_admin_totp WHERE user_id=$1', [configuredUserId]);
+      if (twoFactor.rows[0]?.enabled && req.session.adminMfaVerified !== true) return res.status(401).json({ error: 'Validation à deux facteurs requise. Reconnecte-toi avec ton code administrateur.' });
       next();
     } catch (error) {
       console.error('Marketplace admin check:', error.message);
