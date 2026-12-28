@@ -30,6 +30,13 @@ async function migrateKLIKAnalytics(pool) {
       PRIMARY KEY(organization_id,user_id)
     );
     CREATE INDEX IF NOT EXISTS klik_public_profile_follows_user_idx ON klik_public_profile_follows(user_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS klik_public_profile_contacts (
+      organization_id uuid NOT NULL REFERENCES klik_procurement_organizations(id) ON DELETE CASCADE,
+      user_id uuid NOT NULL REFERENCES klik_users(id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(organization_id,user_id)
+    );
+    CREATE INDEX IF NOT EXISTS klik_public_profile_contacts_user_idx ON klik_public_profile_contacts(user_id,created_at DESC);
   `);
 }
 
@@ -84,7 +91,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
         pool.query(`SELECT count(*)::int views,count(DISTINCT visitor_key)::int unique_visitors,count(DISTINCT user_id) FILTER(WHERE user_id IS NOT NULL)::int identified_visitors FROM klik_analytics_page_views WHERE true ${datesViews.sql}`, datesViews.values),
         pool.query(`SELECT count(*)::int FROM klik_public_profile_likes WHERE true ${datesLikes.sql}`, datesLikes.values),
         pool.query(`SELECT count(*)::int FROM klik_public_profile_follows WHERE true ${datesLikes.sql}`, datesLikes.values),
-        pool.query(`SELECT count(*)::int FROM klik_contacts WHERE status IN ('pending','accepted') ${datesUsers.sql}`, datesUsers.values),
+        pool.query(`SELECT count(*)::int FROM klik_public_profile_contacts WHERE true ${datesLikes.sql}`, datesLikes.values),
         pool.query(`SELECT count(*) FILTER(WHERE activity_type='enterprise')::int enterprises,count(*) FILTER(WHERE activity_type='business')::int businesses,count(*) FILTER(WHERE public_profile_enabled=true)::int public_pages FROM klik_procurement_organizations WHERE deleted_at IS NULL`),
         pool.query(`SELECT count(*)::int FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id WHERE true`),
         pool.query(`SELECT d.day::date day,
@@ -140,15 +147,16 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
       );
       if (!member.rowCount) return res.status(404).json({ error: 'Espace professionnel introuvable.' });
       if (member.rows[0].role !== 'owner') return res.status(403).json({ error: 'Statistiques réservées au propriétaire.' });
-      const [views, likes, follows] = await Promise.all([
+      const [views, likes, follows, contacts] = await Promise.all([
         pool.query(`SELECT count(*)::int views,count(DISTINCT visitor_key)::int unique_visitors,
           count(DISTINCT user_id) FILTER(WHERE user_id IS NOT NULL)::int identified_visitors
           FROM klik_analytics_page_views WHERE organization_id=$1`, [req.params.id]),
         pool.query('SELECT count(*)::int FROM klik_public_profile_likes WHERE organization_id=$1',[req.params.id]),
-        pool.query('SELECT count(*)::int FROM klik_public_profile_follows WHERE organization_id=$1',[req.params.id])
+        pool.query('SELECT count(*)::int FROM klik_public_profile_follows WHERE organization_id=$1',[req.params.id]),
+        pool.query('SELECT count(*)::int FROM klik_public_profile_contacts WHERE organization_id=$1',[req.params.id])
       ]);
       res.set('Cache-Control','private, no-store');
-      res.json({ views:views.rows[0], likes:Number(likes.rows[0].count||0), followers:Number(follows.rows[0].count||0) });
+      res.json({ views:views.rows[0], likes:Number(likes.rows[0].count||0), followers:Number(follows.rows[0].count||0), interested_contacts:Number(contacts.rows[0].count||0) });
     } catch (error) {
       console.error('KLIK organization analytics:', error.message);
       res.status(500).json({ error: 'Statistiques de l’espace indisponibles.' });
@@ -160,24 +168,37 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
       const org = await pool.query('SELECT id FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true AND deleted_at IS NULL',[String(req.params.slug||'').slice(0,80)]);
       if (!org.rowCount) return res.status(404).json({error:'Cette page publique est indisponible.'});
       const id = org.rows[0].id;
-      const [likes,follows] = await Promise.all([
+      const [likes,follows,contacts] = await Promise.all([
         pool.query('SELECT count(*)::int FROM klik_public_profile_likes WHERE organization_id=$1',[id]),
-        pool.query('SELECT count(*)::int FROM klik_public_profile_follows WHERE organization_id=$1',[id])
+        pool.query('SELECT count(*)::int FROM klik_public_profile_follows WHERE organization_id=$1',[id]),
+        pool.query('SELECT count(*)::int FROM klik_public_profile_contacts WHERE organization_id=$1',[id])
       ]);
-      let liked=false,following=false;
+      let liked=false,following=false,interested=false;
       if(req.session?.userId){
-        const [l,f]=await Promise.all([
+        const [l,f,c]=await Promise.all([
           pool.query('SELECT 1 FROM klik_public_profile_likes WHERE organization_id=$1 AND user_id=$2',[id,req.session.userId]),
-          pool.query('SELECT 1 FROM klik_public_profile_follows WHERE organization_id=$1 AND user_id=$2',[id,req.session.userId])
+          pool.query('SELECT 1 FROM klik_public_profile_follows WHERE organization_id=$1 AND user_id=$2',[id,req.session.userId]),
+          pool.query('SELECT 1 FROM klik_public_profile_contacts WHERE organization_id=$1 AND user_id=$2',[id,req.session.userId])
         ]);
-        liked=!!l.rowCount;following=!!f.rowCount;
+        liked=!!l.rowCount;following=!!f.rowCount;interested=!!c.rowCount;
       }
       res.set('Cache-Control','private, no-store');
-      res.json({likes:Number(likes.rows[0].count||0),followers:Number(follows.rows[0].count||0),liked,following});
+      res.json({likes:Number(likes.rows[0].count||0),followers:Number(follows.rows[0].count||0),interested_contacts:Number(contacts.rows[0].count||0),liked,following,interested});
     } catch(error){res.status(500).json({error:'Interactions indisponibles.'})}
   });
 
   const engagementLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+  app.post('/api/marketplace/public-business/:slug/contact', auth, engagementLimiter, async(req,res)=>{
+    try{
+      const org=await pool.query('SELECT id FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true AND deleted_at IS NULL',[String(req.params.slug||'').slice(0,80)]);
+      if(!org.rowCount)return res.status(404).json({error:'Cette page publique est indisponible.'});
+      const id=org.rows[0].id;
+      await pool.query('INSERT INTO klik_public_profile_contacts(organization_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,req.session.userId]);
+      const count=await pool.query('SELECT count(*)::int FROM klik_public_profile_contacts WHERE organization_id=$1',[id]);
+      res.set('Cache-Control','private, no-store');
+      res.json({active:true,count:Number(count.rows[0].count||0)});
+    }catch(error){res.status(500).json({error:'Enregistrement de votre intérêt impossible.'})}
+  });
   for (const kind of ['like','follow']) {
     const table = kind === 'like' ? 'klik_public_profile_likes' : 'klik_public_profile_follows';
     app.post('/api/marketplace/public-business/:slug/'+kind, auth, engagementLimiter, async(req,res)=>{
