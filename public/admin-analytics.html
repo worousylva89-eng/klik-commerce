@@ -188,7 +188,7 @@ async function loadMarketplaceModeration(){
     async function decide(action){
      if(action==='approve'&&!confirm('Confirmer la publication publique de cette annonce ?'))return;
      if(action==='reject'&&note.value.trim().length<5){alert('Indique un motif précis (5 caractères minimum).');note.focus();return}
-     if(action==='delete'&&!confirm('Supprimer définitivement cette publication de Marketplace ? Cette action ne supprime pas le compte de son auteur.'))return;
+     if(action==='delete'&&!confirm('Retirer cette publication de l’affichage public ? L’action sera journalisée et ne supprimera pas le compte de son auteur.'))return;
      for(const b of [approve,reject,remove])b.disabled=true;
      try{const result=await api('/api/marketplace/admin/moderation/'+kind+'/'+encodeURIComponent(item.id)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:note.value.trim()})});alert(result.message);await loadMarketplaceModeration()}
      catch(e){alert(e.message);for(const b of [approve,reject,remove])b.disabled=false}
