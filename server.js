@@ -86,6 +86,10 @@ app.put('/api/preferences/language',auth,async(req,res)=>{const language=String(
 
 async function migrate(){await pool.query(`CREATE TABLE IF NOT EXISTS klik_translation_cache(source_language text NOT NULL,target_language text NOT NULL,source_text text NOT NULL,translated_text text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(source_language,target_language,source_text));
 CREATE TABLE IF NOT EXISTS klik_users(id uuid primary key default gen_random_uuid(),email text unique not null,display_name text not null,password_hash text not null,phone_number text,avatar_data text,created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS klik_phone_password_recovery(user_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,phone_number text NOT NULL UNIQUE,otp_id text NOT NULL,expires_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS klik_phone_password_recovery_expiry_idx ON klik_phone_password_recovery(expires_at);
+CREATE TABLE IF NOT EXISTS klik_email_password_recovery(user_id uuid PRIMARY KEY REFERENCES klik_users(id) ON DELETE CASCADE,token_hash text NOT NULL UNIQUE,expires_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS klik_email_password_recovery_expiry_idx ON klik_email_password_recovery(expires_at);
 ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS phone_number text;
 ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS avatar_data text;
 ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS location_label text NOT NULL DEFAULT '';
@@ -291,7 +295,97 @@ app.post('/api/auth/otp/verify',otpVerifyLimiter,async(req,res)=>{
  }catch(e){console.error('KLIK OTP verify failed',e.status||e.message);res.status(e.status||502).json({error:e.status===503?e.message:'Vérification impossible. Vérifiez le code et réessayez.'})}
 });
 
-app.post('/api/auth/register',rate({windowMs:3600000,limit:8,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{try{let {email,password,displayName,shopName,phoneNumber,accountType,avatarData}=req.body||{};email=String(email||'').trim().toLowerCase();displayName=String(displayName||'').trim();shopName=String(shopName||displayName||'Mon espace KLIK').trim();if(accountType!=='buyer'&&accountType!=='seller')return res.status(400).json({error:'Choisissez Acheteur ou Vendeur avant de créer le compte.'});const phone=normalizeKLIKPhone(phoneNumber);if(!phone)return res.status(400).json({error:'Ajoutez un numéro valide avec son indicatif pays.'});if(!email)email=phone.replace(/\D/g,'')+'@phone.klik.invalid';if(!/^\S+@\S+\.\S+$/.test(email)||email.length>190)return res.status(400).json({error:'Adresse email invalide'});if(typeof password!=='string'||password.length<10||password.length>100)return res.status(400).json({error:'Mot de passe : 10 caractères minimum'});if(!displayName||displayName.length>80||!shopName||shopName.length>100)return res.status(400).json({error:'Nom requis (80 caractères maximum)'});avatarData=String(avatarData||'');if(avatarData&&(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarData)||avatarData.length>2200000))return res.status(400).json({error:'Photo invalide. Maximum 1,5 Mo.'});const hash=await bcrypt.hash(password,12),c=await pool.connect();try{await c.query('begin');if(process.env.ROBASE_API_KEY){const verification=await c.query('select verified_at from klik_phone_verifications where phone_number=$1 and expires_at>now() for update',[phone]);if(!verification.rowCount||!verification.rows[0].verified_at){await c.query('rollback');return res.status(403).json({error:'Confirmez votre numéro par SMS avant de créer votre compte.'})}}const u=await c.query('insert into klik_users(email,display_name,password_hash,phone_number,avatar_data,account_type) values($1,$2,$3,$4,$5,$6) returning id,email,display_name,phone_number,avatar_data,account_type',[email,displayName,hash,phone,avatarData||null,accountType]);await c.query('insert into klik_privacy_settings(user_id,discoverable_in_directory) values($1,false) on conflict(user_id) do nothing',[u.rows[0].id]);if(accountType==='seller'){let base=slugify(shopName),slug=base,n=1;while((await c.query('select 1 from klik_shops where slug=$1',[slug])).rowCount)slug=base+'-'+n++;await c.query('insert into klik_shops(owner_id,slug,name) values($1,$2,$3)',[u.rows[0].id,slug,shopName]);}await c.query('delete from klik_phone_verifications where phone_number=$1',[phone]);await c.query('commit');req.session.regenerate(err=>{if(err)return res.status(500).json({error:'Session indisponible'});req.session.userId=u.rows[0].id;req.session.save(saveError=>{if(saveError)return res.status(500).json({error:'Session indisponible'});res.set('Cache-Control','no-store');res.json({user:publicUser(u.rows[0])})})})}catch(e){await c.query('rollback');if(e.code==='23505')return res.status(409).json({error:e.constraint?.includes('phone')?'Ce numéro est déjà utilisé.':'Cet email est déjà utilisé'});throw e}finally{c.release()}}catch(e){console.error('register',e);res.status(500).json({error:'Création du compte impossible'})}});const adminLoginIdentity=()=>({email:String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase(),userId:String(process.env.KLIK_ADMIN_USER_ID||'').trim()});
+app.post('/api/auth/register',rate({windowMs:3600000,limit:8,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{try{let {email,password,displayName,shopName,phoneNumber,accountType,avatarData}=req.body||{};email=String(email||'').trim().toLowerCase();displayName=String(displayName||'').trim();shopName=String(shopName||displayName||'Mon espace KLIK').trim();if(accountType!=='buyer'&&accountType!=='seller')return res.status(400).json({error:'Choisissez Acheteur ou Vendeur avant de créer le compte.'});const phone=normalizeKLIKPhone(phoneNumber);if(!phone)return res.status(400).json({error:'Ajoutez un numéro valide avec son indicatif pays.'});if(!email)email=phone.replace(/\D/g,'')+'@phone.klik.invalid';if(!/^\S+@\S+\.\S+$/.test(email)||email.length>190)return res.status(400).json({error:'Adresse email invalide'});if(typeof password!=='string'||password.length<10||password.length>100)return res.status(400).json({error:'Mot de passe : 10 caractères minimum'});if(!displayName||displayName.length>80||!shopName||shopName.length>100)return res.status(400).json({error:'Nom requis (80 caractères maximum)'});avatarData=String(avatarData||'');if(avatarData&&(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarData)||avatarData.length>2200000))return res.status(400).json({error:'Photo invalide. Maximum 1,5 Mo.'});const hash=await bcrypt.hash(password,12),c=await pool.connect();try{await c.query('begin');if(process.env.ROBASE_API_KEY){const verification=await c.query('select verified_at from klik_phone_verifications where phone_number=$1 and expires_at>now() for update',[phone]);if(!verification.rowCount||!verification.rows[0].verified_at){await c.query('rollback');return res.status(403).json({error:'Confirmez votre numéro par SMS avant de créer votre compte.'})}}const u=await c.query('insert into klik_users(email,display_name,password_hash,phone_number,avatar_data,account_type) values($1,$2,$3,$4,$5,$6) returning id,email,display_name,phone_number,avatar_data,account_type',[email,displayName,hash,phone,avatarData||null,accountType]);await c.query('insert into klik_privacy_settings(user_id,discoverable_in_directory) values($1,false) on conflict(user_id) do nothing',[u.rows[0].id]);if(accountType==='seller'){let base=slugify(shopName),slug=base,n=1;while((await c.query('select 1 from klik_shops where slug=$1',[slug])).rowCount)slug=base+'-'+n++;await c.query('insert into klik_shops(owner_id,slug,name) values($1,$2,$3)',[u.rows[0].id,slug,shopName]);}await c.query('delete from klik_phone_verifications where phone_number=$1',[phone]);await c.query('commit');req.session.regenerate(err=>{if(err)return res.status(500).json({error:'Session indisponible'});req.session.userId=u.rows[0].id;req.session.save(saveError=>{if(saveError)return res.status(500).json({error:'Session indisponible'});res.set('Cache-Control','no-store');res.json({user:publicUser(u.rows[0])})})})}catch(e){await c.query('rollback');if(e.code==='23505')return res.status(409).json({error:e.constraint?.includes('phone')?'Ce numéro est déjà utilisé.':'Cet email est déjà utilisé'});throw e}finally{c.release()}}catch(e){console.error('register',e);res.status(500).json({error:'Création du compte impossible'})}});
+const passwordRecoveryRequestLimiter=rate({windowMs:15*60*1000,limit:4,standardHeaders:true,legacyHeaders:false,message:{error:'Trop de demandes. Réessayez dans 15 minutes.'}});
+const passwordRecoveryVerifyLimiter=rate({windowMs:15*60*1000,limit:8,standardHeaders:true,legacyHeaders:false,message:{error:'Trop de tentatives. Réessayez plus tard.'}});
+function isProtectedAdminAccount(row){const cfg=adminLoginIdentity();return !!row&&(String(row.id)===cfg.userId||String(row.email||'').trim().toLowerCase()===cfg.email)}
+async function invalidateUserSessions(client,userId){await client.query("DELETE FROM klik_sessions WHERE sess->>'userId'=$1",[userId])}
+async function sendKLIKRecoveryEmail(email,token){
+ const key=String(process.env.RESEND_API_KEY||''),from=String(process.env.RESEND_FROM_EMAIL||'');
+ if(!key||!from)return false;
+ const link='https://klik-commerce.onrender.com/?password-reset='+encodeURIComponent(token);
+ const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({from,to:[email],subject:'Réinitialisation de votre mot de passe KLIK',html:'<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172b43"><h2>Réinitialiser votre mot de passe KLIK</h2><p>Une demande de réinitialisation a été reçue pour votre compte KLIK.</p><p><a href="'+link+'" style="display:inline-block;padding:12px 18px;background:#315cf5;color:#fff;text-decoration:none;border-radius:10px">Choisir un nouveau mot de passe</a></p><p>Ce lien expire dans 30 minutes et ne peut être utilisé qu’une seule fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p></div>'})});
+ if(!response.ok)throw new Error('Resend HTTP '+response.status);
+ return true;
+}
+app.post('/api/auth/recovery/request',passwordRecoveryRequestLimiter,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const identifier=String(req.body?.identifier||'').trim();
+ if(!identifier||identifier.length>190)return res.status(400).json({error:'Saisissez votre numéro ou votre adresse e-mail.'});
+ try{
+  let account=null,channel='';
+  if(identifier.includes('@')){
+   const email=identifier.toLowerCase();
+   const found=await pool.query("SELECT id,email,phone_number FROM klik_users WHERE lower(email)=$1 AND email NOT LIKE '%@phone.klik.invalid' LIMIT 1",[email]);
+   account=found.rows[0]||null;channel='email';
+   const configured=!!(process.env.RESEND_API_KEY&&process.env.RESEND_FROM_EMAIL);let deliveryFailed=false;
+   if(account&&!isProtectedAdminAccount(account)&&configured){
+    const token=crypto.randomBytes(32).toString('base64url'),hash=crypto.createHash('sha256').update(token).digest('hex');
+    await pool.query('INSERT INTO klik_email_password_recovery(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval \'30 minutes\') ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at,created_at=now()',[account.id,hash]);
+    try{await sendKLIKRecoveryEmail(email,token)}catch(error){deliveryFailed=true;await pool.query('DELETE FROM klik_email_password_recovery WHERE user_id=$1',[account.id]);console.error('KLIK recovery email delivery:',error.message)}
+   }
+   return res.json({ok:true,channel,deliveryConfigured:configured&&!deliveryFailed,message:'Si le compte existe et que le service est disponible, les instructions seront envoyées à cette adresse.'});
+  }
+  const phone=normalizeKLIKPhone(identifier);
+  if(!phone)return res.status(400).json({error:'Numéro invalide. Utilisez l’indicatif international.'});
+  const found=await pool.query('SELECT id,email,phone_number FROM klik_users WHERE phone_number=$1 LIMIT 1',[phone]);
+  account=found.rows[0]||null;channel='sms';
+  const configured=!!process.env.ROBASE_API_KEY;
+  if(account&&!isProtectedAdminAccount(account)&&configured){
+   const sent=await robaseRequest('otp/send',{phone_number:phone,code_length:6,ttl_seconds:600,language:'fr'});
+   const otpId=String(sent.otp_id||sent.id||'');
+   if(!otpId||otpId.length>200)throw new Error('Réponse SMS invalide.');
+   await pool.query('INSERT INTO klik_phone_password_recovery(user_id,phone_number,otp_id,expires_at) VALUES($1,$2,$3,now()+interval \'10 minutes\') ON CONFLICT(user_id) DO UPDATE SET phone_number=excluded.phone_number,otp_id=excluded.otp_id,expires_at=excluded.expires_at,created_at=now()',[account.id,phone,otpId]);
+  }
+  res.json({ok:true,channel,deliveryConfigured:configured,message:'Si le compte existe et que le service est disponible, un code sera envoyé au numéro associé.'});
+ }catch(error){console.error('KLIK password recovery request:',error.message);res.status(200).json({ok:true,channel:identifier.includes('@')?'email':'sms',deliveryConfigured:false,message:'La demande ne peut pas être traitée pour le moment. Réessayez plus tard.'})}
+});
+app.post('/api/auth/recovery/verify-phone',passwordRecoveryVerifyLimiter,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const phone=normalizeKLIKPhone(req.body?.phoneNumber),code=String(req.body?.code||'').trim(),password=req.body?.newPassword;
+ if(!phone||!/^\d{6}$/.test(code)||typeof password!=='string'||password.length<10||password.length>100)return res.status(400).json({error:'Vérifiez le numéro, le code et le nouveau mot de passe (10 caractères minimum).'});
+ if(!process.env.ROBASE_API_KEY)return res.status(503).json({error:'La récupération par SMS n’est pas encore configurée sur KLIK.'});
+ const client=await pool.connect();
+ try{
+  const pending=await client.query('SELECT r.user_id,r.otp_id,u.email FROM klik_phone_password_recovery r JOIN klik_users u ON u.id=r.user_id WHERE r.phone_number=$1 AND r.expires_at>now()',[phone]);
+  if(!pending.rowCount)return res.status(400).json({error:'Code expiré ou incorrect. Recommencez la demande.'});
+  const row=pending.rows[0];
+  if(isProtectedAdminAccount({id:row.user_id,email:row.email}))return res.status(403).json({error:'Ce compte nécessite sa procédure de sécurité administrateur.'});
+  const checked=await robaseRequest('otp/verify',{otp_id:row.otp_id,code});
+  if(!(checked.verified===true||checked.status==='verified'||checked.status==='approved'))return res.status(400).json({error:'Code incorrect. Vérifiez le SMS et réessayez.'});
+  const hash=await bcrypt.hash(password,12);
+  await client.query('BEGIN');
+  const consumed=await client.query('DELETE FROM klik_phone_password_recovery WHERE user_id=$1 AND phone_number=$2 AND expires_at>now() RETURNING user_id',[row.user_id,phone]);
+  if(!consumed.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Ce code a déjà été utilisé. Recommencez la demande.'})}
+  await client.query('UPDATE klik_users SET password_hash=$1 WHERE id=$2',[hash,row.user_id]);
+  await client.query('DELETE FROM klik_email_password_recovery WHERE user_id=$1',[row.user_id]);
+  await invalidateUserSessions(client,row.user_id);
+  await client.query('COMMIT');
+  res.json({ok:true,message:'Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.'});
+ }catch(error){await client.query('ROLLBACK').catch(()=>{});console.error('KLIK phone password recovery:',error.message);res.status(503).json({error:'La récupération est temporairement indisponible. Réessayez plus tard.'})}finally{client.release()}
+});
+app.post('/api/auth/recovery/reset-email',passwordRecoveryVerifyLimiter,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const token=String(req.body?.token||''),password=req.body?.newPassword;
+ if(!/^[A-Za-z0-9_-]{40,60}$/.test(token)||typeof password!=='string'||password.length<10||password.length>100)return res.status(400).json({error:'Lien invalide ou nouveau mot de passe trop court (10 caractères minimum).'});
+ const tokenHash=crypto.createHash('sha256').update(token).digest('hex'),client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  const pending=await client.query('SELECT r.user_id,u.email FROM klik_email_password_recovery r JOIN klik_users u ON u.id=r.user_id WHERE r.token_hash=$1 AND r.expires_at>now() FOR UPDATE',[tokenHash]);
+  if(!pending.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Ce lien a expiré ou a déjà été utilisé. Recommencez la demande.'})}
+  const row=pending.rows[0];
+  if(isProtectedAdminAccount({id:row.user_id,email:row.email})){await client.query('ROLLBACK');return res.status(403).json({error:'Ce compte nécessite sa procédure de sécurité administrateur.'})}
+  const hash=await bcrypt.hash(password,12);
+  await client.query('UPDATE klik_users SET password_hash=$1 WHERE id=$2',[hash,row.user_id]);
+  await client.query('DELETE FROM klik_email_password_recovery WHERE user_id=$1',[row.user_id]);
+  await client.query('DELETE FROM klik_phone_password_recovery WHERE user_id=$1',[row.user_id]);
+  await invalidateUserSessions(client,row.user_id);
+  await client.query('COMMIT');
+  res.json({ok:true,message:'Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.'});
+ }catch(error){await client.query('ROLLBACK').catch(()=>{});console.error('KLIK email password recovery:',error.message);res.status(503).json({error:'La récupération est temporairement indisponible. Réessayez plus tard.'})}finally{client.release()}
+});
+
+const adminLoginIdentity=()=>({email:String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase(),userId:String(process.env.KLIK_ADMIN_USER_ID||'').trim()});
 function adminAttemptIpHash(req){return crypto.createHmac('sha256',String(process.env.SESSION_SECRET||'')).update(String(req.ip||req.socket?.remoteAddress||'unknown')).digest('hex')}
 async function notifyAdminSecurity(title,body,tag){if(!pushReady())return;const cfg=adminLoginIdentity();if(!cfg.userId)return;try{const rows=await pool.query('SELECT id,endpoint,p256dh,auth FROM klik_admin_security_push_subscriptions WHERE user_id=$1',[cfg.userId]);const payload=JSON.stringify({title,body,url:'/admin-analytics.html',tag});for(const sub of rows.rows){try{await webPush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},payload,{TTL:300,urgency:'high'})}catch(e){if(e.statusCode===404||e.statusCode===410)await pool.query('DELETE FROM klik_admin_security_push_subscriptions WHERE id=$1',[sub.id]);else console.error('admin security push failed',e.statusCode||e.message)}}}catch(e){console.error('admin security push error',e.message)}}
 
