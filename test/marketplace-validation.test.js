@@ -75,3 +75,22 @@ test('circular-economy listing attributes are accepted and sanitized', () => {
   const tooMany = Object.fromEntries(allowedKeys.map(key => [key, 'x']));
   assert.equal(validCategoryAttributes(tooMany), null);
 });
+
+
+test('Marketplace generic category fields and legacy labels are accepted', () => {
+  const { validCategoryAttributes } = require('../marketplace-validation');
+  assert.deepEqual(validCategoryAttributes({
+    'Marque / référence': 'Référence A12',
+    'Détails utiles': 'Convient à plusieurs usages'
+  }), {
+    'Marque / référence': 'Référence A12',
+    'Détails utiles': 'Convient à plusieurs usages'
+  });
+  assert.deepEqual(validCategoryAttributes({
+    'Type de produit': 'Accessoire',
+    'Autre précision': 'Compatible avec plusieurs modèles'
+  }), {
+    'Type de produit': 'Accessoire',
+    'Autre précision': 'Compatible avec plusieurs modèles'
+  });
+});
