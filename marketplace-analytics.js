@@ -288,8 +288,8 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
     const client=await pool.connect();
     try{
       const target=await client.query('SELECT id,email FROM klik_users WHERE id=$1',[id]);
-      if(!target.rowCount){client.release();return res.status(404).json({error:'Compte introuvable.'});}
-      if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase()){client.release();return res.status(403).json({error:'Le compte administrateur principal ne peut pas être suspendu depuis cette console.'});}
+      if(!target.rowCount)return res.status(404).json({error:'Compte introuvable.'});
+      if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase())return res.status(403).json({error:'Le compte administrateur principal ne peut pas être suspendu depuis cette console.'});
       await client.query('BEGIN');
       await client.query(`UPDATE klik_users SET moderation_status='suspended',moderation_reason=$2,moderated_at=now(),moderated_by=$3 WHERE id=$1`,[id,reason,req.session.userId]);
       await client.query(`INSERT INTO klik_admin_moderation_audit(target_user_id,admin_user_id,action,reason) VALUES($1,$2,'suspended',$3)`,[id,req.session.userId,reason]);
@@ -307,7 +307,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
     try{
       const target=await client.query('SELECT id,email FROM klik_users WHERE id=$1',[id]);
       if(!target.rowCount){client.release();return res.status(404).json({error:'Compte introuvable.'});}
-      if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase()){client.release();return res.status(403).json({error:'Action non autorisée sur le compte administrateur principal.'});}
+      if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase())return res.status(403).json({error:'Action non autorisée sur le compte administrateur principal.'});
       await client.query('BEGIN');
       await client.query(`UPDATE klik_users SET moderation_status='active',moderation_reason=NULL,moderated_at=now(),moderated_by=$2 WHERE id=$1`,[id,req.session.userId]);
       await client.query(`INSERT INTO klik_admin_moderation_audit(target_user_id,admin_user_id,action,reason) VALUES($1,$2,'reactivated',$3)`,[id,req.session.userId,reason]);
