@@ -1,0 +1,27 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+test('legacy seller accounts with an owned shop are restored to seller role', () => {
+  const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+  assert.match(server, /UPDATE klik_users u SET account_type='seller' WHERE u\.account_type IS DISTINCT FROM 'seller' AND EXISTS \(SELECT 1 FROM klik_shops s WHERE s\.owner_id=u\.id\)/);
+});
+
+test('phone login accepts canonical and legacy stored phone formats without ambiguous matches', () => {
+  const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+  assert.match(server, /const digits=phone\.slice\(1\),legacyDigits=\[digits,'00'\+digits\]/);
+  assert.match(server, /if\(!r\.rowCount\)\{r=await pool\.query\("select \* from klik_users where regexp_replace/);
+  assert.match(server, /if\(r\.rowCount>1\)r=\{rowCount:0,rows:\[\]\}/);
+});
+
+test('login and registration persist regenerated sessions before confirming success', () => {
+  const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+  assert.ok(server.includes("req.session.save(saveError=>{if(saveError)return res.status(500).json({error:'Session indisponible'});res.set('Cache-Control','no-store');res.json({user:publicUser(r.rows[0])})"));
+  assert.ok(server.includes("req.session.userId=u.rows[0].id;req.session.save(saveError=>"));
+});
+
+test('current-user endpoint is not cached between buyer and seller sessions', () => {
+  const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+  assert.match(server, /app\.get\('\/api\/me',auth,async\(req,res\)=>\{[\s\S]*?res\.set\('Cache-Control','no-store'\);res\.json\(\{user:publicUser/);
+});
