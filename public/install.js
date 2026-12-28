@@ -47,7 +47,7 @@
     const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Fermer');close.style.cssText='border:0;background:transparent;color:#fff;font-size:23px;padding:2px 4px';
     close.addEventListener('click',remove);panel.append(mark,copy,action,close);document.body.append(panel);
   }
-  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredPrompt=event;if(panel){const b=panel.querySelector('button');if(b)b.textContent='Installer'}else show()});
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredPrompt=event;document.getElementById('klikInstallPrompt')?.remove();if(panel){const b=panel.querySelector('button');if(b)b.textContent='Installer'}else show()});
   window.addEventListener('appinstalled',remove);
   if('serviceWorker'in navigator&&location.protocol==='https:'){
     window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(e=>console.warn('KLIK service worker:',e)));
