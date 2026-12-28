@@ -27,6 +27,12 @@
   <p class="muted">Active les notifications sur cet appareil pour recevoir une alerte lorsqu'une tentative suspecte vise le compte administrateur.</p>
   <button id="enableSecurityAlerts" type="button" class="secondary">Activer les alertes de sécurité sur cet appareil</button>
  </section>
+ <section class="section panel" id="marketplaceModerationPanel">
+  <div class="filters"><div style="flex:1"><h2>Publications Marketplace · Modération</h2><p class="muted">Toutes les nouvelles annonces et demandes d’achat attendent ton approbation avant leur publication publique.</p></div><button id="refreshModeration" type="button" class="secondary">Actualiser</button></div>
+  <div id="moderationSummary" class="status">Chargement de la file de modération…</div>
+  <div id="moderationQueue"><p class="muted">Les publications en attente apparaîtront ici.</p></div>
+  <p class="muted">Vérifie les photos, prix, coordonnées, identité déclarée et cohérence de chaque publication. Une approbation ne constitue pas une garantie d’identité ni une certification du produit.</p>
+ </section>
  <section class="panel filters">
   <div class="field"><label for="from">Du</label><input id="from" type="date"></div>
   <div class="field"><label for="to">Au</label><input id="to" type="date"></div>
@@ -125,6 +131,7 @@ async function load(){
   $('daily').replaceChildren(...(d.daily||[]).map(x=>{const el=document.createElement('div');el.className='day';const b=document.createElement('b');b.textContent=new Date(x.activity_date).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});const t=document.createElement('span');t.textContent='Inscriptions : '+number(x.registrations);const v=document.createElement('span');v.textContent='Visites : '+number(x.visits);const l=document.createElement('span');l.textContent="J'aime : "+number(x.likes);const fo=document.createElement('span');fo.textContent='Abonnés : '+number(x.followers);const c=document.createElement('span');c.textContent='Contacts : '+number(x.interested_contacts);el.append(b,t,v,l,fo,c);return el}));
   status('Statistiques chargées. Les données sont réelles et la collecte commence avec cette version.');
   await loadUsers();
+  await loadMarketplaceModeration();
  }catch(e){if(e.status===401)showLogin('Ta session a expiré. Reconnecte-toi.');else status(e.message,true);$('cards').replaceChildren();$('daily').textContent='Statistiques indisponibles.';$('users').innerHTML='<tr><td colspan="5">'+e.message+'</td></tr>'}
 }
 let usersOffset=0;const usersPageSize=50;
@@ -154,6 +161,45 @@ function dossierSection(root,title,rows,fields){
  else{const table=document.createElement('table');const head=document.createElement('tr');fields.forEach(f=>{const th=document.createElement('th');th.textContent=f[1];head.append(th)});const thead=document.createElement('thead');thead.append(head);const body=document.createElement('tbody');rows.forEach(row=>{const tr=document.createElement('tr');fields.forEach(f=>{const td=document.createElement('td');const value=row[f[0]];td.textContent=value===null||value===undefined?'—':(typeof value==='object'?JSON.stringify(value):String(value));tr.append(td)});body.append(tr)});table.append(thead,body);wrap.append(table)}
  section.append(wrap);root.append(section);
 }
+
+async function loadMarketplaceModeration(){
+ const root=$('moderationQueue'),summary=$('moderationSummary');
+ summary.textContent='Chargement des publications en attente…';root.textContent='';
+ try{
+  const d=await api('/api/marketplace/admin/moderation/queue');
+  summary.textContent=number(d.counts?.total||0)+' publication(s) en attente · '+number(d.counts?.listings||0)+' annonce(s) · '+number(d.counts?.requests||0)+' demande(s) d’achat.';
+  const groups=[['Annonces de vente',d.listings||[],'listing'],['Demandes d’achat',d.requests||[],'request']];
+  for(const [heading,items,kind] of groups){
+   const title=document.createElement('h3');title.textContent=heading+' ('+items.length+')';root.append(title);
+   if(!items.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Aucune publication en attente.';root.append(empty);continue}
+   for(const item of items){
+    const card=document.createElement('article');card.className='panel';card.style.margin='10px 0';
+    const h=document.createElement('h3');h.textContent=item.title;card.append(h);
+    const meta=document.createElement('p');meta.className='muted';meta.textContent=(item.owner_name||'Compte')+' · '+(item.owner_email||'')+' · '+(item.owner_phone||'Téléphone non renseigné')+' · '+date(item.created_at);card.append(meta);
+    const desc=document.createElement('p');desc.textContent=item.description||'';card.append(desc);
+    const details=document.createElement('p');details.textContent=kind==='listing'?[item.category,item.item_condition,item.price+' '+item.currency,item.location_label,item.country_name].filter(Boolean).join(' · '):[item.category,'Quantité : '+item.quantity,item.budget_max===null?'Budget non précisé':'Budget : '+item.budget_max+' '+item.currency,item.location_label,item.country_name].filter(Boolean).join(' · ');card.append(details);
+    const gallery=Array.isArray(item.image_gallery)?item.image_gallery:[];const images=[item.image_data,...gallery].filter((v,i,a)=>v&&a.indexOf(v)===i).slice(0,5);
+    if(images.length){const strip=document.createElement('div');strip.style.display='flex';strip.style.flexWrap='wrap';strip.style.gap='8px';for(const src of images){if(typeof src!=='string'||!src.startsWith('data:image/'))continue;const img=document.createElement('img');img.src=src;img.alt='Photo de la publication';img.loading='lazy';img.style.width='110px';img.style.height='90px';img.style.objectFit='cover';img.style.borderRadius='9px';strip.append(img)}card.append(strip)}
+    const actions=document.createElement('div');actions.className='filters';
+    const approve=document.createElement('button');approve.type='button';approve.textContent='Approuver et publier';
+    const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='Refuser';
+    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Supprimer';
+    const note=document.createElement('input');note.placeholder='Motif du refus ou de suppression (obligatoire pour refuser)';note.maxLength=500;note.style.flex='1';note.style.minWidth='220px';
+    async function decide(action){
+     if(action==='approve'&&!confirm('Confirmer la publication publique de cette annonce ?'))return;
+     if(action==='reject'&&note.value.trim().length<5){alert('Indique un motif précis (5 caractères minimum).');note.focus();return}
+     if(action==='delete'&&!confirm('Retirer cette publication de l’affichage public ? L’action sera journalisée et ne supprimera pas le compte de son auteur.'))return;
+     for(const b of [approve,reject,remove])b.disabled=true;
+     try{const result=await api('/api/marketplace/admin/moderation/'+kind+'/'+encodeURIComponent(item.id)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:note.value.trim()})});alert(result.message);await loadMarketplaceModeration()}
+     catch(e){alert(e.message);for(const b of [approve,reject,remove])b.disabled=false}
+    }
+    approve.addEventListener('click',()=>decide('approve'));reject.addEventListener('click',()=>decide('reject'));remove.addEventListener('click',()=>decide('delete'));
+    actions.append(approve,reject,remove);card.append(note,actions);root.append(card);
+   }
+  }
+ }catch(e){summary.textContent=e.message;summary.classList.add('error');root.textContent='Impossible de charger les publications en attente.'}
+}
+$('refreshModeration').addEventListener('click',()=>loadMarketplaceModeration());
 
 async function loadAdminReports(){
  const root=$('globalReports');root.textContent='Chargement des signalements…';
