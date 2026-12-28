@@ -99,6 +99,7 @@ ALTER TABLE klik_shops ADD CONSTRAINT klik_shops_currency_check CHECK(currency ~
 ALTER TABLE klik_shops ADD COLUMN IF NOT EXISTS location_label text NOT NULL DEFAULT '';
 ALTER TABLE klik_shops ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE klik_shops ADD COLUMN IF NOT EXISTS longitude double precision;
+UPDATE klik_users u SET account_type='seller' WHERE u.account_type IS DISTINCT FROM 'seller' AND EXISTS (SELECT 1 FROM klik_shops s WHERE s.owner_id=u.id);
 CREATE TABLE IF NOT EXISTS klik_products(id uuid primary key default gen_random_uuid(),shop_id uuid not null references klik_shops(id) on delete cascade,name text not null,description text not null default '',price numeric(14,2) not null check(price>=0),image_url text,image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb,active boolean not null default true,created_at timestamptz default now(),updated_at timestamptz default now());
 ALTER TABLE klik_products ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'XOF';
 ALTER TABLE klik_products ADD COLUMN IF NOT EXISTS image_gallery jsonb NOT NULL DEFAULT '[]'::jsonb;
@@ -315,8 +316,8 @@ app.post('/api/auth/login',rate({windowMs:60000,limit:12,standardHeaders:true,le
    if(activeBlock.rowCount){res.set('Retry-After',String(Math.max(1,Math.ceil((new Date(activeBlock.rows[0].blocked_until).getTime()-Date.now())/1000))));return res.status(429).json({error:'Protection administrateur activée : trop de tentatives. Réessaie après le délai de sécurité.'})}
   }
   let r;
-  if(identifier.includes('@'))r=await pool.query('select * from klik_users where email=$1',[email]);
-  else{const phone=normalizeKLIKPhone(identifier);r=phone?await pool.query('select * from klik_users where phone_number=$1',[phone]):{rowCount:0,rows:[]}}
+  if(identifier.includes('@'))r=await pool.query('select * from klik_users where lower(email)=$1',[email]);
+  else{const phone=normalizeKLIKPhone(identifier);if(phone){const digits=phone.slice(1),legacyDigits=[digits,'00'+digits];if(phone.startsWith('+229'))legacyDigits.push(digits.slice(3));r=await pool.query("select * from klik_users where phone_number=$1 or regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=any($2::text[]) limit 2",[phone,legacyDigits]);}else r={rowCount:0,rows:[]}}
   const passwordOk=!!r.rowCount&&await bcrypt.compare(String(req.body.password||''),r.rows[0].password_hash);
   const isExactAdmin=!!r.rowCount&&String(r.rows[0].id)===cfg.userId&&String(r.rows[0].email||'').trim().toLowerCase()===cfg.email;
   if(!passwordOk||(isAdminAttempt&&!isExactAdmin)){
@@ -338,7 +339,7 @@ app.post('/api/auth/login',rate({windowMs:60000,limit:12,standardHeaders:true,le
    const mfa=await pool.query('SELECT enabled FROM klik_admin_totp WHERE user_id=$1',[r.rows[0].id]);
    if(mfa.rows[0]?.enabled)return req.session.regenerate(err=>{if(err)return res.status(500).json({error:'Session indisponible'});req.session.pendingAdminMfaUserId=r.rows[0].id;req.session.pendingAdminMfaExpiresAt=Date.now()+5*60*1000;req.session.cookie.maxAge=5*60*1000;req.session.save(se=>{if(se)return res.status(500).json({error:'Session indisponible'});res.json({requiresTwoFactor:true})})});
   }
-  req.session.regenerate(err=>{if(err)return res.status(500).json({error:'Session indisponible'});req.session.userId=r.rows[0].id;if(isExactAdmin)req.session.cookie.maxAge=30*60*1000;res.json({user:publicUser(r.rows[0])})});
+  req.session.regenerate(err=>{if(err)return res.status(500).json({error:'Session indisponible'});req.session.userId=r.rows[0].id;if(isExactAdmin)req.session.cookie.maxAge=30*60*1000;req.session.save(saveError=>{if(saveError)return res.status(500).json({error:'Session indisponible'});res.set('Cache-Control','no-store');res.json({user:publicUser(r.rows[0])})})});
  }catch(e){console.error('KLIK login security:',e.message);res.status(500).json({error:'Erreur de connexion'})}
 });app.post('/api/auth/logout',(req,res)=>req.session.destroy(()=>{res.clearCookie('connect.sid');res.json({ok:true})}));
 function normalizeKLIKPhone(value){let n=String(value||'').trim().replace(/[\s().-]/g,'');if(n.startsWith('00'))n='+'+n.slice(2);if(/^\d{8}$/.test(n))n='+229'+n;if(/^\d{10,15}$/.test(n))n='+'+n;return n.charAt(0)==='+'&&/^[1-9]\d{7,14}$/.test(n.slice(1))?n:null}
