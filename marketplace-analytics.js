@@ -55,12 +55,13 @@ async function recordKLIKPageView(pool, { visitorKey, userId, path }) {
   );
 }
 
-function registerKLIKAnalytics(app, { pool, auth, admin }) {
+function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
   const range = req => {
     const from = String(req.query.from || '').slice(0, 10);
     const to = String(req.query.to || '').slice(0, 10);
     const valid = value => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
     if (!valid(from) || !valid(to) || (from && to && from > to)) return null;
+    if (from && to && (Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000 > 365) return null;
     return { from: from || null, to: to || null };
   };
   const whereDate = (field, r, startIndex = 1) => {
@@ -176,9 +177,10 @@ function registerKLIKAnalytics(app, { pool, auth, admin }) {
     } catch(error){res.status(500).json({error:'Interactions indisponibles.'})}
   });
 
+  const engagementLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
   for (const kind of ['like','follow']) {
     const table = kind === 'like' ? 'klik_public_profile_likes' : 'klik_public_profile_follows';
-    app.post('/api/marketplace/public-business/:slug/'+kind, auth, async(req,res)=>{
+    app.post('/api/marketplace/public-business/:slug/'+kind, auth, engagementLimiter, async(req,res)=>{
       try{
         const org=await pool.query('SELECT id FROM klik_procurement_organizations WHERE public_slug=$1 AND public_profile_enabled=true AND deleted_at IS NULL',[String(req.params.slug||'').slice(0,80)]);
         if(!org.rowCount)return res.status(404).json({error:'Cette page publique est indisponible.'});
