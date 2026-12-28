@@ -8,7 +8,7 @@
  #loginPanel{display:block;margin:16px 0}#adminContent{display:none}.login-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.login-row .field{min-width:0}@media(max-width:520px){.login-row{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="/klik-theme.css?v=1">
-</head>
+<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KLIK"></head>
 <body>
 <header><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><a href="/">← Retour à KLIK</a><button id="adminLogout" type="button" style="display:none;background:#fff;color:#39266e;border:1px solid #e7e0f2">Se déconnecter</button></div><h1>Administration KLIK</h1><div>Audience, utilisateurs et statistiques de la plateforme</div></header>
 <main class="wrap">
@@ -214,4 +214,4 @@ $('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-
 $('usersNext').addEventListener('click',()=>{usersOffset+=usersPageSize;loadUsers()});
 $('apply').addEventListener('click',load);$('searchBtn').addEventListener('click',()=>{usersOffset=0;loadUsers()});$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){usersOffset=0;loadUsers()}});init();
 </script>
-</body></html>
+<script src="/install.js?v=2" defer></script></body></html>
