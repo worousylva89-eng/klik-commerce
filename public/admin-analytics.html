@@ -72,20 +72,27 @@ async function secureAdminLogout(){
 function showLogin(message){resetAdminLoginFields();$('loginPanel').style.display='block';$('adminContent').style.display='none';$('adminLogout').style.display='none';$('loginIdentifier').value='';$('loginPassword').value='';status(message||'Connecte-toi avec ton compte KLIK administrateur.',false)}
 
 function base64UrlToBytes(value){const padded=value+'='.repeat((4-value.length%4)%4);const raw=atob(padded.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+const ADMIN_ALERT_STORAGE='klik-admin-security-alerts-v1';
+async function renderAdminAlertState(){const btn=$('enableSecurityAlerts');if(!btn)return;let enabled=false;try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();enabled=!!sub&&Notification.permission==='granted'}catch{}btn.textContent=enabled?'Désactiver les alertes sur cet appareil':'Activer les alertes de sécurité sur cet appareil';btn.dataset.enabled=enabled?'true':'false'}
 $('enableSecurityAlerts').addEventListener('click',async()=>{
  const btn=$('enableSecurityAlerts');btn.disabled=true;
  try{
   if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw new Error('Ce navigateur ne prend pas en charge les notifications push.');
-  const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Autorise les notifications KLIK dans les paramètres du navigateur.');
-  const config=await api('/api/push/public-key');if(!config.enabled||!config.key)throw new Error('Les notifications push ne sont pas configurées sur le serveur.');
-  const registration=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
-  let subscription=await registration.pushManager.getSubscription();
-  if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(config.key)});
-  await api('/api/push/subscribe/user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription})});
-  status('Alertes de sécurité activées sur cet appareil.',false);btn.textContent='Alertes activées sur cet appareil';
- }catch(error){status('Activation des alertes impossible : '+error.message,true)}
- finally{btn.disabled=false}
+  const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==='granted'){
+   const response=await fetch('/api/admin/security/alerts/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint})});if(!response.ok)throw new Error('Désactivation serveur impossible.');await sub.unsubscribe();localStorage.removeItem(ADMIN_ALERT_STORAGE);status('Alertes désactivées sur cet appareil.',false);
+  }else{
+   const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Autorise les notifications dans les paramètres du navigateur.');
+   const config=await fetch('/api/push/public-key').then(r=>r.json());if(!config.enabled||!config.key)throw new Error('Les notifications push ne sont pas configurées sur le serveur.');
+   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(config.key)});
+   const response=await fetch('/api/admin/security/alerts/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON()})});if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Enregistrement impossible.')}
+   localStorage.setItem(ADMIN_ALERT_STORAGE,JSON.stringify({enabled:true,updatedAt:Date.now()}));status('Alertes activées. Elles resteront actives après ta déconnexion.',false);
+  }
+ }catch(e){status('Gestion des alertes impossible : '+e.message,true)}
+ finally{btn.disabled=false;await renderAdminAlertState()}
 });
+renderAdminAlertState();
+
 $('adminLogout').addEventListener('click',secureAdminLogout);
 let adminMfaChallenge=false;
 function resetAdminLoginFields(){adminMfaChallenge=false;$('twoFactorRow').hidden=true;$('loginIdentifier').disabled=false;$('loginPassword').disabled=false;$('loginIdentifier').required=true;$('loginPassword').required=true;$('loginTwoFactorCode').value='';$('loginTwoFactorCode').required=false}
