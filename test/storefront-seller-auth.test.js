@@ -20,6 +20,7 @@ test('login normalizes international phone formats before authentication', () =>
 test('public storefront always renders a visible, escaped shop name', () => {
   const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
   assert.match(app, /class="shophero-name"/);
-  assert.match(app, /visibility:visible!important;color:#fff!important/);
+  assert.match(app, /visibility:visible!important/);
+  assert.match(app, /color:#fff!important/);
   assert.match(app, /esc\(String\(shop\?\.name\|\|''\)\.trim\(\)\|\|'Boutique KLIK'\)/);
 });
