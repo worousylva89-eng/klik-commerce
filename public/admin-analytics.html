@@ -11,7 +11,7 @@
 <body>
 <header><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><a href="/">← Retour à KLIK</a><button id="adminLogout" type="button" style="display:none;background:#fff;color:#39266e;border:1px solid #e7e0f2">Se déconnecter</button></div><h1>Administration KLIK</h1><div>Audience, utilisateurs et statistiques de la plateforme</div></header>
 <main class="wrap">
- <section id="loginPanel" class="panel"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte KLIK autorisé. Seul le compte administrateur configuré pourra afficher les données.</p><form id="loginForm"><div class="login-row"><div class="field"><label for="loginIdentifier">Adresse e-mail KLIK</label><input id="loginIdentifier" type="email" autocomplete="username" required placeholder="Adresse e-mail administrateur"></div><div class="field"><label for="loginPassword">Mot de passe KLIK</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><p><button type="submit">Se connecter</button></p></form></section>
+ <section id="loginPanel" class="panel"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte KLIK autorisé. Seul le compte administrateur configuré pourra afficher les données.</p><div id="loginStatus" class="status" role="status">Authentification requise.</div><form id="loginForm"><div class="login-row"><div class="field"><label for="loginIdentifier">Adresse e-mail KLIK</label><input id="loginIdentifier" type="email" autocomplete="username" required placeholder="Adresse e-mail administrateur"></div><div class="field"><label for="loginPassword">Mot de passe KLIK</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><p><button type="submit">Se connecter</button></p></form></section>
  <div id="adminContent">
  <div id="status" class="status">Connecte-toi pour accéder à l’administration.</div>
  <section class="panel filters">
@@ -37,7 +37,7 @@
 const $=id=>document.getElementById(id);
 const number=n=>new Intl.NumberFormat('fr-FR').format(Number(n)||0);
 const date=v=>v?new Date(v).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Jamais';
-function status(message,error=false){$('status').textContent=message;$('status').className='status'+(error?' error':'')}
+function status(message,error=false){const target=$('adminContent').style.display==='none'?$('loginStatus'):$('status');target.textContent=message;target.className='status'+(error?' error':'')}
 async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',headers:{Accept:'application/json',...(options.headers||{})},...options});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Requête impossible ('+r.status+').');e.status=r.status;throw e}return d}
 const ADMIN_EMAIL='worouleopold27@gmail.com',ADMIN_USER_ID='e125919a-c16f-473c-abf5-03e61d8bcb59';
 function isAuthorizedAdmin(user){return !!user&&String(user.id||'')===ADMIN_USER_ID&&String(user.email||'').trim().toLowerCase()===ADMIN_EMAIL}
