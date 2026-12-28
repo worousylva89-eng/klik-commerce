@@ -14,6 +14,11 @@
  <section id="loginPanel" class="panel"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte KLIK autorisé. Seul le compte administrateur configuré pourra afficher les données.</p><div id="loginStatus" class="status" role="status">Authentification requise.</div><form id="loginForm" autocomplete="off"><div class="login-row"><div class="field"><label for="loginIdentifier">Adresse e-mail KLIK</label><input id="loginIdentifier" type="email" autocomplete="off" required placeholder="Adresse e-mail administrateur"></div><div class="field"><label for="loginPassword">Mot de passe KLIK</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><p><button type="submit">Se connecter</button></p></form></section>
  <div id="adminContent">
  <div id="status" class="status">Connecte-toi pour accéder à l’administration.</div>
+ <section class="panel section" id="securityAlertsPanel">
+  <h2>Protection anti-intrusion</h2>
+  <p class="muted">Active les notifications sur cet appareil pour recevoir une alerte lorsqu'une tentative suspecte vise le compte administrateur.</p>
+  <button id="enableSecurityAlerts" type="button" class="secondary">Activer les alertes de sécurité sur cet appareil</button>
+ </section>
  <section class="panel filters">
   <div class="field"><label for="from">Du</label><input id="from" type="date"></div>
   <div class="field"><label for="to">Au</label><input id="to" type="date"></div>
@@ -58,6 +63,22 @@ async function secureAdminLogout(){
 }
 
 function showLogin(message){$('loginPanel').style.display='block';$('adminContent').style.display='none';$('adminLogout').style.display='none';$('loginIdentifier').value='';$('loginPassword').value='';status(message||'Connecte-toi avec ton compte KLIK administrateur.',false)}
+
+function base64UrlToBytes(value){const padded=value+'='.repeat((4-value.length%4)%4);const raw=atob(padded.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+$('enableSecurityAlerts').addEventListener('click',async()=>{
+ const btn=$('enableSecurityAlerts');btn.disabled=true;
+ try{
+  if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw new Error('Ce navigateur ne prend pas en charge les notifications push.');
+  const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Autorise les notifications KLIK dans les paramètres du navigateur.');
+  const config=await api('/api/push/public-key');if(!config.enabled||!config.key)throw new Error('Les notifications push ne sont pas configurées sur le serveur.');
+  const registration=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(config.key)});
+  await api('/api/push/subscribe/user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription})});
+  status('Alertes de sécurité activées sur cet appareil.',false);btn.textContent='Alertes activées sur cet appareil';
+ }catch(error){status('Activation des alertes impossible : '+error.message,true)}
+ finally{btn.disabled=false}
+});
 $('adminLogout').addEventListener('click',secureAdminLogout);
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('loginForm').querySelector('button');btn.disabled=true;btn.textContent='Connexion…';try{await api('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:$('loginIdentifier').value.trim(),password:$('loginPassword').value})});const me=await api('/api/me');if(!isAuthorizedAdmin(me.user)){await clearWrongSession();throw new Error('Ce compte KLIK est un compte acheteur/vendeur, pas le compte administrateur autorisé. Utilise l’adresse administrateur configurée.')} $('loginPassword').value='';$('loginPanel').style.display='none';$('adminLogout').style.display='inline-block';$('adminContent').style.display='block';await load()}catch(err){showLogin(err.message)}finally{btn.disabled=false;btn.textContent='Se connecter'}});
 async function init(){showLogin('Saisis ton adresse e-mail administrateur et ton mot de passe pour continuer.');try{await clearWrongSession()}catch{} }
