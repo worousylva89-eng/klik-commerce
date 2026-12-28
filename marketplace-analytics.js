@@ -8,10 +8,9 @@ async function migrateKLIKAnalytics(pool) {
     ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderation_reason text;
     ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderated_at timestamptz;
     ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL;
-    DO $ BEGIN
-      ALTER TABLE klik_users ADD CONSTRAINT klik_users_moderation_status_check
+    ALTER TABLE klik_users DROP CONSTRAINT IF EXISTS klik_users_moderation_status_check;
+    ALTER TABLE klik_users ADD CONSTRAINT klik_users_moderation_status_check
       CHECK (moderation_status IN ('active','suspended'));
-    EXCEPTION WHEN duplicate_object THEN NULL; END $;
     CREATE TABLE IF NOT EXISTS klik_admin_moderation_audit (
       id bigserial PRIMARY KEY,
       target_user_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
