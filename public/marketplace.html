@@ -886,7 +886,7 @@ function setupCategoryDetails(){
  function render(){
   const group=MARKET_CATEGORY_FIELDS.find(x=>x.match.test(category.value));
   $('categorySpecsTitle').textContent=group?.title||'Informations complémentaires';
-  $('categorySpecsFields').innerHTML=(group?.fields||[["Marque / référence","text"],["Détails utiles","text"]]).map(([label,type,options],i)=>{
+  $('categorySpecsFields').innerHTML=(group?.fields||[["Type de produit","text"],["Autre précision","text"]]).map(([label,type,options],i)=>{
    const id='categorySpec'+i,control=type==='select'?'<select id="'+id+'" data-category-spec="'+esc(label)+'"><option value="">Choisir</option>'+options.split('|').map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>':'<input id="'+id+'" data-category-spec="'+esc(label)+'" type="'+type+'" '+(type==='number'?'min="0" step="any"':'')+' maxlength="100" placeholder="Facultatif">';
    return '<label class="field">'+esc(label)+control+'</label>';
   }).join('');

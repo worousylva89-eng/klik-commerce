@@ -20,6 +20,8 @@ const CATEGORY_ATTRIBUTE_KEYS = new Set([
   'Marque / fabricant','Modèle / référence','Stockage','Capacité / stockage','Garantie','Taille','Taille / format','Couleur','Matière','Dimensions',
   'État détaillé','Type de produit','Type de service','Type de prestation','Durée / délai','Zone desservie','Disponibilité','Délai','Format / modèle',
   'Âge recommandé (si pertinent)','Autre précision',
+  // Backward-compatible labels used by older Marketplace forms.
+  'Marque / référence','Détails utiles',
   'Type de réemploi','État de fonctionnement','Accessoires inclus','Raison du don ou de la vente',
   'Type de réparation','Appareil ou équipement concerné','Garantie proposée'
 ]);
