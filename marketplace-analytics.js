@@ -126,31 +126,67 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
   app.get('/api/marketplace/admin/users', auth, admin, async (req, res) => {
     try {
       const q = String(req.query.q || '').trim().slice(0, 80);
-      const result = await pool.query(
-        `SELECT id,display_name,email,account_type,created_at,last_seen_at
-         FROM klik_users
-         WHERE ($1='' OR display_name ILIKE '%'||$1||'%' OR email ILIKE '%'||$1||'%')
-         ORDER BY created_at DESC LIMIT 200`,
-        [q]
-      );
+      const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+      const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+      const [result, total] = await Promise.all([
+        pool.query(
+          `SELECT id,display_name,email,account_type,created_at,last_seen_at
+           FROM klik_users
+           WHERE ($1='' OR display_name ILIKE '%'||$1||'%' OR email ILIKE '%'||$1||'%')
+           ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+          [q, limit, offset]
+        ),
+        pool.query(`SELECT count(*)::int total FROM klik_users WHERE ($1='' OR display_name ILIKE '%'||$1||'%' OR email ILIKE '%'||$1||'%')`, [q])
+      ]);
       res.set('Cache-Control','private, no-store');
-      res.json({ users: result.rows });
+      res.json({ users: result.rows, total: total.rows[0].total, limit, offset });
     } catch (error) {
       console.error('KLIK admin user directory:', error.message);
       res.status(500).json({ error: 'Liste des utilisateurs indisponible.' });
     }
   });
 
-  app.get('/api/marketplace/procurement-organizations/:id/analytics', auth, async (req, res) => {
+  app.get('/api/marketplace/admin/users/:id/activity', auth, admin, async (req, res) => {
+    try {
+      const account = await pool.query(
+        `SELECT id,display_name,email,account_type,created_at,last_seen_at
+         FROM klik_users WHERE id=$1`,
+        [req.params.id]
+      );
+      if (!account.rowCount) return res.status(404).json({ error: 'Compte introuvable.' });
+      const activity = await pool.query(
+        `SELECT event_type,description,occurred_at FROM (
+           SELECT 'Visite'::text event_type,path::text description,viewed_at occurred_at
+           FROM klik_analytics_page_views WHERE user_id=$1
+           UNION ALL
+           SELECT 'J’aime',o.name,l.created_at
+           FROM klik_public_profile_likes l JOIN klik_procurement_organizations o ON o.id=l.organization_id WHERE l.user_id=$1
+           UNION ALL
+           SELECT 'Abonnement',o.name,f.created_at
+           FROM klik_public_profile_follows f JOIN klik_procurement_organizations o ON o.id=f.organization_id WHERE f.user_id=$1
+           UNION ALL
+           SELECT 'Contact intéressé',o.name,c.created_at
+           FROM klik_public_profile_contacts c JOIN klik_procurement_organizations o ON o.id=c.organization_id WHERE c.user_id=$1
+         ) events ORDER BY occurred_at DESC LIMIT 100`,
+        [req.params.id]
+      );
+      res.set('Cache-Control','private, no-store');
+      res.json({ account: account.rows[0], activity: activity.rows });
+    } catch (error) {
+      console.error('KLIK admin account activity:', error.message);
+      res.status(500).json({ error: 'Activité du compte indisponible.' });
+    }
+  });
+
+  app.get('/api/marketplace/procurement-organizations/:id/analytics', auth, admin, async (req, res) => {
     try {
       const member = await pool.query(
         `SELECT m.role,o.public_profile_enabled FROM klik_procurement_organization_members m
          JOIN klik_procurement_organizations o ON o.id=m.organization_id
-         WHERE m.organization_id=$1 AND m.user_id=$2 AND o.deleted_at IS NULL`,
-        [req.params.id, req.session.userId]
+         WHERE m.organization_id=$1 AND o.deleted_at IS NULL`,
+        [req.params.id]
       );
       if (!member.rowCount) return res.status(404).json({ error: 'Espace professionnel introuvable.' });
-      if (member.rows[0].role !== 'owner') return res.status(403).json({ error: 'Statistiques réservées au propriétaire.' });
       const [views, likes, follows, contacts] = await Promise.all([
         pool.query(`SELECT count(*)::int views,count(DISTINCT visitor_key)::int unique_visitors,
           count(DISTINCT user_id) FILTER(WHERE user_id IS NOT NULL)::int identified_visitors
