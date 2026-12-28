@@ -24,6 +24,7 @@
   <div class="filters"><div style="flex:1"><h2>Utilisateurs inscrits</h2><p class="muted">Répertoire réservé à l'administration KLIK.</p></div><div class="field"><label for="search">Rechercher un nom ou e-mail</label><input id="search" type="search" placeholder="Nom ou adresse e-mail"></div><button id="searchBtn" class="secondary">Rechercher</button></div>
   <div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail / identifiant</th><th>Type</th><th>Inscription</th><th>Dernière activité</th><th>Suivi</th></tr></thead><tbody id="users"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div><div class="filters" style="justify-content:space-between;margin-top:12px"><span id="usersPageInfo" class="muted">Page 1</span><div><button id="usersPrev" class="secondary" type="button">Précédent</button> <button id="usersNext" class="secondary" type="button">Suivant</button></div></div>
  </section>
+ <section class="section panel"><div class="filters"><div style="flex:1"><h2>Signalements et litiges</h2><p class="muted">Vue générale des signalements transmis à KLIK.</p></div><button id="loadReports" type="button">Charger les signalements</button></div><div id="globalReports" class="muted">Clique sur « Charger les signalements » pour afficher les dossiers.</div></section>
  <section id="userActivityPanel" class="section panel" hidden><h2>Activité du compte</h2><div id="userActivityContent" class="muted">Sélectionne un compte.</div></section>
 
  <section id="userDossierPanel" class="section panel" hidden><h2>Dossier complet du compte</h2><div id="userDossierContent"></div></section>
@@ -87,7 +88,18 @@ function dossierSection(root,title,rows,fields){
  else{const table=document.createElement('table');const head=document.createElement('tr');fields.forEach(f=>{const th=document.createElement('th');th.textContent=f[1];head.append(th)});const thead=document.createElement('thead');thead.append(head);const body=document.createElement('tbody');rows.forEach(row=>{const tr=document.createElement('tr');fields.forEach(f=>{const td=document.createElement('td');const value=row[f[0]];td.textContent=value===null||value===undefined?'—':(typeof value==='object'?JSON.stringify(value):String(value));tr.append(td)});body.append(tr)});table.append(thead,body);wrap.append(table)}
  section.append(wrap);root.append(section);
 }
-async function loadUserActivity(id){
+
+async function loadAdminReports(){
+ const root=$('globalReports');root.textContent='Chargement des signalements…';
+ try{
+  const d=await api('/api/marketplace/admin/reports');
+  root.replaceChildren();
+  dossierSection(root,'Signalements d’annonces',d.listing_reports,[['title','Annonce'],['owner_name','Compte concerné'],['reporter_name','Signalant'],['reason','Motif'],['created_at','Date'],['resolved_at','Résolu le']]);
+  dossierSection(root,'Signalements de conversations · métadonnées',d.message_reports,[['shop_name','Boutique'],['buyer_account','Compte acheteur'],['seller_name','Vendeur'],['reason','Motif'],['created_at','Date']]);
+  dossierSection(root,'Litiges professionnels',d.disputes,[['invoice_number','Facture'],['buyer_name','Acheteur'],['seller_name','Vendeur'],['category','Catégorie'],['reason','Motif'],['status','État'],['created_at','Date']]);
+ }catch(e){root.textContent=e.message}
+}
+\nasync function loadUserActivity(id){
  const panel=$('userActivityPanel'),content=$('userActivityContent'),dossierPanel=$('userDossierPanel'),dossierContent=$('userDossierContent');
  panel.hidden=false;dossierPanel.hidden=false;content.textContent='Chargement de l’activité…';dossierContent.textContent='Chargement du dossier complet…';
  panel.scrollIntoView({behavior:'smooth',block:'start'});
@@ -130,7 +142,7 @@ async function loadUserActivity(id){
   dossierContent.replaceChildren(root);
  }catch(e){content.textContent=e.message;dossierContent.textContent=e.message}
 }
-$('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-usersPageSize);loadUsers()});
+$('loadReports').addEventListener('click',loadAdminReports);\n$('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-usersPageSize);loadUsers()});
 $('usersNext').addEventListener('click',()=>{usersOffset+=usersPageSize;loadUsers()});
 $('apply').addEventListener('click',load);$('searchBtn').addEventListener('click',()=>{usersOffset=0;loadUsers()});$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){usersOffset=0;loadUsers()}});init();
 </script>
