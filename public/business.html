@@ -66,10 +66,17 @@ p{line-height:1.65;color:#625b70}.meta{display:flex;gap:9px;flex-wrap:wrap;margi
    else{try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);share.textContent='Lien copié !'}else{window.prompt('Copiez le lien pour le partager :',url)}}catch{window.prompt('Copiez le lien pour le partager :',url)}}
   });
   actions.append(copy,share,marketplace);
+  const engagement=document.createElement('div');engagement.className='actions';engagement.setAttribute('aria-label','Interactions avec cette page');
+  const like=document.createElement('button');like.type='button';like.className='secondary';like.textContent="♡ J’aime (…)";
+  const follow=document.createElement('button');follow.type='button';follow.className='secondary';follow.textContent='＋ Suivre (… )';
+  async function refreshEngagement(){try{const r=await fetch('/api/marketplace/public-business/'+encodeURIComponent(slug)+'/engagement',{credentials:'same-origin'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Indisponible');like.textContent=(d.liked?'♥ J’aime':'♡ J’aime')+' ('+d.likes+')';follow.textContent=(d.following?'✓ Abonné':'＋ Suivre')+' ('+d.followers+')';like.dataset.active=String(d.liked);follow.dataset.active=String(d.following)}catch(error){like.textContent='♡ J’aime';follow.textContent='＋ Suivre'}}
+  async function toggleEngagement(kind,button){button.disabled=true;try{const r=await fetch('/api/marketplace/public-business/'+encodeURIComponent(slug)+'/'+kind,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'}});const d=await r.json().catch(()=>({}));if(r.status===401){alert('Connectez-vous à votre compte KLIK pour '+(kind==='like'?'aimer cette page.':'suivre cette entreprise.'));return}if(!r.ok)throw new Error(d.error||'Action impossible');await refreshEngagement()}catch(error){alert(error.message)}finally{button.disabled=false}}
+  like.addEventListener('click',()=>toggleEngagement('like',like));follow.addEventListener('click',()=>toggleEngagement('follow',follow));
+  engagement.append(like,follow);refreshEngagement();
   const note=document.createElement('div');note.className='notice';note.textContent='Cette page est publique. Toute personne disposant du lien peut consulter les informations de présentation affichées ici. Les espaces d’approvisionnement, les commandes et les informations des collaborateurs restent privés.';
   root.replaceChildren();
   const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent=isBusiness?'BUSINESS SUR KLIK':'ENTREPRISE SUR KLIK';
-  root.append(eyebrow,title,intro,description,meta,actions,note);
+  root.append(eyebrow,title,intro,description,meta,actions,engagement,note);
   const buyerGate=document.createElement('section');buyerGate.className='notice';
   const gateTitle=document.createElement('strong');gateTitle.textContent='Vous souhaitez découvrir davantage de boutiques, produits et services sur KLIK ?';
   const gateText=document.createElement('p');gateText.textContent='Créez gratuitement votre compte acheteur pour accéder à plus de fonctionnalités dans l’application KLIK.';
