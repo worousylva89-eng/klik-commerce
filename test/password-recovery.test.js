@@ -31,6 +31,10 @@ test('password recovery cannot reset the protected administrator account or bypa
 test('login screen exposes password recovery and supports both recovery channels',()=>{
  const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
  assert.match(app,/id="forgotPassword"/);
+ const html=fs.readFileSync(require.resolve('../public/index.html'),'utf8');
+ assert.match(html,/app\.js\?v=klik-password-recovery-button-fix-20261228-2/);
+ const sw=fs.readFileSync(require.resolve('../public/sw.js'),'utf8');
+ assert.match(sw,/klik-shell-v139-password-recovery/);
  assert.match(app,/id="recoveryContinue" class="btn onboard-submit" type="button"/);
  assert.match(app,/\$\('#recoveryContinue'\)\.addEventListener\('click',\(\)=>\{\$\('#recoveryRequestForm'\)\.requestSubmit\(\)\}\)/);
  assert.match(app,/showPasswordRecovery/);
