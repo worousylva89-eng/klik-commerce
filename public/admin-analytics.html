@@ -41,7 +41,7 @@ async function load(){
    ['Visites enregistrées',d.visits.views],['Visiteurs uniques',d.visits.unique_visitors],['Visiteurs connectés',d.visits.identified_visitors],
    ["J'aime sur les vitrines",d.likes],['Abonnements aux vitrines',d.followers],['Contacts intéressés',d.interested_contacts],
    ['Entreprises créées',d.spaces.enterprises],['Business lancés',d.spaces.businesses],['Pages publiques activées',d.spaces.public_pages],
-   ['Favoris Marketplace',d.marketplace_favorites]
+   ['Favoris Marketplace',d.marketplace_favorites],['Réactions positives aux messages',d.message_reactions]
   ];
   $('cards').replaceChildren(...cards.map(x=>metric(x[0],x[1])));
   $('daily').replaceChildren(...(d.daily||[]).map(x=>{const el=document.createElement('div');el.className='day';const b=document.createElement('b');b.textContent=new Date(x.day).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});const t=document.createElement('span');t.textContent='Inscriptions : '+number(x.registrations);const v=document.createElement('span');v.textContent='Visites : '+number(x.visits);const l=document.createElement('span');l.textContent="J'aime : "+number(x.likes);el.append(b,t,v,l);return el}));
