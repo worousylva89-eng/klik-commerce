@@ -68,7 +68,9 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
     const to = String(req.query.to || '').slice(0, 10);
     const valid = value => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
     if (!valid(from) || !valid(to) || (from && to && from > to)) return null;
-    if (from && to && (Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000 > 365) return null;
+    const start = from || (to ? new Date(Date.parse(to+'T00:00:00Z')-13*86400000).toISOString().slice(0,10) : new Date(Date.now()-13*86400000).toISOString().slice(0,10));
+    const end = to || new Date().toISOString().slice(0,10);
+    if ((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000 > 365) return null;
     return { from: from || null, to: to || null };
   };
   const whereDate = (field, r, startIndex = 1) => {
@@ -98,7 +100,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
           (SELECT count(*)::int FROM klik_users u WHERE u.created_at>=d.day AND u.created_at<d.day+interval '1 day') registrations,
           (SELECT count(*)::int FROM klik_analytics_page_views v WHERE v.viewed_at>=d.day AND v.viewed_at<d.day+interval '1 day') visits,
           (SELECT count(*)::int FROM klik_public_profile_likes l WHERE l.created_at>=d.day AND l.created_at<d.day+interval '1 day') likes
-          FROM generate_series(COALESCE($1::date,current_date-13),COALESCE($2::date,current_date),interval '1 day') d(day) ORDER BY d.day`, [r.from,r.to])
+          FROM generate_series(COALESCE($1::date,COALESCE($2::date,current_date)-13),COALESCE($2::date,current_date),interval '1 day') d(day) ORDER BY d.day`, [r.from,r.to])
       ]);
       const newUsers = await pool.query(`SELECT count(*)::int FROM klik_users WHERE true ${datesUsers.sql}`, datesUsers.values);
       res.set('Cache-Control','private, no-store');
