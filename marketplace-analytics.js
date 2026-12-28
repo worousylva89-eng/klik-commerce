@@ -88,7 +88,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
       const datesUsers = whereDate('created_at', r);
       const datesViews = whereDate('viewed_at', r);
       const datesLikes = whereDate('created_at', r);
-      const [users, visits, likes, follows, contacts, spaces, favorites, daily] = await Promise.all([
+      const [users, visits, likes, follows, contacts, spaces, favorites, reactions, daily] = await Promise.all([
         pool.query(`SELECT count(*)::int total, count(*) FILTER(WHERE last_seen_at >= now()-interval '30 days')::int active_30d FROM klik_users`),
         pool.query(`SELECT count(*)::int views,count(DISTINCT visitor_key)::int unique_visitors,count(DISTINCT user_id) FILTER(WHERE user_id IS NOT NULL)::int identified_visitors FROM klik_analytics_page_views WHERE true ${datesViews.sql}`, datesViews.values),
         pool.query(`SELECT count(*)::int FROM klik_public_profile_likes WHERE true ${datesLikes.sql}`, datesLikes.values),
@@ -96,6 +96,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
         pool.query(`SELECT count(*)::int FROM klik_public_profile_contacts WHERE true ${datesLikes.sql}`, datesLikes.values),
         pool.query(`SELECT count(*) FILTER(WHERE activity_type='enterprise')::int enterprises,count(*) FILTER(WHERE activity_type='business')::int businesses,count(*) FILTER(WHERE public_profile_enabled=true)::int public_pages FROM klik_procurement_organizations WHERE deleted_at IS NULL`),
         pool.query(`SELECT count(*)::int FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id WHERE true`),
+        pool.query(`SELECT count(*)::int FROM klik_chat_reactions WHERE reaction IN ('❤️','👍') ${datesLikes.sql}`, datesLikes.values),
         pool.query(`SELECT d.day::date day,
           (SELECT count(*)::int FROM klik_users u WHERE u.created_at>=d.day AND u.created_at<d.day+interval '1 day') registrations,
           (SELECT count(*)::int FROM klik_analytics_page_views v WHERE v.viewed_at>=d.day AND v.viewed_at<d.day+interval '1 day') visits,
@@ -113,6 +114,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
         interested_contacts:Number(contacts.rows[0].count||0),
         spaces:spaces.rows[0],
         marketplace_favorites:Number(favorites.rows[0].count||0),
+        message_reactions:Number(reactions.rows[0].count||0),
         daily:daily.rows
       });
     } catch (error) {
