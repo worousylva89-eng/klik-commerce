@@ -100,7 +100,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
         pool.query(`SELECT d.day::date day,
           (SELECT count(*)::int FROM klik_users u WHERE u.created_at>=d.day AND u.created_at<d.day+interval '1 day') registrations,
           (SELECT count(*)::int FROM klik_analytics_page_views v WHERE v.viewed_at>=d.day AND v.viewed_at<d.day+interval '1 day') visits,
-          (SELECT count(*)::int FROM klik_public_profile_likes l WHERE l.created_at>=d.day AND l.created_at<d.day+interval '1 day') likes
+          (SELECT count(*)::int FROM klik_public_profile_likes l WHERE l.created_at>=d.day AND l.created_at<d.day+interval '1 day') likes,\n          (SELECT count(*)::int FROM klik_public_profile_follows f WHERE f.created_at>=d.day AND f.created_at<d.day+interval '1 day') followers,\n          (SELECT count(*)::int FROM klik_public_profile_contacts c WHERE c.created_at>=d.day AND c.created_at<d.day+interval '1 day') interested_contacts
           FROM generate_series(COALESCE($1::date,COALESCE($2::date,current_date)-13),COALESCE($2::date,current_date),interval '1 day') d(day) ORDER BY d.day`, [r.from,r.to])
       ]);
       const newUsers = await pool.query(`SELECT count(*)::int FROM klik_users WHERE true ${datesUsers.sql}`, datesUsers.values);
