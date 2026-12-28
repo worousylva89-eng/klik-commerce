@@ -305,7 +305,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
     const client=await pool.connect();
     try{
       const target=await client.query('SELECT id,email FROM klik_users WHERE id=$1',[id]);
-      if(!target.rowCount){client.release();return res.status(404).json({error:'Compte introuvable.'});}
+      if(!target.rowCount)return res.status(404).json({error:'Compte introuvable.'});
       if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase())return res.status(403).json({error:'Action non autorisée sur le compte administrateur principal.'});
       await client.query('BEGIN');
       await client.query(`UPDATE klik_users SET moderation_status='active',moderation_reason=NULL,moderated_at=now(),moderated_by=$2 WHERE id=$1`,[id,req.session.userId]);
