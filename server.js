@@ -64,9 +64,10 @@ app.use(session({store:new PgSession({pool,tableName:'klik_sessions',createTable
 app.use((req,res,next)=>{
  const userId=req.session?.userId||null;
  if(userId)pool.query("UPDATE klik_users SET last_seen_at=now() WHERE id=$1 AND (last_seen_at IS NULL OR last_seen_at<now()-interval '5 minutes')",[userId]).catch(error=>console.warn('KLIK last activity tracking:',error.message));
- if(req.method==='GET'&&!req.path.startsWith('/api/')&&!/\\.[a-z0-9]{1,12}$/i.test(req.path)){
+ if(req.method==='GET'&&req.path!=='/api/healthz'&&!/\\.[a-z0-9]{1,12}$/i.test(req.path)){
   const visitorKey=req.session.analyticsVisitorId||(req.session.analyticsVisitorId=crypto.randomUUID());
-  recordKLIKPageView(pool,{visitorKey,userId,path:req.path}).catch(error=>console.warn('KLIK page analytics:',error.message));
+  const trackedPath=req.path.startsWith('/api/')?'/app':req.path;
+  recordKLIKPageView(pool,{visitorKey,userId,path:trackedPath}).catch(error=>console.warn('KLIK page analytics:',error.message));
  }
  next();
 });
