@@ -11,7 +11,7 @@
 <body>
 <header><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><a href="/">← Retour à KLIK</a><button id="adminLogout" type="button" style="display:none;background:#fff;color:#39266e;border:1px solid #e7e0f2">Se déconnecter</button></div><h1>Administration KLIK</h1><div>Audience, utilisateurs et statistiques de la plateforme</div></header>
 <main class="wrap">
- <section id="loginPanel" class="panel"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte KLIK autorisé. Seul le compte administrateur configuré pourra afficher les données.</p><div id="loginStatus" class="status" role="status">Authentification requise.</div><form id="loginForm"><div class="login-row"><div class="field"><label for="loginIdentifier">Adresse e-mail KLIK</label><input id="loginIdentifier" type="email" autocomplete="username" required placeholder="Adresse e-mail administrateur"></div><div class="field"><label for="loginPassword">Mot de passe KLIK</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><p><button type="submit">Se connecter</button></p></form></section>
+ <section id="loginPanel" class="panel"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte KLIK autorisé. Seul le compte administrateur configuré pourra afficher les données.</p><div id="loginStatus" class="status" role="status">Authentification requise.</div><form id="loginForm" autocomplete="off"><div class="login-row"><div class="field"><label for="loginIdentifier">Adresse e-mail KLIK</label><input id="loginIdentifier" type="email" autocomplete="off" required placeholder="Adresse e-mail administrateur"></div><div class="field"><label for="loginPassword">Mot de passe KLIK</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><p><button type="submit">Se connecter</button></p></form></section>
  <div id="adminContent">
  <div id="status" class="status">Connecte-toi pour accéder à l’administration.</div>
  <section class="panel filters">
@@ -46,7 +46,7 @@ async function secureAdminLogout(){
  const button=$('adminLogout');if(button){button.disabled=true;button.textContent='Déconnexion…'}
  try{
   await api('/api/auth/logout',{method:'POST'});
-  const passwordField=$('loginPassword');if(passwordField)passwordField.value='';
+  const identifierField=$('loginIdentifier');if(identifierField)identifierField.value='';const passwordField=$('loginPassword');if(passwordField)passwordField.value='';$('loginForm').reset();
   $('loginPanel').style.display='block';$('adminContent').style.display='none';$('adminLogout').style.display='none';
   $('cards').replaceChildren();$('daily').textContent='Session administrateur terminée.';
   $('users').replaceChildren();$('globalReports').textContent='Reconnecte-toi pour consulter les signalements.';
@@ -57,7 +57,7 @@ async function secureAdminLogout(){
  finally{if(button){button.disabled=false;button.textContent='Se déconnecter'}}
 }
 
-function showLogin(message){$('loginPanel').style.display='block';$('adminContent').style.display='none';$('adminLogout').style.display='none';$('loginPassword').value='';status(message||'Connecte-toi avec ton compte KLIK administrateur.',false)}
+function showLogin(message){$('loginPanel').style.display='block';$('adminContent').style.display='none';$('adminLogout').style.display='none';$('loginIdentifier').value='';$('loginPassword').value='';status(message||'Connecte-toi avec ton compte KLIK administrateur.',false)}
 $('adminLogout').addEventListener('click',secureAdminLogout);
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('loginForm').querySelector('button');btn.disabled=true;btn.textContent='Connexion…';try{await api('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:$('loginIdentifier').value.trim(),password:$('loginPassword').value})});const me=await api('/api/me');if(!isAuthorizedAdmin(me.user)){await clearWrongSession();throw new Error('Ce compte KLIK est un compte acheteur/vendeur, pas le compte administrateur autorisé. Utilise l’adresse administrateur configurée.')} $('loginPassword').value='';$('loginPanel').style.display='none';$('adminLogout').style.display='inline-block';$('adminContent').style.display='block';await load()}catch(err){showLogin(err.message)}finally{btn.disabled=false;btn.textContent='Se connecter'}});
 async function init(){showLogin('Saisis ton adresse e-mail administrateur et ton mot de passe pour continuer.');try{await clearWrongSession()}catch{} }
