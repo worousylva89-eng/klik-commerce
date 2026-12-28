@@ -1,0 +1,55 @@
+/* KLIK unified visual identity — accessible, mobile-first, warm and trustworthy */
+:root{
+ --klik-brand:#5533c7;--klik-brand-deep:#352078;--klik-teal:#078f83;
+ --klik-coral:#ef6b4a;--klik-gold:#f3ad32;--klik-ink:#20243a;
+ --klik-muted:#68738a;--klik-bg:#f6f7fc;--klik-surface:#fff;
+ --klik-line:#e4e7f0;--klik-focus:#8b79ed;
+ --klik-gradient:linear-gradient(112deg,#382078 0%,#6240ce 54%,#078f83 100%);
+}
+html{scroll-behavior:smooth}
+body{color:var(--klik-ink)}
+:where(button,.btn,[role="button"],a.cta){-webkit-tap-highlight-color:transparent}
+:where(button,.btn,a.cta):focus-visible,
+:where(input,textarea,select):focus-visible{outline:3px solid #8b79ed88!important;outline-offset:2px}
+:where(input,textarea,select){accent-color:var(--klik-brand)}
+::selection{background:#ded7ff;color:#2c1b69}
+:where(.top,header,.chat-header){border-color:var(--klik-line)}
+:where(.top,body>header){background:var(--klik-gradient);color:#fff}
+:where(.top,body>header) :where(a,.brand,.top-user,.mark){color:#fff}
+:where(.mark){background:linear-gradient(135deg,#ff9b57,#ef654d);box-shadow:0 4px 12px #ef654d40}
+:where(.btn,button.primary,.chat-fab){background:linear-gradient(115deg,var(--klik-brand),#7555df);color:#fff;border:0;box-shadow:0 5px 14px #5533c72b;font-weight:750;transition:transform .16s,filter .16s,box-shadow .16s}
+:where(.btn,button.primary,.chat-fab):hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 8px 20px #5533c738}
+:where(.btn.secondary,button.secondary){background:#eeeaff;color:#4930a9;border:1px solid #ded7ff;box-shadow:none}
+:where(.btn.outline,button.outline){background:#fff;color:#4930a9;border:1px solid #d9d2f5;box-shadow:none}
+:where(.btn.red,.btn.danger,button.danger){background:#fff0ed;color:#b83d32;border:1px solid #ffd8d1;box-shadow:none}
+:where(.card,.panel,.stat,.product,.order,.authbox,.shopitem,.modal,.chat-row){
+ border-color:var(--klik-line);box-shadow:0 8px 24px #242b4510
+}
+:where(.card,.panel,.stat,.product,.order,.authbox,.shopitem){border-radius:17px}
+:where(.card,.panel,.authbox,.modal){background:var(--klik-surface)}
+:where(h1,h2,h3,.cardhead h2){color:var(--klik-ink)}
+:where(.muted,.tiny,.head p,.stat label,.stat small){color:var(--klik-muted)}
+:where(.nav button,.mobile-nav button){transition:color .15s,background .15s}
+:where(.nav button.on,.mobile-nav button.on){color:var(--klik-brand);background:#f0edff;border-color:var(--klik-brand)}
+:where(.badge.ok,.status.success){background:#e3f7ef;color:#08734f}
+:where(.badge.no,.status.error){background:#fff0ed;color:#ad3c32}
+:where(.badge){border:1px solid transparent}
+:where(.field input,.field textarea,.field select,input,textarea,select){border-color:#dce1ec}
+:where(.field input:focus,.field textarea:focus,.field select:focus,input:focus,textarea:focus,select:focus){border-color:var(--klik-focus)}
+:where(.quick-card){border-radius:17px;box-shadow:0 7px 20px #252b4510}
+:where(.quick-card:hover){box-shadow:0 12px 28px #252b4519}
+:where(.quick-arrow,.url,.seller-link,.chat-open){color:var(--klik-brand)}
+:where(.price,.order-total,.checkout-total strong){color:var(--klik-teal)}
+:where(.notice,.alert){border-radius:13px}
+:where(.footer){color:#8992a5}
+:where(.chat-screen){background:#eef2f8}
+:where(.chat-header){background:var(--klik-gradient);color:#fff}
+:where(.chat-header) :where(.chat-back,.chat-header-action,.chat-title b,.chat-title small){color:#fff}
+:where(.chat-avatar){background:#e8e2ff;color:var(--klik-brand)}
+:where(.chat-screen .chat-messages){background-color:#eef2f8;background-image:radial-gradient(#d8deeb .7px,transparent .7px)}
+:where(.klik-msg.mine){background:#e5defe}
+:where(.chat-send,.voice-play){background:var(--klik-teal);color:#fff}
+:where(.chat-mic){background:#e0f5ed;color:#08734f}
+:where(.mobile-nav){border-color:var(--klik-line);box-shadow:0 -6px 22px #242b4512}
+@media(hover:hover){:where(.card,.product,.shopitem):hover{border-color:#c9c0f2;box-shadow:0 13px 28px #242b4518}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
