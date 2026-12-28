@@ -4,6 +4,25 @@ const crypto = require('node:crypto');
 
 async function migrateKLIKAnalytics(pool) {
   await pool.query(`
+    ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'active';
+    ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderation_reason text;
+    ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderated_at timestamptz;
+    ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS moderated_by uuid REFERENCES klik_users(id) ON DELETE SET NULL;
+    DO $ BEGIN
+      ALTER TABLE klik_users ADD CONSTRAINT klik_users_moderation_status_check
+      CHECK (moderation_status IN ('active','suspended'));
+    EXCEPTION WHEN duplicate_object THEN NULL; END $;
+    CREATE TABLE IF NOT EXISTS klik_admin_moderation_audit (
+      id bigserial PRIMARY KEY,
+      target_user_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      admin_user_id uuid REFERENCES klik_users(id) ON DELETE SET NULL,
+      action text NOT NULL CHECK(action IN ('suspended','reactivated')),
+      reason text NOT NULL CHECK(length(reason) BETWEEN 5 AND 1000),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS klik_admin_moderation_audit_target_idx
+      ON klik_admin_moderation_audit(target_user_id,created_at DESC);
+
     ALTER TABLE klik_users ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
     CREATE TABLE IF NOT EXISTS klik_analytics_page_views (
       id bigserial PRIMARY KEY,
@@ -176,6 +195,146 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
       console.error('KLIK admin account activity:', error.message);
       res.status(500).json({ error: 'Activité du compte indisponible.' });
     }
+  });
+
+
+  // Private administrator dossier: business records, orders and reports.
+  // Private message bodies are deliberately excluded; encrypted conversations remain private.
+  app.get('/api/marketplace/admin/users/:id/dossier', auth, admin, async (req,res) => {
+    try {
+      const id=req.params.id;
+      const account=await pool.query(
+        `SELECT id,display_name,email,phone_number,location_label,account_type,created_at,last_seen_at,
+                moderation_status,moderation_reason,moderated_at
+         FROM klik_users WHERE id=$1`,[id]);
+      if(!account.rowCount)return res.status(404).json({error:'Compte introuvable.'});
+      const [shop,organizations,listings,orders,procurementOrders,reports,messageReports,disputes,chats,moderation]=await Promise.all([
+        pool.query(`SELECT id,name,description,contact,location_label,currency,published,created_at,updated_at
+          FROM klik_shops WHERE owner_id=$1 ORDER BY created_at DESC`,[id]),
+        pool.query(`SELECT DISTINCT ON(o.id) o.id,o.name,o.activity_type,o.description,o.legal_name,o.sector,
+          o.country_code,o.public_profile_enabled,o.public_slug,o.created_at,
+          CASE WHEN o.created_by=$1 THEN 'owner' ELSE m.role END AS role
+          FROM klik_procurement_organizations o
+          LEFT JOIN klik_procurement_organization_members m ON m.organization_id=o.id AND m.user_id=$1
+          WHERE o.created_by=$1 OR m.user_id=$1 ORDER BY o.id,o.created_at DESC`,[id]),
+        pool.query(`SELECT id,title,category,price,currency,status,view_count,created_at,updated_at
+          FROM klik_marketplace_listings WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT o.id,o.title_snapshot,o.quantity,o.unit_price,o.total,o.currency,o.status,
+          o.payment_method,o.payment_status,o.delivery_method,o.created_at,o.updated_at,
+          CASE WHEN o.buyer_id=$1 THEN 'acheteur' ELSE 'vendeur' END AS role,
+          b.display_name AS buyer_name,s.display_name AS seller_name
+          FROM klik_marketplace_orders o
+          JOIN klik_users b ON b.id=o.buyer_id JOIN klik_users s ON s.id=o.seller_id
+          WHERE o.buyer_id=$1 OR o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT id,title_snapshot,quantity,total_amount,currency,status,created_at,
+          CASE WHEN buyer_id=$1 THEN 'acheteur' ELSE 'fournisseur' END AS role
+          FROM klik_marketplace_procurement_orders WHERE buyer_id=$1 OR seller_id=$1
+          ORDER BY created_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT r.id,r.reason,r.created_at,r.resolved_at,l.id AS listing_id,l.title,
+          l.status AS listing_status,l.owner_id,u.display_name AS reporter_name
+          FROM klik_marketplace_reports r JOIN klik_marketplace_listings l ON l.id=r.listing_id
+          LEFT JOIN klik_users u ON u.id=r.reporter_id
+          WHERE l.owner_id=$1 OR r.reporter_id=$1 ORDER BY r.created_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT r.id,r.reason,r.created_at,c.id AS conversation_id,c.buyer_name,
+          s.name AS shop_name,sh.owner_id AS seller_id,
+          CASE WHEN c.buyer_user_id=$1 THEN 'acheteur' ELSE 'vendeur' END AS role
+          FROM klik_message_reports r JOIN klik_conversations c ON c.id=r.conversation_id
+          JOIN klik_shops sh ON sh.id=c.shop_id JOIN klik_shops s ON s.id=c.shop_id
+          WHERE c.buyer_user_id=$1 OR sh.owner_id=$1 ORDER BY r.created_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT d.id,d.category,d.reason,d.status,d.resolution_note,d.created_at,d.updated_at,
+          i.invoice_number FROM klik_marketplace_procurement_invoice_disputes d
+          LEFT JOIN klik_marketplace_procurement_invoices i ON i.id=d.invoice_id
+          WHERE d.buyer_id=$1 OR d.seller_id=$1 ORDER BY d.created_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT c.id,c.created_at,c.last_message_at,
+          CASE WHEN c.user1_id=$1 THEN u2.display_name ELSE u1.display_name END AS other_user,
+          (SELECT count(*)::int FROM klik_direct_messages m WHERE m.conversation_id=c.id) AS message_count
+          FROM klik_direct_conversations c
+          JOIN klik_users u1 ON u1.id=c.user1_id JOIN klik_users u2 ON u2.id=c.user2_id
+          WHERE c.user1_id=$1 OR c.user2_id=$1 ORDER BY c.last_message_at DESC LIMIT 100`,[id]),
+        pool.query(`SELECT action,reason,created_at FROM klik_admin_moderation_audit
+          WHERE target_user_id=$1 ORDER BY created_at DESC LIMIT 50`,[id])
+      ]);
+      const orgIds=organizations.rows.map(x=>x.id);
+      let professional={finance:[],clients:[],documents:[]};
+      if(orgIds.length){
+        const [finance,clients,documents]=await Promise.all([
+          pool.query(`SELECT organization_id,entry_type,category,description,amount,currency,entry_date,created_at
+            FROM klik_enterprise_finance_entries WHERE organization_id=ANY($1::uuid[])
+            ORDER BY entry_date DESC,created_at DESC LIMIT 200`,[orgIds]),
+          pool.query(`SELECT organization_id,name,company,email,phone,created_at,archived_at
+            FROM klik_enterprise_clients WHERE organization_id=ANY($1::uuid[])
+            ORDER BY created_at DESC LIMIT 200`,[orgIds]),
+          pool.query(`SELECT organization_id,title,document_type,reference,document_date,created_at,archived_at
+            FROM klik_enterprise_documents WHERE organization_id=ANY($1::uuid[])
+            ORDER BY created_at DESC LIMIT 200`,[orgIds])
+        ]);
+        professional={finance:finance.rows,clients:clients.rows,documents:documents.rows};
+      }
+      res.set('Cache-Control','private, no-store');
+      res.json({account:account.rows[0],shop:shop.rows,organizations:organizations.rows,
+        listings:listings.rows,orders:orders.rows,procurement_orders:procurementOrders.rows,
+        reports:reports.rows,message_reports:messageReports.rows,disputes:disputes.rows,
+        chats:chats.rows,professional,moderation:moderation.rows});
+    } catch(error) {
+      console.error('KLIK admin account dossier:',error.message);
+      res.status(500).json({error:'Dossier du compte indisponible.'});
+    }
+  });
+
+  app.post('/api/marketplace/admin/users/:id/suspend', auth, admin, async(req,res) => {
+    const reason=String(req.body?.reason||'').trim().slice(0,1000);
+    if(reason.length<5)return res.status(400).json({error:'Un motif précis de 5 à 1 000 caractères est obligatoire.'});
+    const id=req.params.id;
+    try{
+      const target=await pool.query('SELECT id,email FROM klik_users WHERE id=$1',[id]);
+      if(!target.rowCount)return res.status(404).json({error:'Compte introuvable.'});
+      if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase())
+        return res.status(403).json({error:'Le compte administrateur principal ne peut pas être suspendu depuis cette console.'});
+      await pool.query('BEGIN');
+      await pool.query(`UPDATE klik_users SET moderation_status='suspended',moderation_reason=$2,moderated_at=now(),moderated_by=$3 WHERE id=$1`,[id,reason,req.session.userId]);
+      await pool.query(`INSERT INTO klik_admin_moderation_audit(target_user_id,admin_user_id,action,reason) VALUES($1,$2,'suspended',$3)`,[id,req.session.userId,reason]);
+      await pool.query('COMMIT');
+      res.set('Cache-Control','no-store');res.json({ok:true,status:'suspended',message:'Compte suspendu. Les données et preuves sont conservées.'});
+    }catch(error){try{await pool.query('ROLLBACK')}catch{}console.error('KLIK admin suspend:',error.message);res.status(500).json({error:'Suspension impossible.'});}
+  });
+
+  app.post('/api/marketplace/admin/users/:id/reactivate', auth, admin, async(req,res) => {
+    const reason=String(req.body?.reason||'').trim().slice(0,1000);
+    if(reason.length<5)return res.status(400).json({error:'Un motif de réactivation de 5 à 1 000 caractères est obligatoire.'});
+    const id=req.params.id;
+    try{
+      const target=await pool.query('SELECT id,email FROM klik_users WHERE id=$1',[id]);
+      if(!target.rowCount)return res.status(404).json({error:'Compte introuvable.'});
+      if(id===req.session.userId || String(target.rows[0].email||'').trim().toLowerCase()===String(process.env.KLIK_ADMIN_EMAIL||'').trim().toLowerCase())
+        return res.status(403).json({error:'Action non autorisée sur le compte administrateur principal.'});
+      await pool.query('BEGIN');
+      await pool.query(`UPDATE klik_users SET moderation_status='active',moderation_reason=NULL,moderated_at=now(),moderated_by=$2 WHERE id=$1`,[id,req.session.userId]);
+      await pool.query(`INSERT INTO klik_admin_moderation_audit(target_user_id,admin_user_id,action,reason) VALUES($1,$2,'reactivated',$3)`,[id,req.session.userId,reason]);
+      await pool.query('COMMIT');
+      res.set('Cache-Control','no-store');res.json({ok:true,status:'active',message:'Compte réactivé.'});
+    }catch(error){try{await pool.query('ROLLBACK')}catch{}console.error('KLIK admin reactivate:',error.message);res.status(500).json({error:'Réactivation impossible.'});}
+  });
+
+  app.get('/api/marketplace/admin/reports', auth, admin, async(req,res) => {
+    try{
+      const [listings,messages,disputes]=await Promise.all([
+        pool.query(`SELECT r.id,r.reason,r.created_at,r.resolved_at,l.title,l.id AS listing_id,
+          owner.id AS owner_id,owner.display_name AS owner_name,reporter.display_name AS reporter_name
+          FROM klik_marketplace_reports r JOIN klik_marketplace_listings l ON l.id=r.listing_id
+          JOIN klik_users owner ON owner.id=l.owner_id LEFT JOIN klik_users reporter ON reporter.id=r.reporter_id
+          ORDER BY r.resolved_at NULLS FIRST,r.created_at DESC LIMIT 200`),
+        pool.query(`SELECT r.id,r.reason,r.created_at,c.id AS conversation_id,c.buyer_name,s.name AS shop_name,
+          u.id AS seller_id,u.display_name AS seller_name,c.buyer_user_id,b.display_name AS buyer_account
+          FROM klik_message_reports r JOIN klik_conversations c ON c.id=r.conversation_id
+          JOIN klik_shops s ON s.id=c.shop_id JOIN klik_users u ON u.id=s.owner_id
+          LEFT JOIN klik_users b ON b.id=c.buyer_user_id ORDER BY r.created_at DESC LIMIT 200`),
+        pool.query(`SELECT d.id,d.category,d.reason,d.status,d.created_at,d.buyer_id,b.display_name AS buyer_name,
+          d.seller_id,s.display_name AS seller_name FROM klik_marketplace_procurement_invoice_disputes d
+          JOIN klik_users b ON b.id=d.buyer_id JOIN klik_users s ON s.id=d.seller_id
+          ORDER BY d.created_at DESC LIMIT 200`)
+      ]);
+      res.set('Cache-Control','private, no-store');res.json({listing_reports:listings.rows,message_reports:messages.rows,disputes:disputes.rows});
+    }catch(error){console.error('KLIK admin reports:',error.message);res.status(500).json({error:'Signalements indisponibles.'});}
   });
 
   app.get('/api/marketplace/procurement-organizations/:id/analytics', auth, admin, async (req, res) => {
