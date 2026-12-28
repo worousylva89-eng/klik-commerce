@@ -22,8 +22,9 @@
  <section class="section panel"><h2>Activité par jour</h2><div id="daily" class="daily"><p class="muted">Aucune donnée chargée.</p></div></section>
  <section class="section panel">
   <div class="filters"><div style="flex:1"><h2>Utilisateurs inscrits</h2><p class="muted">Répertoire réservé à l'administration KLIK.</p></div><div class="field"><label for="search">Rechercher un nom ou e-mail</label><input id="search" type="search" placeholder="Nom ou adresse e-mail"></div><button id="searchBtn" class="secondary">Rechercher</button></div>
-  <div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail / identifiant</th><th>Type</th><th>Inscription</th><th>Dernière activité</th></tr></thead><tbody id="users"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail / identifiant</th><th>Type</th><th>Inscription</th><th>Dernière activité</th><th>Suivi</th></tr></thead><tbody id="users"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div><div class="filters" style="justify-content:space-between;margin-top:12px"><span id="usersPageInfo" class="muted">Page 1</span><div><button id="usersPrev" class="secondary" type="button">Précédent</button> <button id="usersNext" class="secondary" type="button">Suivant</button></div></div>
  </section>
+ <section id="userActivityPanel" class="section panel" hidden><h2>Activité du compte</h2><div id="userActivityContent" class="muted">Sélectionne un compte.</div></section>
  <p class="muted">Les visites anonymes sont comptabilisées avec un identifiant technique aléatoire, sans enregistrer leur adresse IP. Les noms et e-mails sont visibles uniquement à l'administration autorisée. Les statistiques commencent à être collectées après l'activation de cette version.</p>
 </main>
 <script>
@@ -57,9 +58,37 @@ async function load(){
   await loadUsers();
  }catch(e){if(e.status===401)showLogin('Ta session a expiré. Reconnecte-toi.');else status(e.message,true);$('cards').replaceChildren();$('daily').textContent='Statistiques indisponibles.';$('users').innerHTML='<tr><td colspan="5">'+e.message+'</td></tr>'}
 }
+let usersOffset=0;const usersPageSize=50;
 async function loadUsers(){
- try{const p=new URLSearchParams();if($('search').value.trim())p.set('q',$('search').value.trim());const d=await api('/api/marketplace/admin/users?'+p.toString());$('users').replaceChildren(...(d.users||[]).map(u=>{const tr=document.createElement('tr');for(const val of [u.display_name,u.email,u.account_type==='seller'?'Vendeur':'Acheteur',date(u.created_at),date(u.last_seen_at)]){const td=document.createElement('td');td.textContent=val||'—';tr.append(td)}return tr}));if(!d.users?.length)$('users').innerHTML='<tr><td colspan="5">Aucun utilisateur trouvé.</td></tr>'}catch(e){$('users').innerHTML='<tr><td colspan="5">'+e.message+'</td></tr>'}
+ try{
+  const p=new URLSearchParams({limit:String(usersPageSize),offset:String(usersOffset)});
+  if($('search').value.trim())p.set('q',$('search').value.trim());
+  const d=await api('/api/marketplace/admin/users?'+p.toString());
+  $('users').replaceChildren(...(d.users||[]).map(u=>{
+   const tr=document.createElement('tr');
+   for(const val of [u.display_name,u.email,u.account_type==='seller'?'Vendeur':'Acheteur',date(u.created_at),date(u.last_seen_at)]){
+    const td=document.createElement('td');td.textContent=val||'—';tr.append(td)
+   }
+   const action=document.createElement('td');const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='Voir';button.addEventListener('click',()=>loadUserActivity(u.id));action.append(button);tr.append(action);return tr
+  }));
+  if(!d.users?.length)$('users').innerHTML='<tr><td colspan="6">Aucun utilisateur trouvé.</td></tr>';
+  $('usersPageInfo').textContent='Comptes '+(d.total?usersOffset+1:0)+' à '+Math.min(usersOffset+(d.users||[]).length,d.total)+' sur '+number(d.total);
+  $('usersPrev').disabled=usersOffset===0;$('usersNext').disabled=usersOffset+usersPageSize>=d.total;
+ }catch(e){$('users').innerHTML='<tr><td colspan="6">'+e.message+'</td></tr>'}
 }
-$('apply').addEventListener('click',load);$('searchBtn').addEventListener('click',loadUsers);$('search').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers()});init();
+async function loadUserActivity(id){
+ const panel=$('userActivityPanel'),content=$('userActivityContent');panel.hidden=false;content.textContent='Chargement de l’activité du compte…';panel.scrollIntoView({behavior:'smooth',block:'start'});
+ try{
+  const d=await api('/api/marketplace/admin/users/'+encodeURIComponent(id)+'/activity');
+  const u=d.account;const heading=document.createElement('p');heading.textContent=(u.display_name||'Compte')+' · '+(u.email||'')+' · '+(u.account_type==='seller'?'Vendeur':'Acheteur')+' · Dernière activité : '+date(u.last_seen_at);
+  const list=document.createElement('div');
+  (d.activity||[]).forEach(item=>{const line=document.createElement('p');line.textContent=date(item.occurred_at)+' — '+item.event_type+' : '+item.description;list.append(line)});
+  if(!(d.activity||[]).length){const empty=document.createElement('p');empty.textContent='Aucune activité enregistrée pour ce compte.';list.append(empty)}
+  content.replaceChildren(heading,list);
+ }catch(e){content.textContent=e.message}
+}
+$('usersPrev').addEventListener('click',()=>{usersOffset=Math.max(0,usersOffset-usersPageSize);loadUsers()});
+$('usersNext').addEventListener('click',()=>{usersOffset+=usersPageSize;loadUsers()});
+$('apply').addEventListener('click',load);$('searchBtn').addEventListener('click',()=>{usersOffset=0;loadUsers()});$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){usersOffset=0;loadUsers()}});init();
 </script>
 </body></html>
