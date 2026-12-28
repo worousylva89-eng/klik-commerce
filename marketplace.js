@@ -7,6 +7,7 @@ const { registerProcurementSupplierDossier, migrateProcurementSupplierDossier } 
 const { registerProcurementDisputes, migrateProcurementDisputes } = require('./marketplace-procurement-disputes');
 const { registerProcurementPublicProfiles, migrateProcurementPublicProfiles } = require('./marketplace-procurement-public');
 const { registerEnterpriseOperations, migrateEnterpriseOperations } = require('./marketplace-enterprise-operations');
+const { registerKLIKAnalytics, migrateKLIKAnalytics } = require('./marketplace-analytics');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
@@ -32,6 +33,8 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
     }
   }
 
+  registerKLIKAnalytics(app, { pool, auth, admin, rate });
+  app.get('/admin-analytics', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'admin-analytics.html')));
   registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
   registerProcurementDisputes(app, { pool, auth, notifyUser });
   registerEnterpriseOperations(app, { pool, auth });
@@ -1217,6 +1220,7 @@ async function migrateMarketplace(pool) {
   await migrateProcurementSupplierDossier(pool);
   await migrateProcurementDisputes(pool);
   await migrateEnterpriseOperations(pool);
+  await migrateKLIKAnalytics(pool);
 }
 
 async function expireMarketplaceReservations(pool) {

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#38246f"><title>Administration KLIK · Audience et statistiques</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#211d32;background:#f5f3fa}*{box-sizing:border-box}body{margin:0}header{background:linear-gradient(110deg,#38246f,#7046d2,#078e91);color:#fff;padding:20px max(16px,calc((100% - 1100px)/2))}header a{color:#fff;text-decoration:none;font-weight:800}.wrap{max-width:1100px;margin:auto;padding:18px 14px 60px}h1{font-size:clamp(24px,5vw,34px);margin:12px 0 4px}.muted{color:#716b80}.panel,.tile{background:#fff;border:1px solid #e7e0f2;border-radius:16px;padding:15px;box-shadow:0 5px 18px #27164d0b}.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{display:grid;gap:5px;min-width:145px;flex:1}label{font-size:13px;font-weight:700}input{font:inherit;padding:10px;border:1px solid #d8d0e8;border-radius:10px;background:white;color:#211d32}button{font:inherit;font-weight:750;border:0;border-radius:10px;padding:11px 15px;background:#6338c9;color:white;cursor:pointer}button.secondary{background:#eee9fa;color:#443078}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;margin:14px 0}.tile small{display:block;color:#756f83;font-weight:650}.tile strong{display:block;font-size:27px;margin-top:7px;color:#39266e}.section{margin:22px 0}.section h2{font-size:20px;color:#39266e}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eee9f5;font-size:13px}th{color:#62557f;background:#faf9fd;position:sticky;top:0}.status{padding:12px;border-radius:10px;background:#eee9fa;margin:12px 0}.error{background:#fff0f1;color:#9c263a}.bar{height:8px;background:#ece8f5;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#6338c9,#079b98)}.daily{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px}.day{background:#faf9fd;border-radius:10px;padding:9px}.day b{font-size:12px}.day span{display:block;font-size:12px;color:#625b70;margin-top:5px}@media(max-width:520px){.filters{display:grid;grid-template-columns:1fr 1fr}.filters button{grid-column:span 2}.tile strong{font-size:23px}}
+</style>
+</head>
+<body>
+<header><a href="/">← Retour à KLIK</a><h1>Administration KLIK</h1><div>Audience, utilisateurs et statistiques de la plateforme</div></header>
+<main class="wrap">
+ <div id="status" class="status">Chargement des statistiques…</div>
+ <section class="panel filters">
+  <div class="field"><label for="from">Du</label><input id="from" type="date"></div>
+  <div class="field"><label for="to">Au</label><input id="to" type="date"></div>
+  <button id="apply">Appliquer la période</button>
+ </section>
+ <section class="section"><h2>Vue d'ensemble</h2><div id="cards" class="grid"></div></section>
+ <section class="section panel"><h2>Activité par jour</h2><div id="daily" class="daily"><p class="muted">Aucune donnée chargée.</p></div></section>
+ <section class="section panel">
+  <div class="filters"><div style="flex:1"><h2>Utilisateurs inscrits</h2><p class="muted">Répertoire réservé à l'administration KLIK.</p></div><div class="field"><label for="search">Rechercher un nom ou e-mail</label><input id="search" type="search" placeholder="Nom ou adresse e-mail"></div><button id="searchBtn" class="secondary">Rechercher</button></div>
+  <div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail / identifiant</th><th>Type</th><th>Inscription</th><th>Dernière activité</th></tr></thead><tbody id="users"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
+ </section>
+ <p class="muted">Les visites anonymes sont comptabilisées avec un identifiant technique aléatoire, sans enregistrer leur adresse IP. Les noms et e-mails sont visibles uniquement à l'administration autorisée. Les statistiques commencent à être collectées après l'activation de cette version.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const number=n=>new Intl.NumberFormat('fr-FR').format(Number(n)||0);
+const date=v=>v?new Date(v).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Jamais';
+function status(message,error=false){$('status').textContent=message;$('status').className='status'+(error?' error':'')}
+async function api(path){const r=await fetch(path,{credentials:'same-origin',headers:{Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Requête impossible ('+r.status+').');return d}
+function metric(label,value){const el=document.createElement('div');el.className='tile';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=number(value);el.append(small,strong);return el}
+async function load(){
+ try{
+  const p=new URLSearchParams();if($('from').value)p.set('from',$('from').value);if($('to').value)p.set('to',$('to').value);
+  const d=await api('/api/marketplace/admin/analytics?'+p.toString());
+  const cards=[
+   ['Comptes KLIK au total',d.users.total],['Nouvelles inscriptions',d.users.new_in_period],['Utilisateurs actifs · 30 jours',d.users.active_30d],
+   ['Visites enregistrées',d.visits.views],['Visiteurs uniques',d.visits.unique_visitors],['Visiteurs connectés',d.visits.identified_visitors],
+   ["J'aime sur les vitrines",d.likes],['Abonnements aux vitrines',d.followers],['Contacts intéressés',d.interested_contacts],
+   ['Entreprises créées',d.spaces.enterprises],['Business lancés',d.spaces.businesses],['Pages publiques activées',d.spaces.public_pages],
+   ['Favoris Marketplace',d.marketplace_favorites],['Réactions positives aux messages',d.message_reactions]
+  ];
+  $('cards').replaceChildren(...cards.map(x=>metric(x[0],x[1])));
+  $('daily').replaceChildren(...(d.daily||[]).map(x=>{const el=document.createElement('div');el.className='day';const b=document.createElement('b');b.textContent=new Date(x.day).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});const t=document.createElement('span');t.textContent='Inscriptions : '+number(x.registrations);const v=document.createElement('span');v.textContent='Visites : '+number(x.visits);const l=document.createElement('span');l.textContent="J'aime : "+number(x.likes);const fo=document.createElement('span');fo.textContent='Abonnés : '+number(x.followers);const c=document.createElement('span');c.textContent='Contacts : '+number(x.interested_contacts);el.append(b,t,v,l,fo,c);return el}));
+  status('Statistiques chargées. Les données sont réelles et la collecte commence avec cette version.');
+  await loadUsers();
+ }catch(e){status(e.message,true);$('cards').replaceChildren();$('daily').textContent='Statistiques indisponibles.';$('users').innerHTML='<tr><td colspan="5">Accès ou données indisponibles.</td></tr>'}
+}
+async function loadUsers(){
+ try{const p=new URLSearchParams();if($('search').value.trim())p.set('q',$('search').value.trim());const d=await api('/api/marketplace/admin/users?'+p.toString());$('users').replaceChildren(...(d.users||[]).map(u=>{const tr=document.createElement('tr');for(const val of [u.display_name,u.email,u.account_type==='seller'?'Vendeur':'Acheteur',date(u.created_at),date(u.last_seen_at)]){const td=document.createElement('td');td.textContent=val||'—';tr.append(td)}return tr}));if(!d.users?.length)$('users').innerHTML='<tr><td colspan="5">Aucun utilisateur trouvé.</td></tr>'}catch(e){$('users').innerHTML='<tr><td colspan="5">'+e.message+'</td></tr>'}
+}
+$('apply').addEventListener('click',load);$('searchBtn').addEventListener('click',loadUsers);$('search').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers()});load();
+</script>
+</body></html>

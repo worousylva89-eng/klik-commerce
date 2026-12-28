@@ -1,5 +1,6 @@
 const express=require('express'),helmet=require('helmet'),bcrypt=require('bcryptjs'),pg=require('pg'),session=require('express-session'),PgSession=require('connect-pg-simple')(session),crypto=require('crypto'),path=require('path'),rate=require('express-rate-limit');
-const webPush=require('web-push'),{spawn}=require('child_process'),ffmpegPath=require('ffmpeg-static');const app=express(),pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:false,max:8}),prod=process.env.NODE_ENV==='production';
+const webPush=require('web-push'),{spawn}=require('child_process'),ffmpegPath=require('ffmpeg-static');
+const { recordKLIKPageView } = require('./marketplace-analytics');const app=express(),pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:false,max:8}),prod=process.env.NODE_ENV==='production';
 app.set('trust proxy',1);
 app.use(helmet({referrerPolicy:{policy:'no-referrer'},contentSecurityPolicy:{directives:{defaultSrc:["'self'"],imgSrc:["'self'","https:","data:"],styleSrc:["'self'","'unsafe-inline'"],scriptSrc:["'self'","'unsafe-inline'"],connectSrc:["'self'"],mediaSrc:["'self'","data:","blob:"],objectSrc:["'none'"],frameAncestors:["'none'"]}}}));
 app.use(express.json({limit:'32mb'}));
@@ -60,6 +61,16 @@ app.post('/api/translate/ui',translationLimiter,async(req,res)=>{
 });
 
 app.use(session({store:new PgSession({pool,tableName:'klik_sessions',createTableIfMissing:true}),secret:process.env.SESSION_SECRET,resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:prod,sameSite:'lax',maxAge:7*86400000}}));
+app.use((req,res,next)=>{
+ const userId=req.session?.userId||null;
+ if(userId)pool.query("UPDATE klik_users SET last_seen_at=now() WHERE id=$1 AND (last_seen_at IS NULL OR last_seen_at<now()-interval '5 minutes')",[userId]).catch(error=>console.warn('KLIK last activity tracking:',error.message));
+ if(req.method==='GET'&&req.path!=='/api/healthz'&&!req.path.startsWith('/api/marketplace/public-business/')&&!/\.[a-z0-9]{1,12}$/i.test(req.path)){
+  const visitorKey=req.session.analyticsVisitorId||(req.session.analyticsVisitorId=crypto.randomUUID());
+  const trackedPath=req.path.startsWith('/api/')?'/app':req.path;
+  recordKLIKPageView(pool,{visitorKey,userId,path:trackedPath}).catch(error=>console.warn('KLIK page analytics:',error.message));
+ }
+ next();
+});
 app.use('/api/auth',rate({windowMs:900000,limit:12,standardHeaders:true,legacyHeaders:false}));
 app.use('/api/checkout',rate({windowMs:900000,limit:12,standardHeaders:true,legacyHeaders:false}));
 app.use('/api/messages/start',rate({windowMs:3600000,limit:8,standardHeaders:true,legacyHeaders:false}));
