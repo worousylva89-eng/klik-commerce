@@ -41,3 +41,12 @@ test('startup errors after an authenticated login do not replace the login scree
   const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
   assert.match(app, /catch\(error\)\{console\.error\('KLIK app startup:',error\);if\(!authenticatedUser\)renderAuth\(\);else notice\(/);
 });
+
+
+test('main login screen handles the admin MFA challenge instead of restarting an unauthenticated session', () => {
+  const app = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
+  assert.match(app, /if\(result\.requiresTwoFactor\)\{adminMfaChallenge=true;[\s\S]*?loginTwoFactorRow/);
+  assert.match(app, /api\('\/auth\/admin\/verify-2fa',[\s\S]*?api\('\/me'\)[\s\S]*?start\(me\.user\)/);
+  assert.doesNotMatch(app, /if\(result\.requiresTwoFactor\)\{await start\(\);return\}/);
+  assert.match(app, /loginTwoFactorCode/);
+});
