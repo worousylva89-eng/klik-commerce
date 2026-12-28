@@ -5,6 +5,10 @@ const fs = require('node:fs');
 
 test('legacy seller accounts with an owned shop are restored to seller role', () => {
   const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+  const unlock = server.indexOf('DROP TRIGGER IF EXISTS klik_account_type_immutable ON klik_users');
+  const repair = server.indexOf("UPDATE klik_users u SET account_type='seller'");
+  const relock = server.indexOf('CREATE TRIGGER klik_account_type_immutable BEFORE UPDATE OF account_type');
+  assert.ok(unlock >= 0 && unlock < repair && repair < relock, 'legacy repair must run only inside the migration window before the immutable-role trigger is restored');
   assert.match(server, /UPDATE klik_users u SET account_type='seller' WHERE u\.account_type IS DISTINCT FROM 'seller' AND EXISTS \(SELECT 1 FROM klik_shops s WHERE s\.owner_id=u\.id\)/);
 });
 
