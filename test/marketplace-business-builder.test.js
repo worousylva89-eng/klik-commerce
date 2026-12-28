@@ -132,7 +132,7 @@ test('Entrepreneur and PME journeys open only after an explicit Marketplace butt
   const html = fs.readFileSync(require.resolve('../public/marketplace.html'), 'utf8');
   assert.ok(app.includes("if(b.dataset.tab==='entrepreneur'){location.assign('/marketplace');return}"));
   assert.ok(!app.includes("location.assign('/marketplace?resumeBusinessBuilder=1')"));
-  assert.match(html, /id="openBusinessBuilder">🚀 Créer mon entreprise \/ Lancer mon business/);
+  assert.match(html, /id="openBusinessBuilder">📣 Promouvoir mon entreprise \/ mon business/);
   assert.match(html, /id="closeBusinessBuilder">← Retour à Marketplace/);
   assert.match(html, /id="backFromPmeJourney">← Retour à Marketplace/);
   assert.match(html, /id="backPmeWorkspaceToMarketplace">← Retour à Marketplace/);
