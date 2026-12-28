@@ -97,7 +97,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
         pool.query(`SELECT count(*) FILTER(WHERE activity_type='enterprise')::int enterprises,count(*) FILTER(WHERE activity_type='business')::int businesses,count(*) FILTER(WHERE public_profile_enabled=true)::int public_pages FROM klik_procurement_organizations WHERE deleted_at IS NULL ${datesUsers.sql}`, datesUsers.values),
         pool.query(`SELECT count(*)::int FROM klik_marketplace_favorites f JOIN klik_marketplace_listings l ON l.id=f.listing_id WHERE true ${datesLikes.sql}`, datesLikes.values),
         pool.query(`SELECT count(*)::int FROM klik_chat_reactions WHERE reaction IN ('❤️','👍') ${datesLikes.sql}`, datesLikes.values),
-        pool.query(`SELECT series.day_start::date AS day,
+        pool.query(`SELECT series.day_start::date AS activity_date,
           (SELECT count(*)::int FROM klik_users u WHERE u.created_at>=series.day_start AND u.created_at<series.day_start+interval '1 day') registrations,
           (SELECT count(*)::int FROM klik_analytics_page_views v WHERE v.viewed_at>=series.day_start AND v.viewed_at<series.day_start+interval '1 day') visits,
           (SELECT count(*)::int FROM klik_public_profile_likes l WHERE l.created_at>=series.day_start AND l.created_at<series.day_start+interval '1 day') likes,\n          (SELECT count(*)::int FROM klik_public_profile_follows f WHERE f.created_at>=series.day_start AND f.created_at<series.day_start+interval '1 day') followers,\n          (SELECT count(*)::int FROM klik_public_profile_contacts c WHERE c.created_at>=series.day_start AND c.created_at<series.day_start+interval '1 day') interested_contacts
