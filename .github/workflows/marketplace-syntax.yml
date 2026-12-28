@@ -18,6 +18,7 @@ jobs:
         run: |
           node --check server.js
           node --check marketplace.js
+          node --check marketplace-analytics.js
       - name: Check Marketplace page JavaScript
         run: |
           python3 - <<'PY'
@@ -28,3 +29,15 @@ jobs:
           open('/tmp/marketplace-inline.js', 'w', encoding='utf-8').write('\n'.join(scripts))
           PY
           node --check /tmp/marketplace-inline.js
+      - name: Check public profile and admin dashboard scripts
+        run: |
+          python3 - <<'PY'
+          import re
+          for source, target in [('public/business.html','/tmp/business-inline.js'),('public/admin-analytics.html','/tmp/admin-analytics-inline.js')]:
+              html = open(source, encoding='utf-8').read()
+              scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+              assert scripts, f'No inline script found in {source}'
+              open(target, 'w', encoding='utf-8').write('\\n'.join(scripts))
+          PY
+          node --check /tmp/business-inline.js
+          node --check /tmp/admin-analytics-inline.js
