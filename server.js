@@ -318,13 +318,13 @@ app.post('/api/auth/recovery/request',passwordRecoveryRequestLimiter,async(req,r
    const email=identifier.toLowerCase();
    const found=await pool.query("SELECT id,email,phone_number FROM klik_users WHERE lower(email)=$1 AND email NOT LIKE '%@phone.klik.invalid' LIMIT 1",[email]);
    account=found.rows[0]||null;channel='email';
-   const configured=!!(process.env.RESEND_API_KEY&&process.env.RESEND_FROM_EMAIL);
+   const configured=!!(process.env.RESEND_API_KEY&&process.env.RESEND_FROM_EMAIL);let deliveryFailed=false;
    if(account&&!isProtectedAdminAccount(account)&&configured){
     const token=crypto.randomBytes(32).toString('base64url'),hash=crypto.createHash('sha256').update(token).digest('hex');
     await pool.query('INSERT INTO klik_email_password_recovery(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval \'30 minutes\') ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at,created_at=now()',[account.id,hash]);
-    try{await sendKLIKRecoveryEmail(email,token)}catch(error){await pool.query('DELETE FROM klik_email_password_recovery WHERE user_id=$1',[account.id]);console.error('KLIK recovery email delivery:',error.message)}
+    try{await sendKLIKRecoveryEmail(email,token)}catch(error){deliveryFailed=true;await pool.query('DELETE FROM klik_email_password_recovery WHERE user_id=$1',[account.id]);console.error('KLIK recovery email delivery:',error.message)}
    }
-   return res.json({ok:true,channel,deliveryConfigured:configured,message:'Si le compte existe et que le service est disponible, les instructions seront envoyées à cette adresse.'});
+   return res.json({ok:true,channel,deliveryConfigured:configured&&!deliveryFailed,message:'Si le compte existe et que le service est disponible, les instructions seront envoyées à cette adresse.'});
   }
   const phone=normalizeKLIKPhone(identifier);
   if(!phone)return res.status(400).json({error:'Numéro invalide. Utilisez l’indicatif international.'});
