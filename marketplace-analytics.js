@@ -66,7 +66,7 @@ function registerKLIKAnalytics(app, { pool, auth, admin, rate }) {
   const range = req => {
     const from = String(req.query.from || '').slice(0, 10);
     const to = String(req.query.to || '').slice(0, 10);
-    const valid = value => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const valid = value => !value || (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value);
     if (!valid(from) || !valid(to) || (from && to && from > to)) return null;
     const start = from || (to ? new Date(Date.parse(to+'T00:00:00Z')-13*86400000).toISOString().slice(0,10) : new Date(Date.now()-13*86400000).toISOString().slice(0,10));
     const end = to || new Date().toISOString().slice(0,10);
