@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header><a href="/">← Retour à KLIK</a><h1>Administration KLIK</h1><div>Audience, utilisateurs et statistiques de la plateforme</div></header>
+<header><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><a href="/">← Retour à KLIK</a><button id="adminLogout" type="button" style="background:#fff;color:#39266e;border:1px solid #e7e0f2">Se déconnecter</button></div><h1>Administration KLIK</h1><div>Audience, utilisateurs et statistiques de la plateforme</div></header>
 <main class="wrap">
  <section id="loginPanel" class="panel"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte KLIK autorisé. Seul le compte administrateur configuré pourra afficher les données.</p><form id="loginForm"><div class="login-row"><div class="field"><label for="loginIdentifier">Adresse e-mail KLIK</label><input id="loginIdentifier" type="email" autocomplete="username" required value="worouleopold27@gmail.com"></div><div class="field"><label for="loginPassword">Mot de passe KLIK</label><input id="loginPassword" type="password" autocomplete="current-password" required></div></div><p><button type="submit">Se connecter</button></p></form></section>
  <div id="status" class="status">Chargement des statistiques…</div>
@@ -40,7 +40,23 @@ async function api(path,options={}){const r=await fetch(path,{credentials:'same-
 const ADMIN_EMAIL='worouleopold27@gmail.com',ADMIN_USER_ID='e125919a-c16f-473c-abf5-03e61d8bcb59';
 function isAuthorizedAdmin(user){return !!user&&String(user.id||'')===ADMIN_USER_ID&&String(user.email||'').trim().toLowerCase()===ADMIN_EMAIL}
 async function clearWrongSession(){try{await api('/api/auth/logout',{method:'POST'})}catch{}}
+async function secureAdminLogout(){
+ const button=$('adminLogout');if(button){button.disabled=true;button.textContent='Déconnexion…'}
+ try{
+  await api('/api/auth/logout',{method:'POST'});
+  $('loginPassword')?.value='';
+  $('loginPanel').style.display='block';
+  $('cards').replaceChildren();$('daily').textContent='Session administrateur terminée.';
+  $('users').replaceChildren();$('globalReports').textContent='Reconnecte-toi pour consulter les signalements.';
+  $('userActivityPanel').hidden=true;$('userDossierPanel').hidden=true;
+  status('Tu es déconnecté de l’administration KLIK.');
+  $('loginPanel').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){status('Déconnexion impossible : '+e.message,true)}
+ finally{if(button){button.disabled=false;button.textContent='Se déconnecter'}}
+}
+
 function showLogin(message){$('loginPanel').style.display='block';$('cards').replaceChildren();$('daily').textContent='Connecte-toi pour consulter les statistiques.';$('users').innerHTML='<tr><td colspan="5">Connexion administrateur requise.</td></tr>';status(message||'Connecte-toi avec ton compte KLIK administrateur.',false)}
+$('adminLogout').addEventListener('click',secureAdminLogout);
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('loginForm').querySelector('button');btn.disabled=true;btn.textContent='Connexion…';try{await api('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:$('loginIdentifier').value.trim(),password:$('loginPassword').value})});const me=await api('/api/me');if(!isAuthorizedAdmin(me.user)){await clearWrongSession();throw new Error('Ce compte KLIK est un compte acheteur/vendeur, pas le compte administrateur autorisé. Utilise l’adresse administrateur configurée.')} $('loginPassword').value='';$('loginPanel').style.display='none';await load()}catch(err){showLogin(err.message)}finally{btn.disabled=false;btn.textContent='Se connecter'}});
 async function init(){try{const me=await api('/api/me');if(!isAuthorizedAdmin(me.user)){await clearWrongSession();showLogin('Une session acheteur/vendeur était active. Connecte-toi ici avec le compte administrateur KLIK.');return}$('loginPanel').style.display='none';await load()}catch(e){if(e.status===401)showLogin('Connecte-toi pour accéder à l’administration KLIK.');else status(e.message,true)}}
 function metric(label,value){const el=document.createElement('div');el.className='tile';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=number(value);el.append(small,strong);return el}
