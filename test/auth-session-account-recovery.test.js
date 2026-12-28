@@ -17,8 +17,8 @@ test('phone login accepts canonical and legacy stored phone formats without ambi
 
 test('login and registration persist regenerated sessions before confirming success', () => {
   const server = fs.readFileSync(require.resolve('../server.js'), 'utf8');
-  assert.match(server, /req\.session\.save\(saveError=>\{if\(saveError\)return res\.status\(500\)\.json\(\{error:'Session indisponible'\}\);res\.set\('Cache-Control','no-store'\);res\.json\(\{user:publicUser\(r\.rows\[0\]\)\}\)\}\)\);/);
-  assert.match(server, /req\.session\.userId=u\.rows\[0\]\.id;req\.session\.save\(saveError=>/);
+  assert.ok(server.includes("req.session.save(saveError=>{if(saveError)return res.status(500).json({error:'Session indisponible'});res.set('Cache-Control','no-store');res.json({user:publicUser(r.rows[0])})"));
+  assert.ok(server.includes("req.session.userId=u.rows[0].id;req.session.save(saveError=>"));
 });
 
 test('current-user endpoint is not cached between buyer and seller sessions', () => {
