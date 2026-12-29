@@ -326,8 +326,8 @@ const resultStyle=document.createElement('style');
 resultStyle.textContent='#klikLanguageResults button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:1px solid #e6ebf2;background:#fff;color:#17253a;border-radius:11px;padding:12px;margin:4px 0;font:14px system-ui;cursor:pointer;touch-action:manipulation}#klikLanguageResults button:active{background:#edf2ff;border-color:#315cf5}#klikLanguageResults button small{color:#315cf5;font-weight:800}#klikLanguageOverlay[hidden]{display:none!important}';
 document.head.appendChild(resultStyle);document.body.appendChild(overlay);document.body.appendChild(launcher);
 // Le choix de langue est accessible directement dans KLIK.
-launcher.hidden=false;
-launcher.style.removeProperty('display');
+launcher.hidden=true;
+launcher.style.display='none';
 launcher.setAttribute('aria-hidden','false');
 function open(){overlay.hidden=false;overlay.style.display='flex';draw(search.value);setTimeout(()=>search.focus(),50)}
 function close(){overlay.hidden=true;overlay.style.display='none'}
@@ -396,16 +396,15 @@ async function initialLanguage(){
 }
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(async data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- const iso=await initialLanguage();
+ const iso='fra';
  const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
  if(selected){
   activeCode=selected[0];
-  try{localStorage.setItem(KEY,activeCode)}catch{}
-  launcher.textContent='🌐 '+selected[1];
+  launcher.hidden=true;launcher.style.display='none';
   document.documentElement.lang=GOOGLE_CODE[selected[0]]||selected[0];
   document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';
   applyTranslation();
  }
- status.textContent=catalogue.length.toLocaleString('fr-FR')+' langues au catalogue · français par défaut, avec synchronisation de votre préférence de compte si vous êtes connecté. Votre choix manuel sur cet appareil reste prioritaire.';
+ status.textContent='La traduction de KLIK est laissée à la fonction Traduire de votre navigateur Chrome.';
 }).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();
