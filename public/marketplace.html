@@ -182,7 +182,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
    <div class="field" id="businessBuilderLegalNameWrap"><label for="businessBuilderLegalName">Raison sociale (facultatif)</label><input id="businessBuilderLegalName" maxlength="160" placeholder="Nom légal, si déjà enregistré"></div>
    <div class="field"><label for="businessBuilderSector">Secteur d’activité</label><select id="businessBuilderSector" required><option value="">Choisir un secteur</option><option>Commerce et distribution</option><option>Alimentation et restauration</option><option>Agriculture et élevage</option><option>Mode et textile</option><option>Artisanat et fabrication</option><option>Construction et immobilier</option><option>Transport et logistique</option><option>Technologie et numérique</option><option>Services professionnels</option><option>Éducation et formation</option><option>Santé et bien-être</option><option>Autre activité</option></select></div>
    <div class="field"><label for="businessBuilderDescription" id="businessBuilderDescriptionLabel">Présentez votre entreprise</label><textarea id="businessBuilderDescription" maxlength="1000" rows="3" placeholder="Décrivez votre activité, vos produits ou vos services."></textarea><small class="muted" id="businessBuilderDescriptionHint">Cette présentation pourra apparaître sur votre page publique.</small></div>
-  <div class="field"><label for="businessBuilderCountry">Pays d’activité principal</label><select id="businessBuilderCountry" required><option value="BJ">Bénin</option><option value="TG">Togo</option><option value="CI">Côte d’Ivoire</option><option value="GH">Ghana</option><option value="NG">Nigeria</option><option value="SN">Sénégal</option><option value="FR">France</option><option value="MX">Mexique</option><option value="US">États-Unis</option></select></div>
+  <div class="field"><label for="businessBuilderCountry">Pays d’activité principal</label><select id="businessBuilderCountry" required aria-describedby="businessBuilderCountryHint"><option value="">Choisissez votre pays</option></select><small class="muted" id="businessBuilderCountryHint">Tous les pays sont classés par ordre alphabétique. Sur téléphone, vous pouvez toucher la liste puis saisir les premières lettres du pays recherché.</small></div>
   </div>
   <div class="business-builder-step hidden" data-business-step="2">
    <h3 id="businessBuilderStepTwoTitle">2. Quels sont les objectifs de votre entreprise ?</h3>
@@ -1016,7 +1016,16 @@ $('submitSupplierDossier')?.addEventListener('click',async()=>{
 });
 
 
-// KLIK guided business creation: uses the existing authenticated organization API.
+// Pays ISO 3166-1 : libellés localisés en français et tri alphabétique.
+const BUSINESS_COUNTRY_CODES='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
+function populateBusinessBuilderCountries(){
+ const select=$('businessBuilderCountry');if(!select||select.dataset.populated==='1')return;
+ const names=new Intl.DisplayNames(['fr'],{type:'region'});
+ const countries=BUSINESS_COUNTRY_CODES.map(code=>({code,name:names.of(code)})).filter(x=>x.name&&x.name!==x.code).sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+ select.innerHTML='<option value="">Choisissez votre pays</option>'+countries.map(x=>'<option value="'+x.code+'">'+esc(x.name)+'</option>').join('');
+ select.value='BJ';select.dataset.populated='1';
+}
+populateBusinessBuilderCountries();
 let businessBuilderStep=1;
 function setBusinessBuilderStep(step){
  businessBuilderStep=Math.max(1,Math.min(3,step));
