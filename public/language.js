@@ -375,28 +375,29 @@ let translationQueued=false;
 const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
 function deviceLanguageCode(){
- // Priorité à la langue configurée sur le téléphone, pas à sa position GPS.
+ // Le navigateur peut exposer plusieurs préférences. Un paramètre régional explicite
+ // fr-BJ doit primer sur une préférence secondaire ou héritée d'une ancienne session.
  const preferences=Array.isArray(navigator.languages)&&navigator.languages.length
   ?navigator.languages:[navigator.language||navigator.userLanguage||''];
- for(const locale of preferences){
+ const parsed=preferences.map(locale=>{
   const parts=String(locale).replace('_','-').split('-');
-  const base=(parts[0]||'').toLowerCase();
-  const region=(parts.find(p=>/^[A-Za-z]{2}$/.test(p))||'').toUpperCase();
-  const google=base==='zh'?(parts.some(p=>/^TW|HK|MO$/i.test(p))?'zh-CN':'zh'):base;
+  return {base:(parts[0]||'').toLowerCase(),region:(parts.find(p=>/^[A-Za-z]{2}$/.test(p))||'').toUpperCase()};
+ });
+ const hasLanguage=code=>catalogue.some(item=>item[0]===code);
+ // Priorité aux variantes explicitement liées au Bénin, notamment fr-BJ.
+ if(parsed.some(x=>x.region==='BJ')&&hasLanguage('fra'))return 'fra';
+ // Sinon, respecter l'ordre des langues préféré par le téléphone/navigateur.
+ for(const item of parsed){
+  const google=item.base==='zh'?'zh':item.base;
   const iso=GOOGLE_TO_ISO[google]||null;
-  if(iso&&catalogue.some(item=>item[0]===iso))return iso;
-  if(region&&COUNTRY_TARGET[region]){
-   const target=COUNTRY_TARGET[region];
-   const regionalIso=GOOGLE_TO_ISO[target]||null;
-   if(regionalIso&&catalogue.some(item=>item[0]===regionalIso))return regionalIso;
-  }
+  if(iso&&hasLanguage(iso))return iso;
  }
- // Dernier recours : fuseau horaire du téléphone, seulement si sa langue n'est pas prise en charge.
+ // Dernier recours : région déduite du fuseau horaire si aucune langue n'est reconnue.
  try{
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const country=ZONE_COUNTRY[zone],target=COUNTRY_TARGET[country];
   const iso=target?(GOOGLE_TO_ISO[target]||null):null;
-  if(iso&&catalogue.some(item=>item[0]===iso))return iso;
+  if(iso&&hasLanguage(iso))return iso;
  }catch{}
  return 'fra';
 }
