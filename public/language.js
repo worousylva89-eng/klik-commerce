@@ -403,7 +403,9 @@ function deviceLanguageCode(){
 }
 fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- const iso=deviceLanguageCode();
+ // Un choix manuel explicite reste prioritaire lors des prochaines ouvertures.
+ const manual=(()=>{try{return localStorage.getItem('klik-language-choice')==='manual'?saved():null}catch{return null}})();
+ const iso=manual||deviceLanguageCode();
  const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
  if(selected){
   activeCode=selected[0];
