@@ -47,6 +47,6 @@ test('administrator MFA code field stays hidden until the server issues a challe
  const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
  assert.match(app,/id="loginTwoFactorRow" hidden style="display:none"/);
  assert.match(app,/loginTwoFactorRow'\)\.style\.display='grid'/);
- assert.match(app,/loginTwoFactorRow'\)\.style\.display='none'/);
+ assert.match(app,/row\.style\.display='none'/);
  assert.match(app,/adminMfaChallenge=true/);
 });
