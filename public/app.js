@@ -406,9 +406,10 @@ async function openChatSettings(kind,id){try{const base=kind==='direct'?'/direct
  const btn=document.createElement('button');
  btn.id='klikChromeTranslateHelp';
  btn.type='button';
- btn.textContent='🌐 Traduire avec Chrome';
+ btn.textContent='🌐';
+ btn.title='Traduire avec Chrome';
  btn.setAttribute('aria-label','Traduire la page KLIK avec Google Chrome');
- btn.style.cssText='position:fixed;z-index:1100;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:max-content;max-width:calc(100vw - 20px);white-space:nowrap;border:0;border-radius:999px;background:#172b43;color:#fff;padding:7px 11px;min-height:34px;font:600 11px/1.2 system-ui;box-shadow:0 3px 10px #0002;cursor:pointer;touch-action:manipulation';
+ btn.style.cssText='position:fixed;z-index:1100;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);display:flex;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border:0;border-radius:50%;background:#172b43;color:#fff;font:600 17px/1 system-ui;box-shadow:0 2px 7px #0002;cursor:pointer;touch-action:manipulation';
  btn.addEventListener('click',()=>{
   const ua=navigator.userAgent||'';
   if(!/Chrome|CriOS/i.test(ua)||/Edg|OPR|SamsungBrowser/i.test(ua)){
