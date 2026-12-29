@@ -50,3 +50,14 @@ test('administrator MFA code field stays hidden until the server issues a challe
  assert.match(app,/row\.style\.display='none'/);
  assert.match(app,/adminMfaChallenge=true/);
 });
+
+
+test('product name offers brand suggestions while allowing free text',()=>{
+ const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ assert.match(app,/list="productBrandSuggestions"/);
+ assert.match(app,/<datalist id="productBrandSuggestions">/);
+ assert.match(app,/<option value="Toyota">/);
+ assert.match(app,/<option value="Mercedes-Benz">/);
+ assert.match(app,/saisissez librement la marque et le modèle/);
+ assert.match(app,/id="pn" list="productBrandSuggestions" required maxlength="150"/);
+});
