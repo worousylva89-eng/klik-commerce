@@ -400,7 +400,7 @@ async function loadLiveLocations(kind,id){const el=$('#liveLocationList');if(!el
 async function verifyDirectKeys(){try{const d=await api('/direct/'+activeDirectChat+'/keys'),others=d.devices.filter(x=>x.user_id!==user.id);if(!others.length)return notice('Votre contact doit ouvrir KLIK sur son appareil pour enregistrer sa clé.');const lines=[];for(const device of others){const jwk=device.public_key,raw=JSON.stringify({kty:jwk.kty,crv:jwk.crv,x:jwk.x,y:jwk.y}),hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),fingerprint=Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{1,4}/g).join(' '),key='klik-key-fp-'+activeDirectChat+'-'+device.device_id,previous=localStorage.getItem(key),state=previous===fingerprint?'DÉJÀ COMPARÉ':previous?'ALERTE : CLÉ MODIFIÉE':'À COMPARER';lines.push(device.name+'\n'+fingerprint+'\n'+state);device._fp={fingerprint,key,previous}}alert('Empreintes des clés de '+d.devices.find(x=>x.user_id!==user.id).name+' :\n\n'+lines.join('\n\n')+'\n\nComparez ces codes par un autre moyen (appel ou rencontre), jamais uniquement dans cette discussion.');if(confirm('Avez-vous comparé chaque empreinte avec votre contact par un autre canal ?')){for(const device of others)if(device._fp) localStorage.setItem(device._fp.key,device._fp.fingerprint);notice('Comparaison enregistrée sur cet appareil. Une modification ultérieure de clé sera signalée.')}}catch(e){notice('Vérification impossible : '+e.message)}}
 async function verifyGroupKeys(){try{const d=await api('/groups/'+activeGroupChat+'/keys'),others=d.devices.filter(x=>x.user_id!==user.id);if(!others.length)return notice('Les autres membres doivent ouvrir KLIK pour enregistrer leurs clés.');const lines=[];for(const device of others){const jwk=device.public_key,raw=JSON.stringify({kty:jwk.kty,crv:jwk.crv,x:jwk.x,y:jwk.y}),hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),fingerprint=Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{1,4}/g).join(' '),key='klik-group-key-fp-'+activeGroupChat+'-'+device.device_id,previous=localStorage.getItem(key),state=previous===fingerprint?'DÉJÀ COMPARÉ':previous?'ALERTE : CLÉ MODIFIÉE':'À COMPARER';lines.push(device.display_name+' · '+device.name+'\n'+fingerprint+'\n'+state);device._fp={fingerprint,key}}alert('Empreintes des clés des membres :\n\n'+lines.join('\n\n')+'\n\nComparez les codes avec chaque membre par un autre canal.');if(confirm('Avez-vous comparé toutes les empreintes avec les membres concernés ?')){for(const device of others)if(device._fp)localStorage.setItem(device._fp.key,device._fp.fingerprint);notice('Comparaison enregistrée sur cet appareil.')} }catch(e){notice('Vérification du groupe impossible : '+e.message)}}
 async function openChatSettings(kind,id){try{const base=kind==='direct'?'/direct/'+id:'/groups/'+id,d=await api(base+'/settings'),current=Number(d.settings.disappearing_seconds||0);const choice=prompt('Messages éphémères :\\n0 = désactivés\\n86400 = 24 heures\\n604800 = 7 jours\\n7776000 = 90 jours\\n\\nSaisissez la durée en secondes.',String(current));if(choice===null)return;const seconds=Number(choice);if(![0,86400,604800,7776000].includes(seconds))return notice('Valeur invalide.');const toggle=confirm(d.settings.archived?'Désarchiver cette conversation ?':'Archiver cette conversation maintenant ?');const archived=d.settings.archived?!toggle:toggle;await api(base+'/settings',{method:'PUT',body:JSON.stringify({disappearing_seconds:seconds,archived})});if(archived){notice('Conversation archivée.');if(kind==='direct'){activeDirectChat=null;tab='discussions';renderDash();loadDirectList()}else{activeGroupChat=null;tab='groups';renderDash();loadGroups()}}else if(d.settings.archived){notice('Conversation désarchivée.');tab='archives';renderDash();loadArchived()}else notice(seconds?'Durée éphémère enregistrée pour vos prochains messages.':'Messages éphémères désactivés.')}catch(e){notice(e.message)}}
-// Bouton d'aide pour ouvrir la traduction native de Chrome.
+// Bouton compact : le sélecteur de langue reste caché dans son menu.
 (function addChromeTranslateHelp(){
  if(document.getElementById('klikChromeTranslateHelp'))return;
  const btn=document.createElement('button');
@@ -408,15 +408,34 @@ async function openChatSettings(kind,id){try{const base=kind==='direct'?'/direct
  btn.type='button';
  btn.textContent='🌐';
  btn.title='Traduire avec Chrome';
- btn.setAttribute('aria-label','Traduire la page KLIK avec Google Chrome');
- btn.style.cssText='position:fixed;z-index:1100;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);display:flex;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border:0;border-radius:50%;background:#172b43;color:#fff;font:600 17px/1 system-ui;box-shadow:0 2px 7px #0002;cursor:pointer;touch-action:manipulation';
+ btn.setAttribute('aria-label','Traduire avec Chrome ou choisir la langue de KLIK');
+ btn.style.cssText='position:fixed;z-index:1101;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);display:flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border:0;border-radius:50%;background:#172b43;color:#fff;font:600 16px/1 system-ui;box-shadow:0 2px 6px #0002;cursor:pointer;touch-action:manipulation';
+ let menu=null;
+ function closeMenu(){if(menu){menu.remove();menu=null}}
  btn.addEventListener('click',()=>{
-  const ua=navigator.userAgent||'';
-  if(!/Chrome|CriOS/i.test(ua)||/Edg|OPR|SamsungBrowser/i.test(ua)){
-   alert('Pour traduire KLIK, ouvrez ce lien dans Google Chrome, puis appuyez sur ⋮ et choisissez « Traduire… ».');
-   return;
-  }
-  alert('Dans Chrome : appuyez sur ⋮ en haut à droite, puis choisissez « Traduire… ». Sélectionnez la langue souhaitée. Si « Traduire… » n’apparaît pas, ouvrez Paramètres > Langues et activez la proposition de traduction des pages.');
+  if(menu){closeMenu();return}
+  menu=document.createElement('div');
+  menu.id='klikChromeTranslateMenu';
+  menu.style.cssText='position:fixed;z-index:1102;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 190px);width:max-content;max-width:calc(100vw - 28px);padding:6px;background:#fff;border:1px solid #dfe5ee;border-radius:12px;box-shadow:0 5px 18px #0002;font:13px system-ui';
+  const chrome=document.createElement('button');
+  chrome.type='button';chrome.textContent='🌐 Traduire avec Chrome';
+  chrome.style.cssText='display:block;width:100%;padding:9px 11px;border:0;border-radius:8px;background:#fff;color:#172b43;text-align:left;font:600 13px system-ui';
+  chrome.addEventListener('click',()=>{
+   closeMenu();
+   const ua=navigator.userAgent||'';
+   if(!/Chrome|CriOS/i.test(ua)||/Edg|OPR|SamsungBrowser/i.test(ua)){
+    alert('Pour traduire KLIK, ouvrez ce lien dans Google Chrome, puis appuyez sur ⋮ et choisissez « Traduire… ».');
+    return;
+   }
+   alert('Dans Chrome : appuyez sur ⋮ en haut à droite, puis choisissez « Traduire… ». Sélectionnez la langue souhaitée. Si « Traduire… » n’apparaît pas, ouvrez Paramètres > Langues et activez la proposition de traduction des pages.');
+  });
+  const language=document.createElement('button');
+  language.type='button';language.textContent='⚙️ Langue de KLIK';
+  language.style.cssText='display:block;width:100%;padding:9px 11px;border:0;border-radius:8px;background:#fff;color:#172b43;text-align:left;font:600 13px system-ui';
+  language.addEventListener('click',()=>{closeMenu();window.dispatchEvent(new Event('klik:open-language-selector'))});
+  menu.append(chrome,language);document.body.appendChild(menu);
+  const outside=e=>{if(menu&&!menu.contains(e.target)&&e.target!==btn){closeMenu();document.removeEventListener('click',outside,true)}};
+  setTimeout(()=>document.addEventListener('click',outside,true),0);
  });
  document.body.appendChild(btn);
 })();

@@ -312,7 +312,7 @@ function saved(){try{return localStorage.getItem(KEY)||'fra'}catch{return 'fra'}
 const launcher=document.createElement('button');
 launcher.id='klikLanguageLauncher';launcher.type='button';launcher.textContent='🌐 Langue';
 launcher.setAttribute('aria-label','Choisir la langue de KLIK');
-launcher.style.cssText='position:fixed!important;right:12px!important;top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 150px)!important;left:auto!important;z-index:1099!important;display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:999px!important;background:#172b43!important;color:#fff!important;padding:11px 15px!important;width:calc(100vw - 24px)!important;max-width:260px!important;height:46px!important;min-height:46px!important;font:600 13px system-ui!important;box-shadow:0 4px 16px #0003!important;cursor:pointer!important;touch-action:manipulation!important';
+launcher.style.cssText='position:fixed!important;right:12px!important;top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 150px)!important;left:auto!important;z-index:1099!important;display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:999px!important;background:#172b43!important;color:#fff!important;padding:11px 15px!important;width:36px!important;max-width:36px!important;height:36px!important;min-height:36px!important;font:600 13px system-ui!important;box-shadow:0 4px 16px #0003!important;cursor:pointer!important;touch-action:manipulation!important';
 const overlay=document.createElement('div');
 overlay.id='klikLanguageOverlay';overlay.hidden=true;
 overlay.style.cssText='position:fixed;inset:0;z-index:100502;background:#101d35b8;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
@@ -325,13 +325,13 @@ results.style.cssText='overflow:auto;padding:4px 12px 14px;min-height:100px';
 const resultStyle=document.createElement('style');
 resultStyle.textContent='#klikLanguageResults button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:1px solid #e6ebf2;background:#fff;color:#17253a;border-radius:11px;padding:12px;margin:4px 0;font:14px system-ui;cursor:pointer;touch-action:manipulation}#klikLanguageResults button:active{background:#edf2ff;border-color:#315cf5}#klikLanguageResults button small{color:#315cf5;font-weight:800}#klikLanguageOverlay[hidden]{display:none!important}';
 document.head.appendChild(resultStyle);document.body.appendChild(overlay);document.body.appendChild(launcher);
-// Le choix de langue est accessible directement dans KLIK.
-launcher.hidden=false;
-launcher.style.display='flex';
-launcher.setAttribute('aria-hidden','false');
+// Le sélecteur reste conservé mais masqué derrière le menu du bouton Chrome.
+launcher.hidden=true;
+launcher.style.display='none';
+launcher.setAttribute('aria-hidden','true');
 function open(){overlay.hidden=false;overlay.style.display='flex';draw(search.value);setTimeout(()=>search.focus(),50)}
 function close(){overlay.hidden=true;overlay.style.display='none'}
-launcher.addEventListener('click',open);closeButton.addEventListener('click',close);
+launcher.addEventListener('click',open);window.addEventListener('klik:open-language-selector',open);closeButton.addEventListener('click',close);
 overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
 search.addEventListener('input',()=>draw(search.value));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)close()});
@@ -409,7 +409,7 @@ fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catal
  const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
  if(selected){
   activeCode=selected[0];
-  launcher.hidden=false;launcher.style.display='flex';
+  launcher.hidden=true;launcher.style.display='none';
   launcher.textContent='🌐 '+selected[1];
   document.documentElement.lang=GOOGLE_CODE[selected[0]]||selected[0];
   document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';
