@@ -381,7 +381,7 @@ async function openChatSettings(kind,id){try{const base=kind==='direct'?'/direct
  btn.type='button';
  btn.textContent='🌐 Traduire avec Chrome';
  btn.setAttribute('aria-label','Traduire la page KLIK avec Google Chrome');
- btn.style.cssText='position:fixed;z-index:1100;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);border:0;border-radius:999px;background:#172b43;color:#fff;padding:11px 15px;min-height:46px;font:600 13px system-ui;box-shadow:0 4px 16px #0003;cursor:pointer;touch-action:manipulation';
+ btn.style.cssText='position:fixed;z-index:1100;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);border:0;border-radius:999px;background:#172b43;color:#fff;padding:11px 15px;min-height:46px;font:600 13px system-ui;box-shadow:0 4px 16px #0003;cursor:pointer;touch-action:manipulation';
  btn.addEventListener('click',()=>{
   const ua=navigator.userAgent||'';
   if(!/Chrome|CriOS/i.test(ua)||/Edg|OPR|SamsungBrowser/i.test(ua)){
