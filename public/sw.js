@@ -1,4 +1,4 @@
-const CACHE='klik-shell-v139-password-recovery';
+const CACHE='klik-shell-v140-hide-recovery-button';
 const SHELL=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg','/language.js','/languages.json','/install.js','/klik-theme.css'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>clients.claim()))});
