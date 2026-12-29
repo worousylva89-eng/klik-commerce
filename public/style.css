@@ -283,3 +283,24 @@ body.profile-photo-preview-open{overflow:hidden}
 .chat-compose .record-status{grid-area:status;position:static;min-height:0;padding:0;background:transparent}
 .chat-compose .voice-record-panel{grid-column:1/-1;width:100%;min-width:0}
 @media(max-width:380px){.chat-compose{grid-template-columns:38px 38px minmax(0,1fr) 38px;gap:5px;padding-left:7px;padding-right:7px}.chat-compose .chat-attach,.chat-compose .chat-mic,.chat-compose .chat-send{width:38px;height:38px}}
+
+/* KLIK storefront product photo gallery */
+.shopitem-photo{overflow:hidden}
+.store-gallery-trigger{position:relative;display:block;width:100%;height:100%;min-height:180px;padding:0;border:0;background:transparent;cursor:zoom-in;text-align:inherit}
+.store-gallery-trigger>img{display:block;width:100%;height:100%;min-height:180px;max-height:360px;object-fit:cover}
+.store-gallery-count,.store-gallery-hint{position:absolute;right:10px;bottom:10px;padding:7px 11px;border-radius:999px;background:rgba(15,23,42,.82);color:#fff;font-size:12px;font-weight:700}
+.store-gallery-modal{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:56px 14px 18px;background:rgba(7,12,24,.96);color:#fff}
+.store-gallery-close{position:absolute;top:14px;right:16px;width:44px;height:44px;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:#fff;color:#17253a;font-size:30px;line-height:1;cursor:pointer}
+.store-gallery-counter{max-width:90vw;text-align:center;font-size:14px;font-weight:700}
+.store-gallery-view{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:1100px;min-height:0;flex:1}
+.store-gallery-stage{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;width:100%;height:100%;touch-action:pan-y}
+.store-gallery-stage img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;user-select:none}
+.store-gallery-arrow{flex:0 0 42px;width:42px;height:54px;border:1px solid rgba(255,255,255,.35);border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:34px;line-height:1;cursor:pointer}
+.store-gallery-arrow:disabled{opacity:.3;cursor:default}
+.store-gallery-thumbs{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:5px 2px}
+.store-gallery-thumb{flex:0 0 62px;width:62px;height:62px;padding:2px;border:2px solid transparent;border-radius:9px;background:transparent;cursor:pointer}
+.store-gallery-thumb.is-active{border-color:#7da2ff}
+.store-gallery-thumb img{width:100%;height:100%;object-fit:cover;border-radius:5px}
+.store-gallery-help{margin:0;color:#cbd5e1;font-size:12px;text-align:center}
+body.store-gallery-open{overflow:hidden}
+@media(max-width:520px){.store-gallery-modal{padding:58px 8px 14px;gap:9px}.store-gallery-view{gap:5px}.store-gallery-arrow{flex-basis:34px;width:34px;height:46px;font-size:28px}.store-gallery-thumb{flex-basis:54px;width:54px;height:54px}.store-gallery-stage img{max-height:100%}}
