@@ -1,4 +1,4 @@
-const CACHE='klik-shell-v144-marketplace-contact-fix';
+const CACHE='klik-shell-v145-flagged-country-picker';
 const SHELL=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg','/language.js','/languages.json','/install.js','/klik-theme.css'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>clients.claim()))});

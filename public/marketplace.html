@@ -1028,11 +1028,15 @@ $('submitSupplierDossier')?.addEventListener('click',async()=>{
 
 // Sélecteur personnalisé : recherche toujours visible en haut de la liste.
 let businessBuilderCountryOptions=[];
+const businessBuilderEnglishCountryNames=new Intl.DisplayNames(['en'],{type:'region'});
+function businessBuilderCountryFlag(code){
+ return String.fromCodePoint(...code.toUpperCase().split('').map(ch=>127397+ch.charCodeAt(0)));
+}
 function renderBusinessBuilderCountryOptions(query=''){
  const root=$('businessBuilderCountryResults'),select=$('businessBuilderCountry');if(!root||!select)return;
  const q=String(query||'').trim().toLocaleLowerCase(uiLocale);
- const matches=businessBuilderCountryOptions.filter(x=>!q||x.name.toLocaleLowerCase(uiLocale).includes(q)||x.code.toLowerCase().includes(q));
- root.innerHTML=matches.length?matches.map(x=>'<button type="button" role="option" aria-selected="'+(select.value===x.code)+'" data-business-country="'+x.code+'" style="display:block;width:100%;text-align:left;padding:14px 12px;border:0;border-bottom:1px solid #ececf2;background:'+(select.value===x.code?'#f0edff':'#fff')+';color:#202044;font-size:16px">'+esc(x.name)+'</button>').join(''):'<p class="muted" style="padding:16px">Aucun pays trouvé. Essayez un autre nom.</p>';
+ const matches=businessBuilderCountryOptions.filter(x=>!q||x.name.toLocaleLowerCase(uiLocale).includes(q)||x.english.toLocaleLowerCase('en').includes(q));
+ root.innerHTML=matches.length?matches.map(x=>'<button type="button" role="option" aria-selected="'+(select.value===x.code)+'" data-business-country="'+x.code+'" style="display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:12px;width:100%;text-align:left;padding:14px 12px;border:0;border-bottom:1px solid #e8e8ee;background:'+(select.value===x.code?'#f0edff':'#fff')+';color:#202044"><span aria-hidden="true" style="font-size:27px;line-height:1.3;text-align:center">'+x.flag+'</span><span style="min-width:0;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px;font-weight:650">'+esc(x.name)+'</strong>'+(x.english.toLocaleLowerCase('en')!==x.name.toLocaleLowerCase(uiLocale)?'<small style="font-size:13px;color:#737783">'+esc(x.english)+'</small>':'')+'</span></button>').join(''):'<p class="muted" style="padding:16px">Aucun pays trouvé. Essayez un autre nom.</p>';
 }
 function openBusinessBuilderCountryDialog(){
  const dialog=$('businessBuilderCountryDialog');if(!dialog)return;
@@ -1046,7 +1050,7 @@ function closeBusinessBuilderCountryDialog(){
 }
 function populateBusinessBuilderCountries(){
  const select=$('businessBuilderCountry');if(!select||select.dataset.populated==='1')return;
- businessBuilderCountryOptions=COUNTRY_CODES.map(code=>({code,name:countryNames.of(code)||code})).sort((a,b)=>a.name.localeCompare(b.name,uiLocale,{sensitivity:'base'}));
+ businessBuilderCountryOptions=COUNTRY_CODES.map(code=>({code,name:countryNames.of(code)||code,english:businessBuilderEnglishCountryNames.of(code)||countryNames.of(code)||code,flag:businessBuilderCountryFlag(code)})).sort((a,b)=>a.name.localeCompare(b.name,uiLocale,{sensitivity:'base'}));
  select.innerHTML='<option value="">Choisissez votre pays</option>'+businessBuilderCountryOptions.map(x=>'<option value="'+x.code+'">'+esc(x.name)+'</option>').join('');
  select.value='BJ';select.dataset.populated='1';
  $('businessBuilderCountryOpen')?.addEventListener('click',openBusinessBuilderCountryDialog);
@@ -1055,11 +1059,13 @@ function populateBusinessBuilderCountries(){
  $('businessBuilderCountryResults')?.addEventListener('click',e=>{
   const option=e.target.closest('[data-business-country]');if(!option)return;
   select.value=option.dataset.businessCountry;
-  $('businessBuilderCountryOpen').textContent=businessBuilderCountryOptions.find(x=>x.code===select.value)?.name||'Choisissez votre pays';
+  const selected=businessBuilderCountryOptions.find(x=>x.code===select.value);
+  $('businessBuilderCountryOpen').textContent=selected?selected.flag+'  '+selected.name:'Choisissez votre pays';
   closeBusinessBuilderCountryDialog();
  });
  $('businessBuilderCountryDialog')?.addEventListener('click',e=>{if(e.target.id==='businessBuilderCountryDialog')closeBusinessBuilderCountryDialog()});
- $('businessBuilderCountryOpen').textContent=businessBuilderCountryOptions.find(x=>x.code===select.value)?.name||'Choisissez votre pays';
+ const selected=businessBuilderCountryOptions.find(x=>x.code===select.value);
+ $('businessBuilderCountryOpen').textContent=selected?selected.flag+'  '+selected.name:'Choisissez votre pays';
 }
 populateBusinessBuilderCountries();
 let businessBuilderStep=1;
