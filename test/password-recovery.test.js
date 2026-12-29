@@ -33,9 +33,9 @@ test('password recovery remains implemented but its unavailable entry point stay
  assert.doesNotMatch(app,/id="forgotPassword"/);
  assert.doesNotMatch(app,/\$\('#forgotPassword'\)\.addEventListener/);
  const html=fs.readFileSync(require.resolve('../public/index.html'),'utf8');
- assert.match(html,/app\.js\?v=klik-product-name-currency-guidance-20261229-1/);
+ assert.match(html,/app\.js\?v=klik-brand-suggestions-free-entry-20261229-1/);
  const sw=fs.readFileSync(require.resolve('../public/sw.js'),'utf8');
- assert.match(sw,/klik-shell-v142-product-name-currency-guidance/);
+ assert.match(sw,/klik-shell-v143-brand-suggestions-free-entry/);
  assert.match(app,/id="recoveryContinue" class="btn onboard-submit" type="button"/);
  assert.match(app,/\$\('#recoveryContinue'\)\.addEventListener\('click',\(\)=>\{\$\('#recoveryRequestForm'\)\.requestSubmit\(\)\}\)/);
  assert.match(app,/showPasswordRecovery/);
@@ -49,4 +49,15 @@ test('administrator MFA code field stays hidden until the server issues a challe
  assert.match(app,/loginTwoFactorRow'\)\.style\.display='grid'/);
  assert.match(app,/row\.style\.display='none'/);
  assert.match(app,/adminMfaChallenge=true/);
+});
+
+
+test('product name offers brand suggestions while allowing free text',()=>{
+ const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ assert.match(app,/list="productBrandSuggestions"/);
+ assert.match(app,/<datalist id="productBrandSuggestions">/);
+ assert.match(app,/<option value="Toyota">/);
+ assert.match(app,/<option value="Mercedes-Benz">/);
+ assert.match(app,/saisissez librement la marque et le modèle/);
+ assert.match(app,/id="pn" list="productBrandSuggestions" required maxlength="150"/);
 });
