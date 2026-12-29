@@ -374,29 +374,35 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 let translationQueued=false;
 const observer=new MutationObserver(()=>{if(translating||activeCode==='fra'||translationQueued)return;translationQueued=true;queueMicrotask(()=>{translationQueued=false;applyTranslation()})});
 observer.observe(document.body,{childList:true,subtree:true,characterData:true});
-function savedManualChoice(){
- try{return localStorage.getItem('klik-language-choice')==='manual'?saved():null}catch{return null}
-}
-async function initialLanguage(){
- // Français par défaut ; un choix manuel sur cet appareil reste prioritaire.
- const manual=savedManualChoice();
- if(manual)return manual;
- // Si l'utilisateur est connecté sur un autre appareil, réutiliser sa préférence de compte.
- try{
-  const response=await fetch('/api/preferences/language',{credentials:'same-origin',cache:'no-store'});
-  if(response.ok){
-   const data=await response.json();
-   if(typeof data.language==='string'&&/^[a-z]{3}$/i.test(data.language)){
-    const code=data.language.toLowerCase();
-    if(catalogue.some(item=>item[0]===code))return code;
-   }
+function deviceLanguageCode(){
+ // Priorité à la langue configurée sur le téléphone, pas à sa position GPS.
+ const preferences=Array.isArray(navigator.languages)&&navigator.languages.length
+  ?navigator.languages:[navigator.language||navigator.userLanguage||''];
+ for(const locale of preferences){
+  const parts=String(locale).replace('_','-').split('-');
+  const base=(parts[0]||'').toLowerCase();
+  const region=(parts.find(p=>/^[A-Za-z]{2}$/.test(p))||'').toUpperCase();
+  const google=base==='zh'?(parts.some(p=>/^TW|HK|MO$/i.test(p))?'zh-CN':'zh'):base;
+  const iso=GOOGLE_TO_ISO[google]||null;
+  if(iso&&catalogue.some(item=>item[0]===iso))return iso;
+  if(region&&COUNTRY_TARGET[region]){
+   const target=COUNTRY_TARGET[region];
+   const regionalIso=GOOGLE_TO_ISO[target]||null;
+   if(regionalIso&&catalogue.some(item=>item[0]===regionalIso))return regionalIso;
   }
+ }
+ // Dernier recours : fuseau horaire du téléphone, seulement si sa langue n'est pas prise en charge.
+ try{
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const country=ZONE_COUNTRY[zone],target=COUNTRY_TARGET[country];
+  const iso=target?(GOOGLE_TO_ISO[target]||null):null;
+  if(iso&&catalogue.some(item=>item[0]===iso))return iso;
  }catch{}
  return 'fra';
 }
-fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(async data=>{
+fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catalogue indisponible');return r.json()}).then(data=>{
  catalogue=Array.isArray(data.languages)?data.languages:[];
- const iso='fra';
+ const iso=deviceLanguageCode();
  const selected=catalogue.find(x=>x[0]===iso)||catalogue.find(x=>x[0]==='fra')||null;
  if(selected){
   activeCode=selected[0];
@@ -405,6 +411,6 @@ fetch('/languages.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('catal
   document.documentElement.dir=RTL.has(selected[0])?'rtl':'ltr';
   applyTranslation();
  }
- status.textContent='La traduction de KLIK est laissée à la fonction Traduire de votre navigateur Chrome.';
+ status.textContent='Langue détectée automatiquement depuis les préférences linguistiques de votre téléphone.';
 }).catch(()=>{status.textContent='Impossible de charger les langues. Vérifiez votre connexion.'});
 })();
