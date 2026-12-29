@@ -182,7 +182,7 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
    <div class="field" id="businessBuilderLegalNameWrap"><label for="businessBuilderLegalName">Raison sociale (facultatif)</label><input id="businessBuilderLegalName" maxlength="160" placeholder="Nom légal, si déjà enregistré"></div>
    <div class="field"><label for="businessBuilderSector">Secteur d’activité</label><select id="businessBuilderSector" required><option value="">Choisir un secteur</option><option>Commerce et distribution</option><option>Alimentation et restauration</option><option>Agriculture et élevage</option><option>Mode et textile</option><option>Artisanat et fabrication</option><option>Construction et immobilier</option><option>Transport et logistique</option><option>Technologie et numérique</option><option>Services professionnels</option><option>Éducation et formation</option><option>Santé et bien-être</option><option>Autre activité</option></select></div>
    <div class="field"><label for="businessBuilderDescription" id="businessBuilderDescriptionLabel">Présentez votre entreprise</label><textarea id="businessBuilderDescription" maxlength="1000" rows="3" placeholder="Décrivez votre activité, vos produits ou vos services."></textarea><small class="muted" id="businessBuilderDescriptionHint">Cette présentation pourra apparaître sur votre page publique.</small></div>
-  <div class="field"><label for="businessBuilderCountrySearch">Rechercher un pays</label><input id="businessBuilderCountrySearch" type="search" placeholder="Ex. : Bénin, France, Canada…" autocomplete="off" aria-controls="businessBuilderCountry"><label for="businessBuilderCountry">Pays d’activité principal</label><select id="businessBuilderCountry" required aria-describedby="businessBuilderCountryHint"><option value="">Choisissez votre pays</option></select><small class="muted" id="businessBuilderCountryHint">Recherchez par nom, puis sélectionnez votre pays dans la liste alphabétique.</small></div>
+  <div class="field"><label>Pays d’activité principal</label><button type="button" id="businessBuilderCountryOpen" class="secondary" style="width:100%;text-align:left">Choisissez votre pays</button><select id="businessBuilderCountry" class="hidden" aria-hidden="true" tabindex="-1"><option value="">Choisissez votre pays</option></select><small class="muted" id="businessBuilderCountryHint">Touchez pour ouvrir la liste. La recherche sera disponible tout en haut, sans faire défiler les pays.</small></div>
   </div>
   <div class="business-builder-step hidden" data-business-step="2">
    <h3 id="businessBuilderStepTwoTitle">2. Quels sont les objectifs de votre entreprise ?</h3>
@@ -205,6 +205,16 @@ header{position:sticky;top:0;z-index:15;min-height:64px;padding:12px max(16px,ca
  </form>
  <div id="businessBuilderResult" class="hidden" aria-live="polite"></div>
 </section>
+
+<div id="businessBuilderCountryDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="businessBuilderCountryDialogTitle" style="position:fixed;inset:0;z-index:10050;background:rgba(12,16,35,.62);padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));align-items:center;justify-content:center">
+ <div style="background:#fff;color:#202044;width:min(100%,560px);max-height:min(88vh,760px);border-radius:20px;box-shadow:0 18px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden">
+  <div style="padding:18px 18px 12px;border-bottom:1px solid #e5e5ee">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h3 id="businessBuilderCountryDialogTitle" style="margin:0">Choisissez votre pays</h3><button type="button" id="businessBuilderCountryClose" class="secondary" aria-label="Fermer">✕</button></div>
+   <input id="businessBuilderCountrySearch" type="search" placeholder="Rechercher un pays…" autocomplete="off" style="width:100%;margin-top:14px;padding:14px;border:2px solid #6545cf;border-radius:12px;font-size:16px" aria-label="Rechercher un pays" aria-controls="businessBuilderCountryResults">
+  </div>
+  <div id="businessBuilderCountryResults" style="overflow-y:auto;overscroll-behavior:contain;padding:8px 14px 14px" role="listbox" aria-label="Résultats des pays"></div>
+ </div>
+</div>
 <div id="notice" class="notice hidden" role="status"></div>
 <section id="browsePanel" class="panel section"><div class="topline"><h2>Explorer les annonces</h2><div class="actions"><button id="allTab" class="secondary">Toutes les annonces</button><button id="favoritesTab" class="secondary">♡ Mes favoris</button></div></div>
 <div class="market-category-rail" aria-label="Explorer par catégorie"><button type="button" class="category-chip active" data-market-category="">✨ Tout explorer</button><button type="button" class="category-chip" data-market-category="Électronique">📱 Électronique</button><button type="button" class="category-chip" data-market-category="Mode et accessoires">👗 Mode</button><button type="button" class="category-chip" data-market-category="Maison">🛋️ Maison</button><button type="button" class="category-chip" data-market-category="Véhicules">🚗 Véhicules</button><button type="button" class="category-chip" data-market-category="Immobilier">🏡 Immobilier</button><button type="button" class="category-chip" data-market-category="Alimentation">🥑 Alimentation</button><button type="button" class="category-chip" data-market-category="Services">🧰 Services</button><button type="button" class="category-chip" data-market-category="Seconde vie &amp; réemploi">♻️ Seconde vie</button><button type="button" class="category-chip" data-market-category="Dons gratuits">🎁 Dons gratuits</button><button type="button" class="category-chip" data-market-category="Réparation &amp; entretien">🛠️ Réparation</button></div><form id="filters" class="filters">
@@ -1016,29 +1026,45 @@ $('submitSupplierDossier')?.addEventListener('click',async()=>{
 });
 
 
-// Réutilise le référentiel mondial ISO déjà employé par Marketplace.
+// Sélecteur personnalisé : recherche toujours visible en haut de la liste.
 let businessBuilderCountryOptions=[];
 function renderBusinessBuilderCountryOptions(query=''){
- const select=$('businessBuilderCountry');if(!select)return;
- const selected=select.value;
+ const root=$('businessBuilderCountryResults'),select=$('businessBuilderCountry');if(!root||!select)return;
  const q=String(query||'').trim().toLocaleLowerCase(uiLocale);
- let matches=businessBuilderCountryOptions.filter(x=>!q||x.name.toLocaleLowerCase(uiLocale).includes(q)||x.code.toLowerCase().includes(q));
- if(selected&&!matches.some(x=>x.code===selected)){
-  const current=businessBuilderCountryOptions.find(x=>x.code===selected);if(current)matches=[current,...matches];
- }
- select.innerHTML='<option value="">Choisissez votre pays</option>'+matches.map(x=>'<option value="'+x.code+'">'+esc(x.name)+'</option>').join('');
- if(selected&&matches.some(x=>x.code===selected))select.value=selected;
+ const matches=businessBuilderCountryOptions.filter(x=>!q||x.name.toLocaleLowerCase(uiLocale).includes(q)||x.code.toLowerCase().includes(q));
+ root.innerHTML=matches.length?matches.map(x=>'<button type="button" role="option" aria-selected="'+(select.value===x.code)+'" data-business-country="'+x.code+'" style="display:block;width:100%;text-align:left;padding:14px 12px;border:0;border-bottom:1px solid #ececf2;background:'+(select.value===x.code?'#f0edff':'#fff')+';color:#202044;font-size:16px">'+esc(x.name)+'</button>').join(''):'<p class="muted" style="padding:16px">Aucun pays trouvé. Essayez un autre nom.</p>';
+}
+function openBusinessBuilderCountryDialog(){
+ const dialog=$('businessBuilderCountryDialog');if(!dialog)return;
+ dialog.classList.remove('hidden');dialog.style.display='flex';
+ const search=$('businessBuilderCountrySearch');search.value='';renderBusinessBuilderCountryOptions('');
+ setTimeout(()=>search.focus(),50);
+}
+function closeBusinessBuilderCountryDialog(){
+ const dialog=$('businessBuilderCountryDialog');if(!dialog)return;
+ dialog.classList.add('hidden');dialog.style.display='none';
 }
 function populateBusinessBuilderCountries(){
  const select=$('businessBuilderCountry');if(!select||select.dataset.populated==='1')return;
  businessBuilderCountryOptions=COUNTRY_CODES.map(code=>({code,name:countryNames.of(code)||code})).sort((a,b)=>a.name.localeCompare(b.name,uiLocale,{sensitivity:'base'}));
+ select.innerHTML='<option value="">Choisissez votre pays</option>'+businessBuilderCountryOptions.map(x=>'<option value="'+x.code+'">'+esc(x.name)+'</option>').join('');
  select.value='BJ';select.dataset.populated='1';
- renderBusinessBuilderCountryOptions('');
+ $('businessBuilderCountryOpen')?.addEventListener('click',openBusinessBuilderCountryDialog);
+ $('businessBuilderCountryClose')?.addEventListener('click',closeBusinessBuilderCountryDialog);
  $('businessBuilderCountrySearch')?.addEventListener('input',e=>renderBusinessBuilderCountryOptions(e.target.value));
+ $('businessBuilderCountryResults')?.addEventListener('click',e=>{
+  const option=e.target.closest('[data-business-country]');if(!option)return;
+  select.value=option.dataset.businessCountry;
+  $('businessBuilderCountryOpen').textContent=businessBuilderCountryOptions.find(x=>x.code===select.value)?.name||'Choisissez votre pays';
+  closeBusinessBuilderCountryDialog();
+ });
+ $('businessBuilderCountryDialog')?.addEventListener('click',e=>{if(e.target.id==='businessBuilderCountryDialog')closeBusinessBuilderCountryDialog()});
+ $('businessBuilderCountryOpen').textContent=businessBuilderCountryOptions.find(x=>x.code===select.value)?.name||'Choisissez votre pays';
 }
 populateBusinessBuilderCountries();
 let businessBuilderStep=1;
 function setBusinessBuilderStep(step){
+ if(step===2&&!$('businessBuilderCountry')?.value){say('Choisissez votre pays d’activité principal pour continuer.');openBusinessBuilderCountryDialog();return}
  businessBuilderStep=Math.max(1,Math.min(3,step));
  document.querySelectorAll('[data-business-step]').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.businessStep)!==businessBuilderStep));
  document.querySelectorAll('[data-business-progress]').forEach(el=>el.classList.toggle('active',Number(el.dataset.businessProgress)<=businessBuilderStep));
