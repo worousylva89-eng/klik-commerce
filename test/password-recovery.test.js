@@ -33,9 +33,9 @@ test('password recovery remains implemented but its unavailable entry point stay
  assert.doesNotMatch(app,/id="forgotPassword"/);
  assert.doesNotMatch(app,/\$\('#forgotPassword'\)\.addEventListener/);
  const html=fs.readFileSync(require.resolve('../public/index.html'),'utf8');
- assert.match(html,/app\.js\?v=klik-product-name-currency-guidance-20261229-1/);
+ assert.match(html,/app\.js\?v=klik-brand-suggestions-free-entry-20261229-1/);
  const sw=fs.readFileSync(require.resolve('../public/sw.js'),'utf8');
- assert.match(sw,/klik-shell-v142-product-name-currency-guidance/);
+ assert.match(sw,/klik-shell-v143-brand-suggestions-free-entry/);
  assert.match(app,/id="recoveryContinue" class="btn onboard-submit" type="button"/);
  assert.match(app,/\$\('#recoveryContinue'\)\.addEventListener\('click',\(\)=>\{\$\('#recoveryRequestForm'\)\.requestSubmit\(\)\}\)/);
  assert.match(app,/showPasswordRecovery/);
