@@ -28,17 +28,25 @@ test('password recovery cannot reset the protected administrator account or bypa
  assert.match(server,/Ce compte nécessite sa procédure de sécurité administrateur/);
  assert.match(server,/adminMfaVerified=true/);
 });
-test('login screen exposes password recovery and supports both recovery channels',()=>{
+test('password recovery remains implemented but its unavailable entry point stays hidden',()=>{
  const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
- assert.match(app,/id="forgotPassword"/);
+ assert.doesNotMatch(app,/id="forgotPassword"/);
+ assert.doesNotMatch(app,/\$\('#forgotPassword'\)\.addEventListener/);
  const html=fs.readFileSync(require.resolve('../public/index.html'),'utf8');
- assert.match(html,/app\.js\?v=klik-password-recovery-button-fix-20261228-2/);
+ assert.match(html,/app\.js\?v=klik-mfa-field-on-challenge-20261229-1/);
  const sw=fs.readFileSync(require.resolve('../public/sw.js'),'utf8');
- assert.match(sw,/klik-shell-v139-password-recovery/);
+ assert.match(sw,/klik-shell-v141-mfa-field-on-challenge/);
  assert.match(app,/id="recoveryContinue" class="btn onboard-submit" type="button"/);
  assert.match(app,/\$\('#recoveryContinue'\)\.addEventListener\('click',\(\)=>\{\$\('#recoveryRequestForm'\)\.requestSubmit\(\)\}\)/);
  assert.match(app,/showPasswordRecovery/);
  assert.match(app,/\/auth\/recovery\/verify-phone/);
  assert.match(app,/\/auth\/recovery\/reset-email/);
  assert.match(app,/password-reset/);
+});
+test('administrator MFA code field stays hidden until the server issues a challenge',()=>{
+ const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+ assert.match(app,/id="loginTwoFactorRow" hidden style="display:none"/);
+ assert.match(app,/loginTwoFactorRow'\)\.style\.display='grid'/);
+ assert.match(app,/loginTwoFactorRow'\)\.style\.display='none'/);
+ assert.match(app,/adminMfaChallenge=true/);
 });
