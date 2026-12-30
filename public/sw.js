@@ -1,4 +1,4 @@
-const CACHE='klik-shell-v147-share-announcement-links';
+const CACHE='klik-shell-v148-global-push-badges';
 const SHELL=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg','/language.js','/languages.json','/install.js','/klik-theme.css'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>clients.claim()))});
@@ -25,5 +25,5 @@ self.addEventListener('fetch',event=>{
   }).catch(()=>caches.match(request).then(cached=>cached||caches.match(url.pathname))));
  }
 });
-self.addEventListener('push',event=>{let d={title:'KLIK · Nouveau message',body:'Vous avez reçu un nouveau message.',url:'/'};try{if(event.data)d=Object.assign(d,event.data.json())}catch{}event.waitUntil(self.registration.showNotification(d.title||'KLIK',{body:d.body||'Nouveau message',data:{url:d.url||'/'},tag:d.tag||'klik-message',renotify:false}))});
-self.addEventListener('notificationclick',event=>{event.notification.close();const url=new URL(event.notification.data?.url||'/',self.location.origin).href;event.waitUntil((async()=>{const wins=await clients.matchAll({type:'window',includeUncontrolled:true});for(const w of wins){if(w.url.startsWith(self.location.origin)){await w.focus();if('navigate'in w)await w.navigate(url);return}}await clients.openWindow(url)})())});
+self.addEventListener('push',event=>{let d={title:'KLIK · Nouveau message',body:'Vous avez reçu un nouveau message.',url:'/'};try{if(event.data)d=Object.assign(d,event.data.json())}catch{}event.waitUntil(Promise.all([self.registration.showNotification(d.title||'KLIK',{body:d.body||'Nouveau message',data:{url:d.url||'/'},tag:d.tag||'klik-message',renotify:!!d.renotify,icon:'/icon.svg',badge:'/icon.svg'}),self.registration.getNotifications().then(items=>('setAppBadge'in self.navigator)?self.navigator.setAppBadge(items.length+1).catch(()=>{}):undefined)]))});
+self.addEventListener('notificationclick',event=>{event.notification.close();self.registration.getNotifications().then(items=>{if('setAppBadge'in self.navigator){if(items.length)self.navigator.setAppBadge(items.length).catch(()=>{});else self.navigator.clearAppBadge?.().catch(()=>{})}});const url=new URL(event.notification.data?.url||'/',self.location.origin).href;event.waitUntil((async()=>{const wins=await clients.matchAll({type:'window',includeUncontrolled:true});for(const w of wins){if(w.url.startsWith(self.location.origin)){await w.focus();if('navigate'in w)await w.navigate(url);return}}await clients.openWindow(url)})())});
