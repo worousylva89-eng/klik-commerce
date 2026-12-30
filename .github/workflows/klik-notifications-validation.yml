@@ -1,0 +1,36 @@
+name: KLIK notification validation
+
+on:
+  pull_request:
+    paths:
+      - 'server.js'
+      - 'marketplace.js'
+      - '.github/workflows/klik-notifications-validation.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'server.js'
+      - 'marketplace.js'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check marketplace.js
+      - name: Install dependencies
+        run: npm ci
+      - name: Run project tests
+        run: npm test

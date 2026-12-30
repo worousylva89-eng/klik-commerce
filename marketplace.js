@@ -11,13 +11,32 @@ const { registerKLIKAnalytics, migrateKLIKAnalytics } = require('./marketplace-a
 const { registerMarketplaceModeration, migrateMarketplaceModeration } = require('./marketplace-moderation');
 
 function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
+  // Approval and dispute modules previously sent push-only alerts. Persist those
+  // events in the in-app notification center as well, without exposing details.
+  const notifyMarketplaceEvent = async (userId, title, body, url = '/marketplace', tag = 'klik-marketplace-event') => {
+    const safeTitle = String(title || '').replace(/^KLIK · /, '').slice(0, 100);
+    const safeBody = String(body || '').slice(0, 240);
+    if (userId && safeTitle) {
+      const existing = await pool.query(
+        "SELECT id FROM klik_user_notifications WHERE user_id=$1 AND title=$2 AND created_at>now()-interval '10 seconds' LIMIT 1",
+        [userId, safeTitle]
+      );
+      if (!existing.rowCount) {
+        await pool.query(
+          "INSERT INTO klik_user_notifications(user_id,kind,title,body,target_url) VALUES($1,'marketplace_event',$2,$3,$4)",
+          [userId, safeTitle, safeBody, url]
+        );
+      }
+    }
+    if (notifyUser) await notifyUser(userId, title, body, url, tag);
+  };
   const listingLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
   const reportLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
   const requestLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
   const offerLimiter = rate({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
   registerProcurementOrganizations(app, { pool, auth, notifyUser });
   registerProcurementPublicProfiles(app, { pool, auth });
-  registerProcurementApprovals(app, { pool, auth, notifyUser });
+  registerProcurementApprovals(app, { pool, auth, notifyUser: notifyMarketplaceEvent });
 
   async function admin(req, res, next) {
     try {
@@ -40,7 +59,7 @@ function registerMarketplace(app, { pool, auth, rate, notifyUser }) {
   registerMarketplaceModeration(app, { pool, admin });
   app.get('/admin-analytics', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'admin-analytics.html')));
   registerProcurementSupplierDossier(app, { pool, auth, admin, rate });
-  registerProcurementDisputes(app, { pool, auth, notifyUser });
+  registerProcurementDisputes(app, { pool, auth, notifyUser: notifyMarketplaceEvent });
   registerEnterpriseOperations(app, { pool, auth });
 
   function cleanText(value, max) {
