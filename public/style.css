@@ -304,3 +304,6 @@ body.profile-photo-preview-open{overflow:hidden}
 .store-gallery-help{margin:0;color:#cbd5e1;font-size:12px;text-align:center}
 body.store-gallery-open{overflow:hidden}
 @media(max-width:520px){.store-gallery-modal{padding:58px 8px 14px;gap:9px}.store-gallery-view{gap:5px}.store-gallery-arrow{flex-basis:34px;width:34px;height:46px;font-size:28px}.store-gallery-thumb{flex-basis:54px;width:54px;height:54px}.store-gallery-stage img{max-height:100%}}
+
+/* Compteur des messages non lus, vendeur et acheteur */
+.klik-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:900;line-height:1;box-shadow:0 1px 4px #0002;vertical-align:middle}.mobile-nav button{position:relative}.mobile-nav .klik-unread-badge{position:absolute;top:1px;right:8px;margin:0;min-width:18px;height:18px;font-size:10px}.quick-messages{position:relative}.quick-messages>.klik-unread-badge{position:absolute;top:9px;right:10px;margin:0}.klik-row-unread{align-self:center;margin-left:auto;background:#dc2626;color:#fff;border-radius:999px;padding:3px 7px;font-size:10px;font-weight:800;white-space:nowrap}
