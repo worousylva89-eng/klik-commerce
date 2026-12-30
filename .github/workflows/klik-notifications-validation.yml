@@ -5,6 +5,9 @@ on:
     paths:
       - 'server.js'
       - 'marketplace.js'
+      - 'public/app.js'
+      - 'public/sw.js'
+      - 'public/index.html'
       - '.github/workflows/klik-notifications-validation.yml'
   push:
     branches:
@@ -12,6 +15,9 @@ on:
     paths:
       - 'server.js'
       - 'marketplace.js'
+      - 'public/app.js'
+      - 'public/sw.js'
+      - 'public/index.html'
       - '.github/workflows/klik-notifications-validation.yml'
 
 permissions:
@@ -31,3 +37,5 @@ jobs:
         run: |
           node --check server.js
           node --check marketplace.js
+          node --check public/app.js
+          node --check public/sw.js
