@@ -235,8 +235,16 @@ async function notifyCommerceCallPush(conversationId,senderRole,kind){
   const title=kind==='video'?'Appel vidéo entrant':'Appel audio entrant';
   const body=senderRole==='buyer'?'Un acheteur vous appelle depuis votre boutique.':'Le vendeur vous appelle depuis KLIK.';
   const url=target==='seller'?'/?messages=1&conversation='+d.id:'/s/'+encodeURIComponent(d.slug)+'?chat='+d.id;
-  if(target==='seller'){await createUserNotification(d.owner_id,null,'call',title,body,url);return}
-  if(d.buyer_user_id){await createUserNotification(d.buyer_user_id,null,'call',title,body,url);return}
+  if(target==='seller'){
+   await createUserNotification(d.owner_id,null,'call',title,body,url);
+   const accountPush=await pool.query('select 1 from klik_user_push_subscriptions where user_id=$1 limit 1',[d.owner_id]);
+   if(accountPush.rowCount)return;
+  }
+  if(d.buyer_user_id){
+   await createUserNotification(d.buyer_user_id,null,'call',title,body,url);
+   const accountPush=await pool.query('select 1 from klik_user_push_subscriptions where user_id=$1 limit 1',[d.buyer_user_id]);
+   if(accountPush.rowCount)return;
+  }
   if(!pushReady())return;
   const subs=await pool.query("select id,endpoint,p256dh,auth from klik_push_subscriptions where role='buyer' and shop_id=$1 and conversation_id=$2",[d.shop_id,d.id]);
   const payload=JSON.stringify({title:'KLIK · '+title,body,url,tag:'klik-call-'+d.id,requireInteraction:true,renotify:true});
@@ -250,8 +258,16 @@ async function notifyMessagePush(conversationId,senderRole){
   const d=result.rows[0],target=senderRole==='buyer'?'seller':'buyer',preview=d.last_type==='audio'?'Message vocal reçu':d.last_type==='image'?'Photo reçue':String(d.last_text||'Nouveau message').includes('Message chiffré')?'Nouveau message reçu':String(d.last_text||'Nouveau message').slice(0,140);
   const title=target==='seller'?'Message de '+d.buyer_name:'Réponse de '+d.shop_name,body=preview;
   const href=target==='seller'?'/?messages=1&conversation='+d.id:'/s/'+encodeURIComponent(d.slug)+'?chatToken='+encodeURIComponent(decryptShareToken(d.share_token_enc)||'');
-  if(target==='seller'){await createUserNotification(d.owner_id,null,'commerce_message',title,body,href);return}
-  if(d.buyer_user_id){await createUserNotification(d.buyer_user_id,null,'commerce_message',title,body,href);return}
+  if(target==='seller'){
+   await createUserNotification(d.owner_id,null,'commerce_message',title,body,href);
+   const accountPush=await pool.query('select 1 from klik_user_push_subscriptions where user_id=$1 limit 1',[d.owner_id]);
+   if(accountPush.rowCount)return;
+  }
+  if(d.buyer_user_id){
+   await createUserNotification(d.buyer_user_id,null,'commerce_message',title,body,href);
+   const accountPush=await pool.query('select 1 from klik_user_push_subscriptions where user_id=$1 limit 1',[d.buyer_user_id]);
+   if(accountPush.rowCount)return;
+  }
   if(!pushReady())return;
   const subscriptions=await pool.query("select id,endpoint,p256dh,auth from klik_push_subscriptions where role='buyer' and shop_id=$1 and conversation_id=$2",[d.shop_id,d.id]);
   const payload=JSON.stringify({title:'KLIK · '+title,body,url:href,tag:'klik-chat-'+d.id,renotify:true});
