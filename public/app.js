@@ -384,7 +384,7 @@ async function openProduct(id){
   }catch(e){notice(e.message)}
   $('#photoFile').value='';
  });
- $('#photoPreview').addEventListener('click',event=>{
+ $('#photoPreview').addEventListener('click',async event=>{
   const remove=event.target.closest('[data-remove-product-photo]');if(!remove)return;
   const index=Number(remove.getAttribute('data-remove-product-photo'));
   if(Number.isInteger(index)&&index>=0&&index<productDraftImages.length){const wasPrimary=index===0;productDraftImages.splice(index,1);if(wasPrimary)productDraftThumb=productDraftImages[0]?await makeProductThumbnail(productDraftImages[0]):null;renderProductPhotoPreview()}
