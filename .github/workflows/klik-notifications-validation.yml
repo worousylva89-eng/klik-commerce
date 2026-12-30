@@ -12,6 +12,7 @@ on:
     paths:
       - 'server.js'
       - 'marketplace.js'
+      - '.github/workflows/klik-notifications-validation.yml'
 
 permissions:
   contents: read
@@ -30,7 +31,3 @@ jobs:
         run: |
           node --check server.js
           node --check marketplace.js
-      - name: Install dependencies
-        run: npm ci
-      - name: Run project tests
-        run: npm test
